@@ -58,7 +58,8 @@ SDL 3.4's software renderer draws a premultiplied quad wrongly when its triangle
 RmlUi's do (clear texels come out black). `SdlFrameRenderer` draws with straight alpha on that renderer only.
 
 `VERDITE1_LAUNCHER_SHOT=FILE.bmp` saves the window's picture at its tenth frame. With `SDL_VIDEO_DRIVER=offscreen`
-no window shows (SDL's software renderer then draws), which is how the pages were checked:
+no window shows, which is how the pages were checked: the nix build gets SDL's software renderer there, the
+AppImage's (run from its folder) SDL's OpenGL one, and both drew the pages the same on 2026-11-28:
 
 ```
 mkdir /tmp/l && cp build/linux/verdite1 build/linux/verdite1-launcher /tmp/l && cd /tmp/l
@@ -78,4 +79,3 @@ phones have their own first start.
   (`PACKAGING.md`).
 - A "game stopped" page: the game shows its own crash window.
 - A run on Windows: the launcher is built for it by the package's cross-compile only.
-- Checked with a GPU renderer: the stills here are the software renderer's; the window on a desktop uses the GPU's.
