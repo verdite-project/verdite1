@@ -459,6 +459,20 @@ int report_add_english(const char *source) {
     return 0;
 }
 
+// After the game has ended: the crash or hang report no one was told about,
+// for the launcher to tell, and the log of the run.
+int report_take_crash() {
+    if (const auto folder = kf::crash_take_untold_report()) {
+        report("crash-report", *folder);
+        const bool hang = verdite::crash_report_kind(*folder) == verdite::CrashReportKind::Hang;
+        report("crash-kind", hang ? "hang" : "crash");
+    }
+    if (const auto &folder = kf::user_folder(); !folder.empty())
+        report("log", utf8(folder / "kf.log"));
+    report("done");
+    return 0;
+}
+
 // A launcher's command, run instead of the game; nothing when argv is not one.
 std::optional<int> launcher_command_run(int argc, char **argv) {
     if (argc == 2 && std::strcmp(argv[1], "--data-status") == 0)
@@ -467,6 +481,8 @@ std::optional<int> launcher_command_run(int argc, char **argv) {
         return report_import_disc(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--add-english") == 0)
         return report_add_english(argv[2]);
+    if (argc == 2 && std::strcmp(argv[1], "--take-crash-report") == 0)
+        return report_take_crash();
     return std::nullopt;
 }
 #endif

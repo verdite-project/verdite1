@@ -17,7 +17,8 @@ report is, with **Open the report's folder** and **Quit**.
   (`execv`): the game's window and mouse grab go, the pid is the same, and an AppImage's runtime
   still has its child, so the mount the window runs from stays. It ends with the code the crash
   would have (128 + signal). On Windows it is a new process and the crashed one ends. Not in a
-  headless run; `KF_CRASH_WINDOW=0` turns it off.
+  headless run; `KF_CRASH_WINDOW=0` turns it off. `KF_CRASH_WINDOW=launcher`, which the desktop launcher
+  sets, leaves the window and the next launch's telling to it (`LAUNCHER.md`, "The game stopped").
 - **The next launch.** A report is born with an `unseen` file beside it, removed when the player is
   told. If the window could not be shown (no display, the process killed) or there is no window to
   start, the next launch says the game stopped last time, with Continue in place of Quit.
