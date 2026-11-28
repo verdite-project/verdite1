@@ -7,10 +7,11 @@ what Verdite2 and Verdite3 do for a player; how it gets there differs because th
 
 Verdite2 and Verdite3 ship a launcher that recompiles the game on the player's machine, because their
 assembly is a translation of FromSoftware's code baked to one disc. Here the game is the decomp's
-source, so the package holds the compiled game, and there is no launcher and no first-run build. The
-line about game data stays where it was: **no package holds any.** The game reads the player's own
-disc at first launch (`verdite-port.md`), and the English translation is the translator's own patch,
-downloaded then; `-DKF_ENGLISH_PATCH=/nonexistent` keeps the delta out of every package.
+source, so the package holds the compiled game, and there is no first-run build. The desktop packages
+start a launcher in holyland's shape ([LAUNCHER.md](LAUNCHER.md)) that sets the game files up from the
+player's disc and then plays the game. The line about game data stays where it was: **no package holds
+any.** The game files are read from the player's own disc at first launch (`verdite-port.md`), and the
+English translation is the translator's own patch, downloaded then; `-DKF_ENGLISH_PATCH=/nonexistent` keeps the delta out of every package.
 
 Co-op and the messages are in every package but the Mac and iOS ones (`KF_ONLINE`, libdatachannel built from source with
 OpenSSL linked in). On Android, OpenSSL is built while configuring (`cmake/android_openssl.cmake`),
