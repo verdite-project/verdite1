@@ -6,6 +6,7 @@
 #include "internal.hpp"
 
 #include <verdite/ui.h>
+#include <verdite/ui_sdl.h>
 
 #include <algorithm>
 #include <array>
@@ -30,54 +31,9 @@ constexpr std::array<verdite::ui::FontFace, 6> font_faces = {{
     {"fonts/kenney_input_nintendo_switch.ttf", "pad-nintendo"},
 }};
 
-class SdlHost final : public verdite::ui::ScreenHost {
-public:
-    SdlHost() = default;
-    ~SdlHost() override {
-        for (SDL_Cursor *cursor : cursors_)
-            if (cursor)
-                SDL_DestroyCursor(cursor);
-    }
-    SdlHost(const SdlHost &) = delete;
-    SdlHost &operator=(const SdlHost &) = delete;
-
-    double seconds() const override { return static_cast<double>(SDL_GetTicksNS()) / 1e9; }
-    void set_cursor(verdite::ui::Cursor cursor) override {
-        const auto index = static_cast<std::size_t>(cursor);
-        if (!cursors_[index])
-            cursors_[index] = SDL_CreateSystemCursor(system_cursor(cursor));
-        if (cursors_[index] && !SDL_SetCursor(cursors_[index]))
-            std::fprintf(stderr, "[ui] the pointer's shape: %s\n", SDL_GetError());
-    }
-    void set_clipboard(std::string_view utf8) override {
-        if (!SDL_SetClipboardText(std::string(utf8).c_str()))
-            std::fprintf(stderr, "[ui] the clipboard: %s\n", SDL_GetError());
-    }
-    std::string clipboard() const override {
-        char *text = SDL_GetClipboardText();
-        std::string out = text ? text : "";
-        SDL_free(text);
-        return out;
-    }
-    void log(std::string_view line) override {
-        std::fprintf(stderr, "[ui] %.*s\n", static_cast<int>(line.size()), line.data());
-    }
-
-private:
-    static SDL_SystemCursor system_cursor(verdite::ui::Cursor cursor) {
-        switch (cursor) {
-        case verdite::ui::Cursor::Hand: return SDL_SYSTEM_CURSOR_POINTER;
-        case verdite::ui::Cursor::Text: return SDL_SYSTEM_CURSOR_TEXT;
-        case verdite::ui::Cursor::Arrow: break;
-        }
-        return SDL_SYSTEM_CURSOR_DEFAULT;
-    }
-    std::array<SDL_Cursor *, 3> cursors_{};
-};
-
 struct Shell {
     SDL_Window *window = nullptr;
-    SdlHost host;
+    verdite::ui::SdlScreenHost host{"[ui]"};
     std::unique_ptr<verdite::ui::Screen> screen;
     bool typing = false;   // the platform's text input is on for a field
 };
@@ -161,31 +117,6 @@ bool touch_event(const SDL_Event &event, verdite::ui::Screen &screen) {
     }
 }
 
-// SDL's keys that text fields and their selection use; nothing for the rest.
-std::optional<verdite::ui::TextKey> text_key(const SDL_KeyboardEvent &key) {
-    using verdite::ui::TextKey;
-    const bool control = (key.mod & (SDL_KMOD_CTRL | SDL_KMOD_GUI)) != 0;
-    switch (key.key) {
-    case SDLK_BACKSPACE: return TextKey::Backspace;
-    case SDLK_DELETE: return TextKey::Delete;
-    case SDLK_LEFT: return TextKey::Left;
-    case SDLK_RIGHT: return TextKey::Right;
-    case SDLK_UP: return TextKey::Up;
-    case SDLK_DOWN: return TextKey::Down;
-    case SDLK_HOME: return TextKey::Home;
-    case SDLK_END: return TextKey::End;
-    case SDLK_RETURN:
-    case SDLK_KP_ENTER: return TextKey::Enter;
-    case SDLK_TAB: return TextKey::Tab;
-    case SDLK_ESCAPE: return TextKey::Escape;
-    case SDLK_A: return control ? std::optional(TextKey::SelectAll) : std::nullopt;
-    case SDLK_C: return control ? std::optional(TextKey::Copy) : std::nullopt;
-    case SDLK_X: return control ? std::optional(TextKey::Cut) : std::nullopt;
-    case SDLK_V: return control ? std::optional(TextKey::Paste) : std::nullopt;
-    default: return std::nullopt;
-    }
-}
-
 // Keys and text while a field has the keyboard; then the game sees neither.
 bool typing_event(const SDL_Event &event, verdite::ui::Screen &screen) {
     if (!screen.wants_text())
@@ -195,7 +126,7 @@ bool typing_event(const SDL_Event &event, verdite::ui::Screen &screen) {
         return true;
     }
     if (event.type == SDL_EVENT_KEY_DOWN) {
-        if (std::optional<verdite::ui::TextKey> key = text_key(event.key)) {
+        if (std::optional<verdite::ui::TextKey> key = verdite::ui::sdl_text_key(event.key)) {
             const bool shift = (event.key.mod & SDL_KMOD_SHIFT) != 0;
             screen.key(*key, shift ? verdite::ui::KeyMods::Shift : verdite::ui::KeyMods::None);
         }
