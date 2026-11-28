@@ -121,21 +121,28 @@ int run_session(const LaunchOptions &options) {
                                  "The launcher could not start the game. Is verdite1 beside it?", nullptr);
         return 1;
     }
+    std::vector<std::string> game_args = options.game_args;
+    // (a file dropped on the launcher once there are game files: the game takes it as it always has, another
+    // language's disc or the English patch)
+    if (status->any() && !options.disc.empty())
+        game_args.insert(game_args.begin(), options.disc);
     if (status->any() && !options.show_launcher)
-        return play_game(options.game_args);
+        return play_game(game_args);
     Closing closing = Closing::play;
     {
         std::unique_ptr<Window> window = Window::open("Verdite1");
         if (!window) {
             // (no window: the game asks for the disc itself, with the system's pop-ups)
             std::fprintf(stderr, "[launcher] no window of its own: the game starts as it is\n");
-            return play_game(options.game_args);
+            if (!status->any() && !options.disc.empty())
+                game_args.insert(game_args.begin(), options.disc);
+            return play_game(game_args);
         }
         closing = status->any() ? run_home(*window, *status) : run_setup(*window, first_start_pages(*status, options.disc));
     }
     if (closing == Closing::closed)
         return 0;
-    return play_game(options.game_args);
+    return play_game(game_args);
 }
 
 } // namespace launcher
