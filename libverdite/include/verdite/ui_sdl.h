@@ -56,8 +56,12 @@ public:
 private:
     void upload(const TextureUpload &upload);
     void draw_one(const Frame &frame, const Draw &draw);
+    [[nodiscard]] SDL_BlendMode blend_mode() const {
+        return straight_alpha_ ? SDL_BLENDMODE_BLEND : SDL_BLENDMODE_BLEND_PREMULTIPLIED;
+    }
 
     SDL_Renderer *renderer_;
+    bool straight_alpha_; // (SDL's software renderer: ui_sdl.cpp)
     std::unordered_map<TextureId, SDL_Texture *> textures_;
 };
 

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -32,6 +33,18 @@ std::optional<std::size_t> vertices_reached(const Frame &frame, const Draw &draw
     if (std::size_t{draw.vertex_offset} + count > frame.vertices.size())
         return std::nullopt;
     return count;
+}
+
+// A premultiplied texel as straight alpha. Where nothing shows, white: the launcher's textures are white masks and
+// glyphs, which then keep their edges light when filtered.
+void unpremultiply(std::span<std::uint8_t, 4> texel) {
+    const unsigned alpha = texel[3];
+    for (std::size_t i = 0; i < 3; ++i)
+        texel[i] = alpha == 0 ? 255 : static_cast<std::uint8_t>(std::min(255u, (texel[i] * 255u + alpha / 2) / alpha));
+}
+
+float straight(std::uint8_t channel, std::uint8_t alpha) {
+    return alpha == 0 ? 1.0f : std::min(1.0f, static_cast<float>(channel) / static_cast<float>(alpha));
 }
 
 } // namespace
@@ -98,7 +111,11 @@ std::optional<TextKey> sdl_text_key(const SDL_KeyboardEvent &key) {
     }
 }
 
-SdlFrameRenderer::SdlFrameRenderer(SDL_Renderer *renderer) : renderer_(renderer) {}
+// SDL 3.4's software renderer draws a premultiplied quad wrongly when its two triangles meet on the 1-3 diagonal, as
+// RmlUi's do (the texture's clear texels come out black): there the frame is drawn with straight alpha instead.
+SdlFrameRenderer::SdlFrameRenderer(SDL_Renderer *renderer)
+    : renderer_(renderer), straight_alpha_(std::string_view(SDL_GetRendererName(renderer) ? SDL_GetRendererName(renderer) : "") ==
+                                           SDL_SOFTWARE_RENDERER) {}
 
 SdlFrameRenderer::~SdlFrameRenderer() {
     for (auto &[id, texture] : textures_)
@@ -109,10 +126,17 @@ void SdlFrameRenderer::upload(const TextureUpload &upload) {
     const std::size_t bytes = static_cast<std::size_t>(upload.width_px) * static_cast<std::size_t>(upload.height_px) * 4;
     if (upload.width_px <= 0 || upload.height_px <= 0 || upload.rgba.size() < bytes)
         return;
+    std::vector<std::uint8_t> straight_rgba;
+    if (straight_alpha_) {
+        straight_rgba.assign(upload.rgba.begin(), upload.rgba.begin() + static_cast<std::ptrdiff_t>(bytes));
+        for (std::size_t i = 0; i < bytes; i += 4)
+            unpremultiply(std::span<std::uint8_t, 4>(straight_rgba.data() + i, 4));
+    }
+    const std::uint8_t *texels = straight_alpha_ ? straight_rgba.data() : upload.rgba.data();
     SDL_Texture *texture = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
                                              upload.width_px, upload.height_px);
-    if (!texture || !SDL_UpdateTexture(texture, nullptr, upload.rgba.data(), upload.width_px * 4) ||
-        !SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND_PREMULTIPLIED) ||
+    if (!texture || !SDL_UpdateTexture(texture, nullptr, texels, upload.width_px * 4) ||
+        !SDL_SetTextureBlendMode(texture, blend_mode()) ||
         !SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR)) {
         std::fprintf(stderr, "[ui] a texture: %s\n", SDL_GetError());
         if (texture)
@@ -142,8 +166,10 @@ void SdlFrameRenderer::draw_one(const Frame &frame, const Draw &draw) {
         const Vertex &v = frame.vertices[draw.vertex_offset + i];
         xy[i * 2] = v.x + draw.translate_x;
         xy[i * 2 + 1] = v.y + draw.translate_y;
-        colours[i] = SDL_FColor{static_cast<float>(v.r) / 255.0f, static_cast<float>(v.g) / 255.0f,
-                                static_cast<float>(v.b) / 255.0f, static_cast<float>(v.a) / 255.0f};
+        colours[i] = straight_alpha_ ? SDL_FColor{straight(v.r, v.a), straight(v.g, v.a), straight(v.b, v.a),
+                                                  static_cast<float>(v.a) / 255.0f}
+                                     : SDL_FColor{static_cast<float>(v.r) / 255.0f, static_cast<float>(v.g) / 255.0f,
+                                                  static_cast<float>(v.b) / 255.0f, static_cast<float>(v.a) / 255.0f};
         uv[i * 2] = v.u;
         uv[i * 2 + 1] = v.v;
     }
@@ -159,7 +185,7 @@ void SdlFrameRenderer::draw_one(const Frame &frame, const Draw &draw) {
 void SdlFrameRenderer::draw(const Frame &frame) {
     for (const TextureUpload &each : frame.uploads)
         upload(each);
-    SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
+    SDL_SetRenderDrawBlendMode(renderer_, blend_mode());
     for (const Draw &each : frame.draws)
         draw_one(frame, each);
     SDL_SetRenderClipRect(renderer_, nullptr);
