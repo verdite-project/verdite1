@@ -33,15 +33,20 @@ installer, or replace the .AppImage or the unpacked folder. Your saves stay.
 
 FIRST LAUNCH
 ------------
-Put your disc image (.cue + .bin, .iso or .chd) in the same folder as the game
-(verdite1.exe, or the .AppImage on Linux) and start it, or start it and
-choose the image when asked. The game copies its files into a "data" folder
-there, once (into the user folder below if the game's folder is read-only).
+Start Verdite1 (verdite1-launcher.exe, or the .AppImage on Linux): its
+launcher asks for your disc image (.cue + .bin, .iso or .chd). Drop it on the
+window, or click to find it. A disc image in the same folder as the game is
+used without asking. The launcher copies its files into a "data" folder
+there, once (into the user folder below if the game's folder is read-only),
+and then offers English if the disc was the Japanese original.
 An installed copy keeps it in its install folder, by default
 %LOCALAPPDATA%\Programs\Verdite1. The AppImage keeps it in the user folder
 below, and moves a "data" folder from beside it there.
 The image itself is not changed. On Windows you can also drop the .cue onto
-verdite1.exe. On Linux, make the .AppImage executable first.
+verdite1-launcher.exe. On Linux, make the .AppImage executable first.
+Later starts go straight into the game. "Verdite1 launcher" in the Start menu
+(or the desktop menu's action on Linux; verdite1-launcher --launcher) shows the
+launcher again: Play, Add English, Open saves folder.
 
 To switch to a different image later, delete the "data" folder.
 
@@ -52,9 +57,10 @@ English and Japanese can be switched at any time: in the game's Options menu
 (Language row) or in F1 > Settings > Language. Saves work in both.
 - English from a Japanese disc: the game downloads the translator's original
   patch (Kings_Field_Jap_to_Eng_v1.0.rar, about 6 MB) from the Internet
-  Archive, or uses that file if you choose it or drop it onto verdite1.exe.
+  Archive, or uses that file if you choose it or drop it onto
+  verdite1-launcher.exe.
 - Japanese with a patched disc: add your original Japanese disc image in
-  F1 > Settings > Language, or drop it onto verdite1.exe.
+  F1 > Settings > Language, or drop it onto verdite1-launcher.exe.
 
 
 CONTROLS

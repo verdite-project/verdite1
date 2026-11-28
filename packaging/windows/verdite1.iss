@@ -48,8 +48,9 @@ Type: filesandordirs; Name: "{app}\licenses"
 Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Verdite1"; Filename: "{app}\verdite1.exe"
-Name: "{autodesktop}\Verdite1"; Filename: "{app}\verdite1.exe"; Tasks: desktopicon
+Name: "{group}\Verdite1"; Filename: "{app}\verdite1-launcher.exe"
+Name: "{group}\Verdite1 launcher (English, saves folder)"; Filename: "{app}\verdite1-launcher.exe"; Parameters: "--launcher"
+Name: "{autodesktop}\Verdite1"; Filename: "{app}\verdite1-launcher.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\verdite1.exe"; Description: "{cm:LaunchProgram,Verdite1}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\verdite1-launcher.exe"; Description: "{cm:LaunchProgram,Verdite1}"; Flags: nowait postinstall skipifsilent
