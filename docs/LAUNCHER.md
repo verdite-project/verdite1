@@ -31,6 +31,13 @@ Everything after `--` goes to the game, and the game's exit code is the launcher
 once there are game files goes to the game, which takes it as before (another language's disc, the English
 patch). Where the launcher's window cannot open, the game starts as it is and asks with its own pop-ups.
 
+## Running it here
+
+`scripts/run-launcher-linux.sh [--launcher] [-- game options...]` runs the nix-built launcher with the host's GPU
+driver found, as `run-linux.sh` does for the game; without that, no SDL renderer opens on a non-NixOS host and the
+launcher hands over to the game's pop-ups. Its game files go in `build/linux/data`: delete that folder to see the
+first start again.
+
 ## The game's commands
 
 The launcher does no disc work itself: the game's import code stays in one place (`port/platform/entry.cpp`,
