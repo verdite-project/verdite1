@@ -617,6 +617,46 @@ if(WIN32)
 endif()
 install(TARGETS verdite1 RUNTIME DESTINATION bin BUNDLE DESTINATION .)
 
+# The launcher (docs/LAUNCHER.md): sets the game files up from the player's disc in a window of its own (SDL's
+# renderer, no Vulkan), then plays the verdite1 beside it. Desktops only.
+if(NOT ANDROID AND NOT KF_IOS AND NOT EMSCRIPTEN AND NOT APPLE)
+  set(KF_LAUNCHER_ASSET_ENTRIES
+    "${CMAKE_SOURCE_DIR}/libverdite/res|fonts/Cabin-Regular.ttf" "${CMAKE_SOURCE_DIR}/libverdite/res|fonts/Cabin-Bold.ttf"
+    "${CMAKE_SOURCE_DIR}/port/ui/res|logo.alpha" "${CMAKE_SOURCE_DIR}/port/ui/res|logo_one.alpha"
+    "${CMAKE_SOURCE_DIR}/launcher/res|launcher.rcss" "${CMAKE_SOURCE_DIR}/launcher/res|setup.rml"
+    "${CMAKE_SOURCE_DIR}/launcher/res|home.rml")
+  set(KF_LAUNCHER_ASSET_DEPENDS "")
+  foreach(entry ${KF_LAUNCHER_ASSET_ENTRIES})
+    string(REPLACE "|" "/" file "${entry}")
+    list(APPEND KF_LAUNCHER_ASSET_DEPENDS "${file}")
+  endforeach()
+  string(REPLACE ";" "^" KF_LAUNCHER_ASSET_LIST "${KF_LAUNCHER_ASSET_ENTRIES}")
+  add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/launcher_assets.cpp
+    COMMAND ${CMAKE_COMMAND} -DOUT=${CMAKE_BINARY_DIR}/generated/launcher_assets.cpp -DNAME=launcher_ui_assets
+      "-DENTRIES=${KF_LAUNCHER_ASSET_LIST}" -P ${CMAKE_SOURCE_DIR}/cmake/ui_assets.cmake
+    DEPENDS ${CMAKE_SOURCE_DIR}/cmake/ui_assets.cmake ${KF_LAUNCHER_ASSET_DEPENDS} VERBATIM)
+  add_library(verdite1_launcher_core STATIC launcher/game_process.cpp launcher/setup_flow.cpp)
+  target_link_libraries(verdite1_launcher_core PUBLIC verdite SDL3::SDL3)
+  target_compile_options(verdite1_launcher_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  add_executable(verdite1_launcher launcher/main.cpp launcher/session.cpp launcher/setup_pages.cpp launcher/window.cpp
+    ${CMAKE_BINARY_DIR}/generated/launcher_assets.cpp)
+  set_target_properties(verdite1_launcher PROPERTIES OUTPUT_NAME verdite1-launcher)
+  target_link_libraries(verdite1_launcher PRIVATE verdite1_launcher_core verdite_ui_sdl)
+  target_compile_definitions(verdite1_launcher PRIVATE VERDITE1_VERSION="${KF_RELEASE_VERSION}")
+  target_compile_options(verdite1_launcher PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  add_dependencies(verdite1_launcher verdite1)   # (it runs the game beside it)
+  if(WIN32)
+    target_link_options(verdite1_launcher PRIVATE -static -mwindows)
+  endif()
+  install(TARGETS verdite1_launcher RUNTIME DESTINATION bin)
+  if(doctest_FOUND)
+    add_executable(launcher_tests launcher/tests/main.cpp launcher/tests/setup_flow.cpp launcher/tests/command_report.cpp)
+    target_link_libraries(launcher_tests PRIVATE verdite1_launcher_core doctest::doctest)
+    target_compile_options(launcher_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME launcher COMMAND launcher_tests)
+  endif()
+endif()
+
 # libFuzzer targets, for what comes from outside the game (docs/FUZZING_PLAN.md; run them with
 # python3 scripts/fuzz.py --targets). fuzz_codecs is the decomp's own, built against our patches.
 if(KF_LIBFUZZER)
