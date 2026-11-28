@@ -1,0 +1,22 @@
+<rml>
+<head>
+	<title>The game stopped</title>
+	<link type="text/rcss" href="launcher.rcss"/>
+</head>
+<!-- The game stopped by a crash, a hang or a kill (launcher/stopped_page.cpp fills it) -->
+<body>
+	<div id="stopped" class="column">
+		<h1 id="title" class="error"></h1>
+		<p id="body"></p>
+		<p id="folder" class="dim"></p>
+		<div id="log" class="log"></div>
+		<div class="buttons">
+			<span id="open-folder" class="button" data-action="open-folder"></span>
+			<span class="button main" data-action="close">Close</span>
+		</div>
+	</div>
+	<div id="foot">
+		<span id="version"></span>
+	</div>
+</body>
+</rml>

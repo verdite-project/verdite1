@@ -60,4 +60,7 @@ private:
     std::unique_ptr<State> state_;
 };
 
+// A folder (UTF-8) in the system's file browser; the reason logged if it cannot open.
+void open_folder(const std::string &folder);
+
 } // namespace launcher

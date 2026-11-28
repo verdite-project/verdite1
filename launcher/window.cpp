@@ -333,4 +333,25 @@ std::optional<std::filesystem::path> Window::take_file() {
     return std::exchange(state_->chooser->file, std::nullopt);
 }
 
+void open_folder(const std::string &folder) {
+    std::string url = "file://";
+#ifdef _WIN32
+    url += '/';
+#endif
+    for (char c : folder) {
+        if (c == '\\')
+            url += '/';
+        else if (c == ' ')
+            url += "%20";
+        else if (c == '%')
+            url += "%25";
+        else if (c == '#')
+            url += "%23";
+        else
+            url += c;
+    }
+    if (!SDL_OpenURL(url.c_str()))
+        std::fprintf(stderr, "[launcher] cannot open %s: %s\n", url.c_str(), SDL_GetError());
+}
+
 } // namespace launcher

@@ -238,6 +238,26 @@ p {
 	background-color: #e8cc8a;
 }
 
+/* ---- The game stopped: what happened, the log's end ------------------------------------------------------------- */
+#stopped {
+	max-width: 760dp;
+}
+
+.log {
+	width: 100%;
+	box-sizing: border-box;
+	margin-top: 10dp;
+	padding: 8dp 12dp;
+	border: 1dp #262a3e;
+	background-color: #07080e;
+	font-size: 13dp;
+	line-height: 1.3;
+	color: #8f8b9c;
+	text-align: left;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
 /* ---- The foot: the version, the page's place ---------------------------------------------------------------------- */
 #foot {
 	position: absolute;

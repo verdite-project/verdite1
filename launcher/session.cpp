@@ -4,6 +4,7 @@
 #include "game_process.h"
 #include "setup_flow.h"
 #include "setup_pages.h"
+#include "stopped_page.h"
 #include "window.h"
 
 #include <SDL3/SDL.h>
@@ -11,6 +12,7 @@
 #include <cstdio>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 
 #ifndef VERDITE1_VERSION
@@ -66,28 +68,6 @@ const char *languages_text(const DataStatus &status) {
     return status.english ? "English" : "Japanese";
 }
 
-// The player's folder in the system's file browser.
-void open_folder(const std::string &folder) {
-    std::string url = "file://";
-#ifdef _WIN32
-    url += '/';
-#endif
-    for (char c : folder) {
-        if (c == '\\')
-            url += '/';
-        else if (c == ' ')
-            url += "%20";
-        else if (c == '%')
-            url += "%25";
-        else if (c == '#')
-            url += "%23";
-        else
-            url += c;
-    }
-    if (!SDL_OpenURL(url.c_str()))
-        std::fprintf(stderr, "[launcher] cannot open %s: %s\n", url.c_str(), SDL_GetError());
-}
-
 // home.rml: Play, English when it is missing, the player's folder.
 Closing run_home(Window &window, DataStatus &status) {
     for (;;) {
@@ -112,6 +92,16 @@ Closing run_home(Window &window, DataStatus &status) {
     }
 }
 
+// The game played; then, when it stopped by a crash, a hang or a kill, the stopped page.
+int play(std::span<const std::string> args) {
+    const int code = play_game(args);
+    if (!launcher_tells_crashes())
+        return code;
+    if (std::optional<GameStopped> stopped = game_stopped(code, take_crash_report()))
+        show_game_stopped(*stopped, version_text());
+    return code;
+}
+
 } // namespace
 
 int run_session(const LaunchOptions &options) {
@@ -127,7 +117,7 @@ int run_session(const LaunchOptions &options) {
     if (status->any() && !options.disc.empty())
         game_args.insert(game_args.begin(), options.disc);
     if (status->any() && !options.show_launcher)
-        return play_game(game_args);
+        return play(game_args);
     Closing closing = Closing::play;
     {
         std::unique_ptr<Window> window = Window::open("Verdite1");
@@ -136,13 +126,13 @@ int run_session(const LaunchOptions &options) {
             std::fprintf(stderr, "[launcher] no window of its own: the game starts as it is\n");
             if (!status->any() && !options.disc.empty())
                 game_args.insert(game_args.begin(), options.disc);
-            return play_game(game_args);
+            return play(game_args);
         }
         closing = status->any() ? run_home(*window, *status) : run_setup(*window, first_start_pages(*status, options.disc));
     }
     if (closing == Closing::closed)
         return 0;
-    return play_game(game_args);
+    return play(game_args);
 }
 
 } // namespace launcher

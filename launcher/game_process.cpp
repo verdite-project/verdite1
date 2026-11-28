@@ -146,10 +146,40 @@ FinishedCommand run_game_command(std::span<const std::string> args) {
     return {command->report(), command->exit_code()};
 }
 
+// The launcher's environment, with KF_CRASH_WINDOW=launcher when the launcher tells the player of a crash
+// (game_stopped.h); nothing, with the reason logged, when SDL cannot copy it.
+struct GameEnvironment {
+    SDL_Environment *environment = SDL_CreateEnvironment(true);
+
+    GameEnvironment() {
+        if (!environment) {
+            std::fprintf(stderr, "[launcher] the game will tell of a crash itself: %s\n", SDL_GetError());
+            return;
+        }
+        if (!SDL_GetEnvironmentVariable(environment, "KF_CRASH_WINDOW") &&
+            !SDL_SetEnvironmentVariable(environment, "KF_CRASH_WINDOW", "launcher", true))
+            std::fprintf(stderr, "[launcher] the game will tell of a crash itself: %s\n", SDL_GetError());
+    }
+    ~GameEnvironment() { SDL_DestroyEnvironment(environment); }
+    GameEnvironment(const GameEnvironment &) = delete;
+    GameEnvironment &operator=(const GameEnvironment &) = delete;
+};
+
 int play_game(std::span<const std::string> args) {
     const std::string game = game_path();
     std::vector<const char *> line = command_line(game, args);
-    SDL_Process *process = SDL_CreateProcess(line.data(), false);
+    const GameEnvironment environment;
+    const SDL_PropertiesID properties = SDL_CreateProperties();
+    if (!properties) {
+        std::fprintf(stderr, "[launcher] cannot start %s: %s\n", game.c_str(), SDL_GetError());
+        return 1;
+    }
+    SDL_SetPointerProperty(properties, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, line.data());
+    if (environment.environment)
+        SDL_SetPointerProperty(properties, SDL_PROP_PROCESS_CREATE_ENVIRONMENT_POINTER, environment.environment);
+    SDL_SetNumberProperty(properties, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_INHERITED);
+    SDL_Process *process = SDL_CreateProcessWithProperties(properties);
+    SDL_DestroyProperties(properties);
     if (!process) {
         std::fprintf(stderr, "[launcher] cannot start %s: %s\n", game.c_str(), SDL_GetError());
         return 1;

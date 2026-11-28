@@ -624,7 +624,7 @@ if(NOT ANDROID AND NOT KF_IOS AND NOT EMSCRIPTEN AND NOT APPLE)
     "${CMAKE_SOURCE_DIR}/libverdite/res|fonts/Cabin-Regular.ttf" "${CMAKE_SOURCE_DIR}/libverdite/res|fonts/Cabin-Bold.ttf"
     "${CMAKE_SOURCE_DIR}/port/ui/res|logo.alpha" "${CMAKE_SOURCE_DIR}/port/ui/res|logo_one.alpha"
     "${CMAKE_SOURCE_DIR}/launcher/res|launcher.rcss" "${CMAKE_SOURCE_DIR}/launcher/res|setup.rml"
-    "${CMAKE_SOURCE_DIR}/launcher/res|home.rml")
+    "${CMAKE_SOURCE_DIR}/launcher/res|home.rml" "${CMAKE_SOURCE_DIR}/launcher/res|stopped.rml")
   set(KF_LAUNCHER_ASSET_DEPENDS "")
   foreach(entry ${KF_LAUNCHER_ASSET_ENTRIES})
     string(REPLACE "|" "/" file "${entry}")
@@ -635,10 +635,11 @@ if(NOT ANDROID AND NOT KF_IOS AND NOT EMSCRIPTEN AND NOT APPLE)
     COMMAND ${CMAKE_COMMAND} -DOUT=${CMAKE_BINARY_DIR}/generated/launcher_assets.cpp -DNAME=launcher_ui_assets
       "-DENTRIES=${KF_LAUNCHER_ASSET_LIST}" -P ${CMAKE_SOURCE_DIR}/cmake/ui_assets.cmake
     DEPENDS ${CMAKE_SOURCE_DIR}/cmake/ui_assets.cmake ${KF_LAUNCHER_ASSET_DEPENDS} VERBATIM)
-  add_library(verdite1_launcher_core STATIC launcher/game_process.cpp launcher/setup_flow.cpp)
+  add_library(verdite1_launcher_core STATIC launcher/game_process.cpp launcher/game_stopped.cpp launcher/setup_flow.cpp)
   target_link_libraries(verdite1_launcher_core PUBLIC verdite SDL3::SDL3)
   target_compile_options(verdite1_launcher_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
-  add_executable(verdite1_launcher launcher/main.cpp launcher/session.cpp launcher/setup_pages.cpp launcher/window.cpp
+  add_executable(verdite1_launcher launcher/main.cpp launcher/session.cpp launcher/setup_pages.cpp launcher/stopped_page.cpp
+    launcher/window.cpp
     ${CMAKE_BINARY_DIR}/generated/launcher_assets.cpp)
   set_target_properties(verdite1_launcher PROPERTIES OUTPUT_NAME verdite1-launcher)
   target_link_libraries(verdite1_launcher PRIVATE verdite1_launcher_core verdite_ui_sdl)
@@ -650,7 +651,8 @@ if(NOT ANDROID AND NOT KF_IOS AND NOT EMSCRIPTEN AND NOT APPLE)
   endif()
   install(TARGETS verdite1_launcher RUNTIME DESTINATION bin)
   if(doctest_FOUND)
-    add_executable(launcher_tests launcher/tests/main.cpp launcher/tests/setup_flow.cpp launcher/tests/command_report.cpp)
+    add_executable(launcher_tests launcher/tests/main.cpp launcher/tests/setup_flow.cpp launcher/tests/command_report.cpp
+      launcher/tests/game_stopped.cpp)
     target_link_libraries(launcher_tests PRIVATE verdite1_launcher_core doctest::doctest)
     target_compile_options(launcher_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME launcher COMMAND launcher_tests)

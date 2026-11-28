@@ -63,7 +63,8 @@ struct FinishedCommand {
 };
 [[nodiscard]] FinishedCommand run_game_command(std::span<const std::string> args);
 
-// The game with `args`, its output the launcher's: its exit code once it ends, or 1 when it could not start.
+// The game with `args`, its output the launcher's: its exit code once it ends (SDL's: negative for a signal), or 1
+// when it could not start. A crash's window is left to the launcher (game_stopped.h) unless KF_CRASH_WINDOW is set.
 [[nodiscard]] int play_game(std::span<const std::string> args);
 
 // The game files there are (--data-status).
