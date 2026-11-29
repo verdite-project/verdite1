@@ -12,6 +12,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -43,6 +44,33 @@ struct ReleaseAsset {
 // Whether `signature_hex` (128 hex digits, white space around them allowed) is `text`'s Ed25519
 // signature by `key`.
 [[nodiscard]] bool release_signed_by(const ReleaseKey &key, std::string_view text, std::string_view signature_hex);
+
+// Where a release comes from, and who must have signed it.
+struct ReleaseSource {
+    std::string release_url; // the answer about the one release (GitHub's .../releases/tags/<tag>)
+    std::string url_prefix;  // what every file's URL in it must start with ("https://github.com/")
+    ReleaseKey key{};        // what SHA256SUMS must be signed with
+};
+
+// A small file at `url`, at most `most_bytes` of it; nothing when it cannot be had. Called on release_trusted_asset's
+// thread.
+using ReleaseFetch = std::function<std::optional<std::string>(const std::string &url, std::uint64_t most_bytes)>;
+
+struct TrustedAsset {
+    ReleaseAsset asset;
+    std::string sha256; // lower-case hex, from the signed SHA256SUMS: what the downloaded file must hash to
+};
+
+struct TrustedAssetOrWhy {
+    std::optional<TrustedAsset> trusted;
+    std::string why; // without `trusted`: why not, for the player
+};
+
+// The release `tag`'s file `name` (as release_asset picks it), with the digest SHA256SUMS gives it, once
+// SHA256SUMS.sig shows SHA256SUMS signed by `source.key`. Fetches the release's answer, SHA256SUMS and its .sig
+// through `fetch`; the file itself is the caller's to download and hash.
+[[nodiscard]] TrustedAssetOrWhy release_trusted_asset(const ReleaseSource &source, std::string_view tag,
+                                                      std::string_view name, const ReleaseFetch &fetch);
 
 // 64 hex digits as a key (a test's key, given in the environment).
 [[nodiscard]] std::optional<ReleaseKey> release_key_from_hex(std::string_view hex);

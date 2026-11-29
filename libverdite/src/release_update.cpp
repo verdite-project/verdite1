@@ -16,6 +16,8 @@ constexpr std::size_t digest_digits = 64;
 constexpr std::size_t signature_bytes = 64;
 constexpr std::size_t tag_most_chars = 40;
 constexpr std::size_t request_most_bytes = 4096;
+constexpr std::uint64_t answer_most_bytes = 1024 * 1024;
+constexpr std::uint64_t sums_most_bytes = 64 * 1024;
 
 struct DocumentFree {
     void operator()(cJSON *document) const { cJSON_Delete(document); }
@@ -132,6 +134,32 @@ bool release_signed_by(const ReleaseKey &key, std::string_view text, std::string
         return false;
     return crypto_ed25519_check(signature.data(), key.data(), reinterpret_cast<const std::uint8_t *>(text.data()),
                                 text.size()) == 0;
+}
+
+TrustedAssetOrWhy release_trusted_asset(const ReleaseSource &source, std::string_view tag, std::string_view name,
+                                        const ReleaseFetch &fetch) {
+    const std::string release_tag(tag);
+    const auto release = fetch(source.release_url, answer_most_bytes);
+    if (!release)
+        return {std::nullopt, "The release could not be reached (no network?)."};
+    const auto asset = release_asset(*release, tag, name, source.url_prefix);
+    const auto sums_asset = release_asset(*release, tag, release_sums_name, source.url_prefix);
+    const auto signature_asset = release_asset(*release, tag, release_signature_name, source.url_prefix);
+    if (!asset)
+        return {std::nullopt, "The release " + release_tag + " has no file for this device (" + std::string(name) + ")."};
+    if (!sums_asset || !signature_asset)
+        return {std::nullopt, "The release " + release_tag + " is not signed, so it cannot be installed from here."};
+    const auto sums = fetch(sums_asset->url, sums_most_bytes);
+    const auto signature = fetch(signature_asset->url, sums_most_bytes);
+    if (!sums || !signature)
+        return {std::nullopt, "The release's list of checksums could not be downloaded."};
+    if (!release_signed_by(source.key, *sums, *signature))
+        return {std::nullopt, "The release's signature is not good: it was not made by the release key. "
+                              "Nothing was changed."};
+    auto digest = release_sums_digest(*sums, asset->name);
+    if (!digest)
+        return {std::nullopt, "The release's checksums do not list " + asset->name + "."};
+    return {TrustedAsset{*asset, std::move(*digest)}, {}};
 }
 
 std::optional<ReleaseKey> release_key_from_hex(std::string_view hex) {

@@ -4,6 +4,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
 
 using namespace verdite;
@@ -74,6 +75,34 @@ TEST_CASE("SHA256SUMS is trusted only with the release key's signature") {
     CHECK_FALSE(release_signed_by(good, signed_sums, signature.substr(2)));
     CHECK_FALSE(release_signed_by(ReleaseKey{}, signed_sums, signature));
     CHECK_FALSE(release_key_from_hex("12").has_value());
+}
+
+TEST_CASE("a release's file is trusted with the digest its signed SHA256SUMS gives") {
+    const std::string answer = R"({"tag_name":"v0.4.0","assets":[
+      {"name":"Verdite1-0.4.0-x86_64.AppImage","browser_download_url":"https://github.com/r/a"},
+      {"name":"SHA256SUMS","browser_download_url":"https://github.com/r/sums"},
+      {"name":"SHA256SUMS.sig","browser_download_url":"https://github.com/r/sig"}]})";
+    std::map<std::string, std::string> files = {
+        {"https://api/release", answer}, {"https://github.com/r/sums", signed_sums}, {"https://github.com/r/sig", std::string(signature)}};
+    const ReleaseFetch fetch = [&files](const std::string &url, std::uint64_t) -> std::optional<std::string> {
+        const auto found = files.find(url);
+        return found == files.end() ? std::nullopt : std::optional<std::string>(found->second);
+    };
+    const ReleaseSource source{"https://api/release", std::string(github), release_key_from_hex(public_key).value_or(ReleaseKey{})};
+
+    const TrustedAssetOrWhy good = release_trusted_asset(source, "v0.4.0", "-x86_64.AppImage", fetch);
+    REQUIRE(good.trusted.has_value());
+    CHECK(good.trusted.value_or(TrustedAsset{}).sha256 == "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824");
+    CHECK(good.why.empty());
+    CHECK_FALSE(release_trusted_asset(source, "v0.4.0", "-android-arm64.apk", fetch).trusted.has_value());
+    CHECK_FALSE(release_trusted_asset({source.release_url, source.url_prefix, ReleaseKey{}}, "v0.4.0", "-x86_64.AppImage", fetch)
+                    .trusted.has_value());
+    files["https://github.com/r/sums"] += "\n";
+    const TrustedAssetOrWhy changed = release_trusted_asset(source, "v0.4.0", "-x86_64.AppImage", fetch);
+    CHECK_FALSE(changed.trusted.has_value());
+    CHECK_FALSE(changed.why.empty());
+    files.erase("https://api/release");
+    CHECK_FALSE(release_trusted_asset(source, "v0.4.0", "-x86_64.AppImage", fetch).trusted.has_value());
 }
 
 TEST_CASE("the update's request carries a plain tag once") {
