@@ -25,10 +25,12 @@ included.
 
 UPDATES
 -------
-The game tells you on the title screen when a new version is out, and opens its
-download page if you ask. Nothing is downloaded by itself. It asks GitHub at most
-once an hour; turn that off in F1 > Settings > Interface. To update, run the new
-installer, or replace the .AppImage or the unpacked folder. Your saves stay.
+The game tells you on the title screen when a new version is out. Choose Update
+and the game closes; the launcher downloads the new version, checks that it is
+the project's own signed release, puts it in place and starts it. Nothing is
+downloaded unless you choose Update. It asks GitHub at most once an hour; turn
+that off in F1 > Settings > Interface. By hand: run the new installer, or
+replace the .AppImage or the unpacked folder. Your saves stay.
 
 
 FIRST LAUNCH

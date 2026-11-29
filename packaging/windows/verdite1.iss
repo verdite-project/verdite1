@@ -54,3 +54,17 @@ Name: "{autodesktop}\Verdite1"; Filename: "{app}\verdite1-launcher.exe"; Tasks: 
 
 [Run]
 Filename: "{app}\verdite1-launcher.exe"; Description: "{cm:LaunchProgram,Verdite1}"; Flags: nowait postinstall skipifsilent
+; The launcher updating itself runs this installer silently with /VERDITE1RELAUNCH, and the new
+; launcher starts once it is done (launcher/installation_windows.cpp).
+Filename: "{app}\verdite1-launcher.exe"; Flags: nowait; Check: RelaunchAsked
+
+[Code]
+function RelaunchAsked: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/VERDITE1RELAUNCH') = 0 then
+      Result := True;
+end;

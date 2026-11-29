@@ -221,6 +221,10 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      # Every file's checksum, for the launcher's update (docs/LAUNCHER.md, "Updates"). The owner signs it
+      # (scripts/release-sign.sh release TAG) before publishing the draft; CI holds no key.
+      - name: Write SHA256SUMS
+        run: cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
@@ -236,7 +240,7 @@ jobs:
             - **macOS:** unzip `...-macos-arm64.zip` (Apple Silicon, macOS 26 or later). The app is not notarized: open it the first time with right-click > Open.
             - **iOS:** the `.ipa` is unsigned (iOS 17 or later). Install it with a sideloading tool such as AltStore or Sideloadly, which signs it with your Apple ID.
 
-            The game asks for your disc on first launch, and offers to add the English translation to a Japanese disc. It tells you when a new version is out.
+            The game asks for your disc on first launch, and offers to add the English translation to a Japanese disc. It tells you when a new version is out; the AppImage and Windows packages then update themselves in one step.
 
   # One prerelease under the tag `preview`, a build handed to testers, replaced whole on every run, so
   # its links never change. Each package is zipped with the PREVIEW_PASSWORD secret (AES-256). A
