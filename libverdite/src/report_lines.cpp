@@ -1,7 +1,8 @@
 // A program's report to its starter (verdite/report_lines.h)
 #include <verdite/report_lines.h>
 
-#include <charconv>
+#include <cctype>
+#include <cstdlib>
 #include <cstdio>
 
 namespace verdite {
@@ -93,9 +94,13 @@ std::string progress_line(float done, std::string_view doing) {
 std::optional<Progress> parse_progress(std::string_view value) {
     const std::size_t space = value.find(' ');
     const std::string_view number = value.substr(0, space);
-    float done = 0;
-    const auto [end, error] = std::from_chars(number.data(), number.data() + number.size(), done);
-    if (error != std::errc() || end != number.data() + number.size() || !(done >= 0) || done > 1)
+    // (strtof, not from_chars: Android's libc++ has no from_chars for floats)
+    const std::string text(number);
+    if (text.empty() || std::isspace(static_cast<unsigned char>(text.front())) != 0)
+        return std::nullopt;
+    char *end = nullptr;
+    const float done = std::strtof(text.c_str(), &end);
+    if (end != text.c_str() + text.size() || !(done >= 0) || done > 1)
         return std::nullopt;
     const std::string_view doing = space == std::string_view::npos ? std::string_view() : value.substr(space + 1);
     return Progress{done, std::string(doing)};
