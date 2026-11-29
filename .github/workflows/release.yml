@@ -221,6 +221,13 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          sparse-checkout: scripts
+      # The AltStore source, by which an iPhone installs and updates (docs/PACKAGING.md, "Updating on iOS").
+      - name: Write the AltStore source
+        run: python3 source/scripts/ios-source.py "${{ github.ref_name }}" dist/*-ios-arm64.ipa dist/altstore-source.json
       # Every file's checksum, for the launcher's update (docs/LAUNCHER.md, "Updates"). The owner signs it
       # (scripts/release-sign.sh release TAG) before publishing the draft; CI holds no key.
       - name: Write SHA256SUMS
@@ -236,11 +243,11 @@ jobs:
 
             - **Windows:** `...-setup.exe` installs it (no administrator needed), or unpack the `.zip` anywhere.
             - **Linux:** make the `.AppImage` executable and run it. It adds itself to your desktop's menu.
-            - **Android:** install the `.apk` (arm64, Android 10 or later). The `-symbols.zip` is for reading crash reports; players do not need it.
+            - **Android:** install the `.apk` (arm64, Android 10 or later). Later versions install from inside the game. The `-symbols.zip` is for reading crash reports; players do not need it.
             - **macOS:** unzip `...-macos-arm64.zip` (Apple Silicon, macOS 26 or later). The app is not notarized: open it the first time with right-click > Open.
-            - **iOS:** the `.ipa` is unsigned (iOS 17 or later). Install it with a sideloading tool such as AltStore or Sideloadly, which signs it with your Apple ID.
+            - **iOS:** the `.ipa` is unsigned (iOS 17 or later). Install it with a sideloading tool such as AltStore or Sideloadly, which signs it with your Apple ID. In AltStore or SideStore, add the source `https://github.com/Voicedrew11/verdite1/releases/latest/download/altstore-source.json` instead, and each new version shows up there as an update.
 
-            The game asks for your disc on first launch, and offers to add the English translation to a Japanese disc. It tells you when a new version is out; the AppImage and Windows packages then update themselves in one step.
+            The game asks for your disc on first launch, and offers to add the English translation to a Japanese disc. It tells you when a new version is out; the AppImage, Windows and Android packages then update themselves in one step.
 
   # One prerelease under the tag `preview`, a build handed to testers, replaced whole on every run, so
   # its links never change. Each package is zipped with the PREVIEW_PASSWORD secret (AES-256). A

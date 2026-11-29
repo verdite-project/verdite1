@@ -107,11 +107,12 @@ The player can let Verdite1 update itself in one step, as holyland's launcher do
 holyland's 175.
 
 **Finding a release** stays the game's (`PACKAGING.md`, "Telling the player about a new release"), since it also
-serves the Mac and Android, which have no launcher.
+serves the Mac and Android, which have no launcher. Android updates itself from the game with the same checks
+(`PACKAGING.md`, "Updating on Android").
 
 **Asking the player.** The launcher starts the game with `KF_LAUNCHER_UPDATES=1` when this copy can update itself
 (below). The game's notice at the title (`port/ext/update_notice.cpp`) then has **Update** where it has Download page
-otherwise. Update writes `update-request.json` (`{"tag": "v0.4.0"}`) in the user folder and quits the game the way
+otherwise. Update (`port/ext/update_install_launcher.cpp`) writes `update-request.json` (`{"tag": "v0.4.0"}`) in the user folder and quits the game the way
 closing its window does. The F1 menu's badge opens the same notice.
 
 **Updating.** The launcher, which waited for the game, reads and removes the request (`verdite/release_update.h`:
@@ -119,8 +120,9 @@ only a plain tag, as it goes into a URL) and opens its window on "Updating" (`la
 `update_page.cpp`, `res/updating.rml`):
 1. GitHub's answer about that release (`api.github.com/repos/Voicedrew11/verdite1/releases/tags/<tag>`): this way of
    installing's file, `SHA256SUMS` and `SHA256SUMS.sig`. A release without the two is not installed from here.
-2. `SHA256SUMS.sig` must be `SHA256SUMS`'s Ed25519 signature by the release key (`deploy/release-key.pub`, compiled
-   in as `launcher/release_key.h`; checked with Monocypher, `third_party/monocypher/`).
+2. `SHA256SUMS.sig` must be `SHA256SUMS`'s Ed25519 signature by the release key (`deploy/release-key.pub`, read by
+   CMake into `VERDITE1_RELEASE_KEY_HEX`; checked with Monocypher, `third_party/monocypher/`, in
+   `verdite::release_trusted_asset`).
 3. The file is downloaded beside what it replaces, by the system's curl (`launcher/curl_download.h`, https only),
    and its SHA-256 must be the one `SHA256SUMS` gives.
 4. It is put in place and the new launcher started with the same arguments; this one exits. Settings, saves and the
@@ -145,8 +147,7 @@ draft's files, signs it with the private key (a PEM Ed25519 key, `~/.config/verd
 or `RELEASE_SIGNING_KEY_FILE`) and uploads `SHA256SUMS.sig`. A draft published without it is still announced, but
 no launcher installs it. The key was made on 2026-11-29 (`release-sign.sh new-key`) and is kept by the owner, outside
 the repository; it is not holyland's. A new key: `new-key` with the old one moved away, then `public-key` into
-`deploy/release-key.pub` and `launcher/release_key.h`; launchers built before it never update to a release signed
-with it.
+`deploy/release-key.pub`; launchers and Android apps built before it never update to a release signed with it.
 
 **Testing.** `VERDITE1_UPDATE_URL` (a test only; `file://` works) answers instead of GitHub for the update, its
 files may then be `file://` too, and they must be signed with `VERDITE1_UPDATE_KEY` (64 hex digits) instead of the

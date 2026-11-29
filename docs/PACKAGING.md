@@ -224,9 +224,10 @@ already out updates itself again.
 
 ## Telling the player about a new release
 
-`verdite/update_check.h` has the logic and `port/ext/update_notice.cpp` the showing. On the Mac and
-Android it only tells; the AppImage and the Windows packages then update themselves in one step when
-the player chooses Update ([LAUNCHER.md](LAUNCHER.md), "Updates").
+`verdite/update_check.h` has the logic and `port/ext/update_notice.cpp` the showing. On the Mac it only tells; the
+AppImage and the Windows packages then update themselves in one step when the player chooses Update
+([LAUNCHER.md](LAUNCHER.md), "Updates"), and Android through its own installer (below). iOS hears of releases from
+AltStore or SideStore instead (below). How a copy installs a release is `port/ext/update_install.h`, one file per way.
 
 - **Asked** once a launch on its own thread, in a build for players (`-DKF_RELEASE=ON`, which all the
   packages set), through the same download as the English patch (curl on the desktop, Java on a
@@ -244,6 +245,36 @@ the player chooses Update ([LAUNCHER.md](LAUNCHER.md), "Updates").
 - **Off:** Interface > "Check for updates". `KF_UPDATE_CHECK=0` turns it off for a run and
   `force` asks now, in any build. `KF_TEST_UPDATE_URL` asks another URL (a `file://` works on the
   desktop), which is how to see it without a release.
+
+## Updating on Android
+
+The APK updates itself from the game's notice (`port/ext/update_install_android.cpp`, `VerditeActivity.java`), with
+the launcher's checks (`verdite::release_trusted_asset`): the release's `*-android-arm64.apk`, `SHA256SUMS` signed by
+the release key ([LAUNCHER.md](LAUNCHER.md), "Signing a release"), the download's SHA-256. Then Android's
+`PackageInstaller` takes it and asks the player ("Do you want to update this app?"); `UpdateStatusReceiver.java`
+shows Android's question and, on a failure, a toast. On success Android stops the game; the player opens it again.
+
+- **The first time,** Android asks to "Allow from this source" for Verdite1 (`REQUEST_INSTALL_PACKAGES`): Update
+  opens that page, and the notice says to come back and choose Try again.
+- **From Android 12,** once Verdite1 has installed itself, Android may update it without asking
+  (`USER_ACTION_NOT_REQUIRED`); the first update still asks, as a browser installed the first APK.
+- **Android also checks:** the APK must be signed with the same key (`scripts/android-release-key.sh`) and have a
+  higher version code. A development APK (`KF_RELEASE` off) is not offered Update, as its key differs.
+- While it works the notice says what it is doing, with Hide; on a failure it says why, with Try again and Download
+  page. Hidden, the download goes on, and Android's question comes when it is done.
+- **Testing:** `VERDITE1_UPDATE_URL` (https: Android refuses plain http) and `VERDITE1_UPDATE_KEY`, as the launcher's,
+  passed with `-e env` (`VerditeActivity.java`), with `KF_TEST_UPDATE_URL` to be offered a release.
+
+## Updating on iOS
+
+iOS lets no app install another or itself, outside the App Store, TestFlight, or a developer account's ad hoc
+signing, none of which the unsigned `.ipa` has. So an iPhone updates through the sideloading tool: each release carries
+`altstore-source.json` (`scripts/ios-source.py`, written in `release.yml`), an AltStore source. A player adds
+`https://github.com/Voicedrew11/verdite1/releases/latest/download/altstore-source.json` once in AltStore or SideStore;
+each new release then shows as an update there, installed in one tap and signed again with their Apple ID. The source's
+version is the tag's, which must be the app's `CFBundleShortVersionString` (it is: both come from `scripts/version.sh`).
+Sideloadly has no sources: its players install each `.ipa` by hand. The game itself does not ask GitHub on iOS
+(`patch_archive_ios.cpp` downloads nothing), so it shows no notice there.
 
 ## CI
 
