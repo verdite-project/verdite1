@@ -183,9 +183,15 @@ scripts/release.sh 0.1.0     # tags HEAD; commits nothing, pushes nothing, and r
 git push origin HEAD && git push origin v0.1.0
 ```
 
-The tag starts `.github/workflows/release.yml`, which builds all four packages and the Android symbols and opens a **draft**
-release. Publishing the draft is what players see: GitHub's `releases/latest` skips drafts and
-prereleases, so nothing is announced until then.
+The tag starts `.github/workflows/release.yml`, which builds all four packages and the Android symbols, lists
+every file's checksum in `SHA256SUMS` and opens a **draft** release. Then sign it, on the owner's machine:
+
+```bash
+scripts/release-sign.sh release v0.1.0   # SHA256SUMS.sig, by the release key (LAUNCHER.md, "Updates")
+```
+
+Publishing the draft is what players see: GitHub's `releases/latest` skips drafts and
+prereleases, so nothing is announced until then. Unsigned, it is announced but no launcher installs it.
 
 A fifth file, `Verdite1-V-android-arm64-symbols.zip`, is the APK's `libmain.so` before it was
 stripped: nothing for players, and what names a phone's crash report (`CRASH_REPORTS.md`). A preview's
@@ -212,10 +218,15 @@ asset names never change, and `preview-cleanup.yml` deletes it when a full relea
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` | every release and preview | `scripts/android-release-key.sh` |
 | `PREVIEW_PASSWORD` | previews | `gh secret set PREVIEW_PASSWORD` |
 
+The release key that signs `SHA256SUMS` is not a GitHub secret: it stays on the owner's machine
+(`~/.config/verdite1-release/release-signing-key.pem`). **Back it up**: without it, no launcher
+already out updates itself again.
+
 ## Telling the player about a new release
 
-Notify only, as the C# ports: nothing is downloaded. `verdite/update_check.h` has the logic and
-`port/ext/update_notice.cpp` the showing.
+`verdite/update_check.h` has the logic and `port/ext/update_notice.cpp` the showing. On the Mac and
+Android it only tells; the AppImage and the Windows packages then update themselves in one step when
+the player chooses Update ([LAUNCHER.md](LAUNCHER.md), "Updates").
 
 - **Asked** once a launch on its own thread, in a build for players (`-DKF_RELEASE=ON`, which all the
   packages set), through the same download as the English patch (curl on the desktop, Java on a
@@ -224,7 +235,7 @@ Notify only, as the C# ports: nothing is downloaded. `verdite/update_check.h` ha
   Verdite3: at once a day, a release went unannounced for up to a day. Offline or rate-limited, the
   kept answer stands.
 - **Shown** once a launch, when the title menu is up and nothing else covers the game, never in play.
-  Every platform draws the same RmlUi plate (Download page, Skip this version, Later;
+  Every platform draws the same RmlUi plate (Download page, or Update under a launcher that can; Skip this version, Later;
   `port/ui/res/notice.rml`) that holds the game while it is open, and a gold "Update available" badge
   under the version in the F1 menu, which shows the plate again; the setting's row in Interface says
   so too. The interface's documents and fonts are carried in the binary (`cmake/ui_assets.cmake`),

@@ -22,6 +22,7 @@ once (copied into `data/ja`, English made into `data/en`), not passed to the gam
 3. Game files there: straight into the game, the window never opened.
 4. The game ended: the window opens on "The game stopped" (`stopped.rml`, `launcher/stopped_page.cpp`) when it
    crashed, hung or was killed, and stays shut otherwise.
+5. The player chose Update in the game: the window opens on "Updating" (below, "Updates").
 
 ## The game stopped
 
@@ -99,6 +100,59 @@ The stopped page was checked the same way on 2026-11-28, with `data` linked besi
 `XDG_DATA_HOME`: `KF_TEST_CRASH=fault@30 ./verdite1-launcher -- --headless --turbo --skip-intro` for a crash, the
 game's process killed with `kill -9` for no report, and with `kill -TERM` for none shown.
 
+## Updates
+
+The player can let Verdite1 update itself in one step, as holyland's launcher does (its `docs/port/LAUNCHER.md`,
+"Updates"): download, check, put in place, start again. Without deltas: the packages are 12 to 14 MB, not
+holyland's 175.
+
+**Finding a release** stays the game's (`PACKAGING.md`, "Telling the player about a new release"), since it also
+serves the Mac and Android, which have no launcher.
+
+**Asking the player.** The launcher starts the game with `KF_LAUNCHER_UPDATES=1` when this copy can update itself
+(below). The game's notice at the title (`port/ext/update_notice.cpp`) then has **Update** where it has Download page
+otherwise. Update writes `update-request.json` (`{"tag": "v0.4.0"}`) in the user folder and quits the game the way
+closing its window does. The F1 menu's badge opens the same notice.
+
+**Updating.** The launcher, which waited for the game, reads and removes the request (`verdite/release_update.h`:
+only a plain tag, as it goes into a URL) and opens its window on "Updating" (`launcher/self_update.h`,
+`update_page.cpp`, `res/updating.rml`):
+1. GitHub's answer about that release (`api.github.com/repos/Voicedrew11/verdite1/releases/tags/<tag>`): this way of
+   installing's file, `SHA256SUMS` and `SHA256SUMS.sig`. A release without the two is not installed from here.
+2. `SHA256SUMS.sig` must be `SHA256SUMS`'s Ed25519 signature by the release key (`deploy/release-key.pub`, compiled
+   in as `launcher/release_key.h`; checked with Monocypher, `third_party/monocypher/`).
+3. The file is downloaded beside what it replaces, by the system's curl (`launcher/curl_download.h`, https only),
+   and its SHA-256 must be the one `SHA256SUMS` gives.
+4. It is put in place and the new launcher started with the same arguments; this one exits. Settings, saves and the
+   game files are in the user folder or `data/` and are not touched.
+
+Any failure shows why (`res/update_failed.rml`): Try again, Download page, Play this version, Close. Nothing is
+replaced before every check has passed. Stop stops the download.
+
+| Installed as | Found by | The file | Put in place |
+|---|---|---|---|
+| AppImage (`installation_linux.cpp`) | `$APPIMAGE`, its folder writable | `*-x86_64.AppImage` | downloaded to `<AppImage>.partial`, renamed over the AppImage (the running one's mount keeps the old data), the new one started in a session of its own |
+| Windows installer (`installation_windows.cpp`) | `unins000.exe` beside the launcher | `*-win-x64-setup.exe` | the launcher and `SDL3.dll` renamed to `.old` (a running program can be renamed, not overwritten), the installer run with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /VERDITE1RELAUNCH`; `verdite1.iss` starts the new launcher when given that switch |
+| Windows zip (`installation_windows.cpp`) | `verdite1.exe` beside the launcher, the folder writable | `*-win-x64.zip` | unpacked into `update.partial\` with Windows' own `tar.exe` (Windows 10 1803 and later), each file and folder of the zip's top folder put in place after the old one is renamed to `.old`; all moved back if one fails. `data\` is not in the zip and stays |
+
+The next start removes what an update left (`remove_leftovers`: `.old` files, a half download). A developer's build
+(`KF_RELEASE` off), the nix build, an AppImage in a folder it cannot write or an extracted one do not update
+themselves: the game's notice keeps its Download page.
+
+**Signing a release.** `release.yml` writes `SHA256SUMS` over every file of the draft; CI holds no key. Before
+publishing, the owner runs `scripts/release-sign.sh release vX.Y.Z`: it checks that `SHA256SUMS` lists exactly the
+draft's files, signs it with the private key (a PEM Ed25519 key, `~/.config/verdite1-release/release-signing-key.pem`
+or `RELEASE_SIGNING_KEY_FILE`) and uploads `SHA256SUMS.sig`. A draft published without it is still announced, but
+no launcher installs it. The key was made on 2026-11-29 (`release-sign.sh new-key`) and is kept by the owner, outside
+the repository; it is not holyland's. A new key: `new-key` with the old one moved away, then `public-key` into
+`deploy/release-key.pub` and `launcher/release_key.h`; launchers built before it never update to a release signed
+with it.
+
+**Testing.** `VERDITE1_UPDATE_URL` (a test only; `file://` works) answers instead of GitHub for the update, its
+files may then be `file://` too, and they must be signed with `VERDITE1_UPDATE_KEY` (64 hex digits) instead of the
+release key (`release-sign.sh` signs with `RELEASE_SIGNING_KEY_FILE`, verifies with `RELEASE_PUBLIC_KEY`). The
+game's `KF_TEST_UPDATE_URL` makes it offer a release.
+
 ## Platforms
 
 Linux and Windows. The game is found beside the launcher (`SDL_GetBasePath`) and run with SDL3's processes, so
@@ -107,8 +161,7 @@ phones have their own first start.
 
 ## Not done
 
-- Updating itself, as holyland's does (signed releases, deltas): the game's update notice stays as it is
-  (`PACKAGING.md`).
+- Delta updates, as holyland's (a few MB instead of the whole file): the packages are small enough without.
 - A "Report the problem" button on the stopped page, as holyland's makes a zip and opens the issue form: Verdite1
   has no issue form or report bundle yet, so the page points at the report's folder.
 - A run on Windows: the launcher is built for it by the package's cross-compile only.
