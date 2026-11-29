@@ -342,6 +342,18 @@ add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/ui_assets.cpp
     "-DENTRIES=${KF_UI_ASSET_LIST}" -P ${CMAKE_SOURCE_DIR}/cmake/ui_assets.cmake
   DEPENDS ${CMAKE_SOURCE_DIR}/cmake/ui_assets.cmake ${KF_UI_ASSET_DEPENDS} VERBATIM)
 
+# The release key (docs/LAUNCHER.md, "Updates"): SHA256SUMS of every release is signed with it. The launcher and the
+# Android game check it before installing; deploy/release-key.pub is its one copy.
+file(READ "${CMAKE_SOURCE_DIR}/deploy/release-key.pub" VERDITE1_RELEASE_KEY_HEX)
+string(STRIP "${VERDITE1_RELEASE_KEY_HEX}" VERDITE1_RELEASE_KEY_HEX)
+if(NOT VERDITE1_RELEASE_KEY_HEX MATCHES "^[0-9a-f]+$")
+  message(FATAL_ERROR "deploy/release-key.pub is not a key in hex")
+endif()
+string(LENGTH "${VERDITE1_RELEASE_KEY_HEX}" key_digits)
+if(NOT key_digits EQUAL 64)
+  message(FATAL_ERROR "deploy/release-key.pub is not 64 hex digits")
+endif()
+
 add_library(kf_ext STATIC
   port/ui/shell.cpp port/ui/menu.cpp port/ui/menu_hint.cpp port/ui/menu_input.cpp port/ui/menu_page.cpp port/ui/online_page.cpp port/ui/mod_ui.cpp port/ui/binding_capture.cpp port/ui/setup_screen.cpp port/ui/game_window_art.cpp ${CMAKE_BINARY_DIR}/generated/ui_assets.cpp
   port/ext/console.cpp port/ext/settings.cpp port/ext/mods.cpp port/ext/overlay.cpp
@@ -355,7 +367,7 @@ target_link_libraries(kf_ext PUBLIC SDL3::SDL3 verdite verdite_ui verdite_ui_sdl
 # settings.json names controls through kf_support's binding_names.cpp, which nothing else links.
 target_link_libraries(kf_ext PRIVATE kf_support)
 target_compile_definitions(kf_ext PRIVATE KF_ONLINE=$<BOOL:${KF_ONLINE}> KF_VERSION="${PROJECT_VERSION}"
-  KF_RELEASE=$<BOOL:${KF_RELEASE}>)
+  KF_RELEASE=$<BOOL:${KF_RELEASE}> VERDITE1_RELEASE_KEY_HEX="${VERDITE1_RELEASE_KEY_HEX}")
 target_include_directories(kf_ext PRIVATE "${CMAKE_BINARY_DIR}/generated" ${CMAKE_SOURCE_DIR}/port/ext
   ${CMAKE_SOURCE_DIR}/port/ui)
 if(KF_ONLINE)
@@ -656,7 +668,7 @@ if(NOT ANDROID AND NOT KF_IOS AND NOT EMSCRIPTEN AND NOT APPLE)
   set_target_properties(verdite1_launcher PROPERTIES OUTPUT_NAME verdite1-launcher)
   target_link_libraries(verdite1_launcher PRIVATE verdite1_launcher_core verdite_ui_sdl)
   target_compile_definitions(verdite1_launcher PRIVATE VERDITE1_VERSION="${KF_RELEASE_VERSION}"
-    VERDITE1_RELEASE=$<BOOL:${KF_RELEASE}>)
+    VERDITE1_RELEASE=$<BOOL:${KF_RELEASE}> VERDITE1_RELEASE_KEY_HEX="${VERDITE1_RELEASE_KEY_HEX}")
   target_compile_options(verdite1_launcher PRIVATE -Wall -Wextra -Wpedantic -Werror)
   add_dependencies(verdite1_launcher verdite1)   # (it runs the game beside it)
   if(WIN32)

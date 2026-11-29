@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Signs a release's SHA256SUMS with the project's Ed25519 release key (docs/LAUNCHER.md, "Updates"), after
 # holyland's tools/release_sign.sh. The launcher puts an update in place only when SHA256SUMS.sig is good for
-# deploy/release-key.pub (compiled in: launcher/release_key.h) and the file's SHA-256 is in SHA256SUMS.
+# deploy/release-key.pub (compiled in by CMake) and the file's SHA-256 is in SHA256SUMS.
 #
 #   scripts/release-sign.sh release v0.4.0     # the draft's SHA256SUMS signed; SHA256SUMS.sig uploaded to it
 #   scripts/release-sign.sh sign FILE          # writes FILE.sig
@@ -93,7 +93,7 @@ new-key)
     mkdir -p "$(dirname "$key_file")"
     (umask 077 && openssl genpkey -algorithm ed25519 -out "$key_file")
     echo "Made $key_file. Back it up: without it no release can update a player's launcher again."
-    echo "Its public half, for deploy/release-key.pub and launcher/release_key.h:"
+    echo "Its public half, for deploy/release-key.pub:"
     public_key "$key_file"
     ;;
 *)
