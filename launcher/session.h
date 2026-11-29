@@ -11,6 +11,7 @@ struct LaunchOptions {
     bool show_launcher = false;         // --launcher: the home page instead of going straight in
     std::string disc;                   // --disc PATH, or a path given alone: imported if there are no game files
     std::vector<std::string> game_args; // after "--": passed to the game
+    std::vector<std::string> launcher_args; // all of them, as given: for the launcher an update starts
 };
 
 // The launcher's exit code: the game's, or 0 when the player closed the window, or 1 on an error.

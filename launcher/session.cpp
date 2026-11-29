@@ -2,14 +2,19 @@
 #include "session.h"
 
 #include "game_process.h"
+#include "installation.h"
 #include "setup_flow.h"
 #include "setup_pages.h"
 #include "stopped_page.h"
+#include "update_page.h"
 #include "window.h"
 
 #include <SDL3/SDL.h>
 
+#include <verdite/release_update.h>
+
 #include <cstdio>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <span>
@@ -92,8 +97,8 @@ Closing run_home(Window &window, DataStatus &status) {
     }
 }
 
-// The game played; then, when it stopped by a crash, a hang or a kill, the stopped page.
-int play(std::span<const std::string> args) {
+// The game played once; then, when it stopped by a crash, a hang or a kill, the stopped page.
+int play_once(std::span<const std::string> args) {
     const int code = play_game(args);
     if (!launcher_tells_crashes())
         return code;
@@ -102,9 +107,49 @@ int play(std::span<const std::string> args) {
     return code;
 }
 
+// The release the player chose Update for in the game (update-request.json in their folder), once.
+std::optional<std::string> take_update_request(const std::string &user_folder) {
+    if (user_folder.empty())
+        return std::nullopt;
+    const std::filesystem::path folder(std::u8string(user_folder.begin(), user_folder.end()));
+    return verdite::update_request_take(folder / "update-request.json");
+}
+
+// The game played; when the player chose Update in it, the update, and the game again if the player plays this
+// version after all.
+int play(const LaunchOptions &options, const FoundInstallation &found, const std::string &user_folder,
+         std::span<const std::string> args) {
+    for (;;) {
+        const int code = play_once(args);
+        const std::optional<std::string> tag = take_update_request(user_folder);
+        if (!tag)
+            return code;
+        if (!found.installation) {
+            std::fprintf(stderr, "[launcher] cannot update to %s: %s\n", tag->c_str(), found.why_not.c_str());
+            return code;
+        }
+        if (run_update(*found.installation, *tag, options.launcher_args, version_text()) != UpdateEnd::play)
+            return 0;
+    }
+}
+
+// This copy's way of updating itself, its last update's leftovers removed; the game told it may offer Update
+// (port/ext/update_notice.cpp), through the C environment the game's is made from (game_process.cpp). Before any
+// thread starts.
+FoundInstallation prepare_updates() {
+    FoundInstallation found = this_installation();
+    if (!found.installation)
+        return found;
+    found.installation->remove_leftovers();
+    if (SDL_setenv_unsafe("KF_LAUNCHER_UPDATES", "1", 1) != 0)
+        std::fprintf(stderr, "[launcher] the game will offer the download page only: %s\n", SDL_GetError());
+    return found;
+}
+
 } // namespace
 
 int run_session(const LaunchOptions &options) {
+    const FoundInstallation updates = prepare_updates();
     std::optional<DataStatus> status = read_data_status();
     if (!status) {
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Verdite1",
@@ -117,7 +162,7 @@ int run_session(const LaunchOptions &options) {
     if (status->any() && !options.disc.empty())
         game_args.insert(game_args.begin(), options.disc);
     if (status->any() && !options.show_launcher)
-        return play(game_args);
+        return play(options, updates, status->user_folder, game_args);
     Closing closing = Closing::play;
     {
         std::unique_ptr<Window> window = Window::open("Verdite1");
@@ -126,13 +171,13 @@ int run_session(const LaunchOptions &options) {
             std::fprintf(stderr, "[launcher] no window of its own: the game starts as it is\n");
             if (!status->any() && !options.disc.empty())
                 game_args.insert(game_args.begin(), options.disc);
-            return play(game_args);
+            return play(options, updates, status->user_folder, game_args);
         }
         closing = status->any() ? run_home(*window, *status) : run_setup(*window, first_start_pages(*status, options.disc));
     }
     if (closing == Closing::closed)
         return 0;
-    return play(game_args);
+    return play(options, updates, status->user_folder, game_args);
 }
 
 } // namespace launcher

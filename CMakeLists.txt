@@ -628,7 +628,8 @@ if(NOT ANDROID AND NOT KF_IOS AND NOT EMSCRIPTEN AND NOT APPLE)
     "${CMAKE_SOURCE_DIR}/libverdite/res|fonts/Cabin-Regular.ttf" "${CMAKE_SOURCE_DIR}/libverdite/res|fonts/Cabin-Bold.ttf"
     "${CMAKE_SOURCE_DIR}/port/ui/res|logo.alpha" "${CMAKE_SOURCE_DIR}/port/ui/res|logo_one.alpha"
     "${CMAKE_SOURCE_DIR}/launcher/res|launcher.rcss" "${CMAKE_SOURCE_DIR}/launcher/res|setup.rml"
-    "${CMAKE_SOURCE_DIR}/launcher/res|home.rml" "${CMAKE_SOURCE_DIR}/launcher/res|stopped.rml")
+    "${CMAKE_SOURCE_DIR}/launcher/res|home.rml" "${CMAKE_SOURCE_DIR}/launcher/res|stopped.rml"
+    "${CMAKE_SOURCE_DIR}/launcher/res|updating.rml" "${CMAKE_SOURCE_DIR}/launcher/res|update_failed.rml")
   set(KF_LAUNCHER_ASSET_DEPENDS "")
   foreach(entry ${KF_LAUNCHER_ASSET_ENTRIES})
     string(REPLACE "|" "/" file "${entry}")
@@ -642,12 +643,20 @@ if(NOT ANDROID AND NOT KF_IOS AND NOT EMSCRIPTEN AND NOT APPLE)
   add_library(verdite1_launcher_core STATIC launcher/game_process.cpp launcher/game_stopped.cpp launcher/setup_flow.cpp)
   target_link_libraries(verdite1_launcher_core PUBLIC verdite SDL3::SDL3)
   target_compile_options(verdite1_launcher_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  # (how this copy updates itself: one file per system, docs/LAUNCHER.md "Updates")
+  if(WIN32)
+    set(KF_LAUNCHER_INSTALLATION launcher/installation_windows.cpp)
+  else()
+    set(KF_LAUNCHER_INSTALLATION launcher/installation_linux.cpp)
+  endif()
   add_executable(verdite1_launcher launcher/main.cpp launcher/session.cpp launcher/setup_pages.cpp launcher/stopped_page.cpp
-    launcher/window.cpp
+    launcher/window.cpp launcher/curl_download.cpp launcher/self_update.cpp launcher/update_page.cpp
+    ${KF_LAUNCHER_INSTALLATION}
     ${CMAKE_BINARY_DIR}/generated/launcher_assets.cpp)
   set_target_properties(verdite1_launcher PROPERTIES OUTPUT_NAME verdite1-launcher)
   target_link_libraries(verdite1_launcher PRIVATE verdite1_launcher_core verdite_ui_sdl)
-  target_compile_definitions(verdite1_launcher PRIVATE VERDITE1_VERSION="${KF_RELEASE_VERSION}")
+  target_compile_definitions(verdite1_launcher PRIVATE VERDITE1_VERSION="${KF_RELEASE_VERSION}"
+    VERDITE1_RELEASE=$<BOOL:${KF_RELEASE}>)
   target_compile_options(verdite1_launcher PRIVATE -Wall -Wextra -Wpedantic -Werror)
   add_dependencies(verdite1_launcher verdite1)   # (it runs the game beside it)
   if(WIN32)
