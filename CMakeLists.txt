@@ -370,6 +370,12 @@ target_compile_definitions(kf_ext PRIVATE KF_ONLINE=$<BOOL:${KF_ONLINE}> KF_VERS
   KF_RELEASE=$<BOOL:${KF_RELEASE}> VERDITE1_RELEASE_KEY_HEX="${VERDITE1_RELEASE_KEY_HEX}")
 target_include_directories(kf_ext PRIVATE "${CMAKE_BINARY_DIR}/generated" ${CMAKE_SOURCE_DIR}/port/ext
   ${CMAKE_SOURCE_DIR}/port/ui)
+# How this copy puts a release in place (port/ext/update_install.h).
+if(ANDROID)
+  target_sources(kf_ext PRIVATE port/ext/update_install_android.cpp)
+else()
+  target_sources(kf_ext PRIVATE port/ext/update_install_launcher.cpp)
+endif()
 if(KF_ONLINE)
   target_link_libraries(kf_ext PRIVATE verdite_online)
   if(ANDROID)

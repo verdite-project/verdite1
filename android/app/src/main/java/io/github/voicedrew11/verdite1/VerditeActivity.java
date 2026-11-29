@@ -1,8 +1,12 @@
 package io.github.voicedrew11.verdite1;
 
+import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageInstaller;
 import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
@@ -16,8 +20,11 @@ import org.libsdl.app.SDLActivity;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -137,6 +144,99 @@ public class VerditeActivity extends SDLActivity {
             return bytes.toByteArray();
         } finally {
             connection.disconnect();
+        }
+    }
+
+    // From the update's thread (port/ext/update_install_android.cpp): whether Android lets this app install its update.
+    public boolean canInstallPackages() {
+        return getPackageManager().canRequestPackageInstalls();
+    }
+
+    // Android's page for "Allow from this source", for this app.
+    public void askToInstallPackages() {
+        runOnUiThread(() -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+            } catch (ActivityNotFoundException e) {
+                Log.w("Verdite1", "no page for installing apps: " + e);
+            }
+        });
+    }
+
+    // From the update's thread: the file at an https URL into `path`, at most mostBytes. "" when it worked, else why.
+    public String downloadToFile(String url, String path, long mostBytes) {
+        String why = "";
+        for (int attempt = 1; attempt <= DOWNLOAD_TRIES; attempt++) {
+            try {
+                fetchTo(url, new File(path), mostBytes);
+                return "";
+            } catch (IOException e) {
+                Log.w("Verdite1", "update download, try " + attempt + ": " + e);
+                why = e.getMessage() != null ? e.getMessage() : e.toString();
+            }
+        }
+        new File(path).delete();
+        return why;
+    }
+
+    private static void fetchTo(String url, File file, long mostBytes) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
+            connection.setReadTimeout(READ_TIMEOUT_MS);
+            int status = connection.getResponseCode();
+            if (status != HttpURLConnection.HTTP_OK)
+                throw new IOException("HTTP " + status);
+            byte[] chunk = new byte[64 * 1024];
+            long written = 0;
+            try (InputStream in = connection.getInputStream(); OutputStream out = new FileOutputStream(file)) {
+                for (int got = in.read(chunk); got >= 0; got = in.read(chunk)) {
+                    written += got;
+                    if (written > mostBytes)
+                        throw new IOException("larger than " + mostBytes + " bytes");
+                    out.write(chunk, 0, got);
+                }
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    // From the update's thread: the checked APK at `path` handed to Android's installer, which asks the player
+    // (UpdateStatusReceiver) and replaces the app. The file is removed. "" when it was handed over, else why.
+    public String installPackage(String path) {
+        File apk = new File(path);
+        PackageInstaller installer = getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params =
+                new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(getPackageName());
+        // (no question when Android allows it: once this app has installed itself, from Android 12)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+        int id = -1;
+        try {
+            id = installer.createSession(params);
+            try (PackageInstaller.Session session = installer.openSession(id)) {
+                try (InputStream in = new FileInputStream(apk);
+                     OutputStream out = session.openWrite("update.apk", 0, apk.length())) {
+                    byte[] chunk = new byte[64 * 1024];
+                    for (int got = in.read(chunk); got >= 0; got = in.read(chunk))
+                        out.write(chunk, 0, got);
+                    session.fsync(out);
+                }
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT
+                        | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? PendingIntent.FLAG_MUTABLE : 0);
+                PendingIntent status = PendingIntent.getBroadcast(this, id, new Intent(this, UpdateStatusReceiver.class), flags);
+                session.commit(status.getIntentSender());
+            }
+            return "";
+        } catch (IOException | RuntimeException e) {
+            Log.w("Verdite1", "update install: " + e);
+            if (id >= 0)
+                installer.abandonSession(id);
+            return "Android's installer did not take the update: " + e.getMessage();
+        } finally {
+            apk.delete();
         }
     }
 

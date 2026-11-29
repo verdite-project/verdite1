@@ -3,7 +3,7 @@
 	<title>Update available</title>
 	<link type="text/rcss" href="kf1.rcss"/>
 </head>
-<!-- A new release, told once at the title (port/ext/update_notice.cpp fills #available and #running) -->
+<!-- A new release, told once at the title (port/ext/update_notice.cpp fills #available and #running, and shows the buttons of its state) -->
 <body class="notice">
 	<div id="shade"></div>
 	<div id="plate">
@@ -14,6 +14,7 @@
 			<p id="running" class="dim"></p>
 			<div id="buttons">
 				<button id="download" data-action="press" data-value="download">Download page</button>
+				<button id="page" class="hidden" data-action="press" data-value="page">Download page</button>
 				<button id="skip" data-action="press" data-value="skip">Skip this version</button>
 				<button id="later" data-action="press" data-value="later">Later</button>
 			</div>

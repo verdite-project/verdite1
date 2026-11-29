@@ -1,16 +1,15 @@
 // Telling the player about a new release (verdite/update_check.h): asked once a launch on a thread
 // of its own, and shown once, at the title, never in play. A desktop draws a window here and a badge
-// in the overlay's menu bar; Android shows a dialog from VerditeActivity.java. Started by a launcher
-// that can update itself (KF_LAUNCHER_UPDATES=1, docs/LAUNCHER.md "Updates"), the first button is
-// Update: it leaves the launcher the request (verdite/release_update.h) and quits. Otherwise it opens
-// the release's page.
+// in the overlay's menu bar. Where this copy can put a release in place (update_install.h: the desktop
+// launcher, Android's installer), the first button is Update, and the notice follows the install;
+// otherwise it opens the release's page.
 #include "internal.hpp"
+#include "update_install.h"
 
 #include <kf/platform/patch_archive.h>
 #include <kf/platform/title.h>
 #include <kf/platform/user_folder.h>
 
-#include <verdite/release_update.h>
 #include <verdite/update_check.h>
 
 #include "menu_input.h"
@@ -35,7 +34,6 @@ namespace kf::ext {
 namespace {
 constexpr const char *latest_release_url = "https://api.github.com/repos/Voicedrew11/verdite1/releases/latest";
 constexpr const char *state_file_name = "update.json";
-constexpr const char *request_file_name = "update-request.json";   // the launcher's (launcher/session.cpp)
 
 // The check's thread leaves what it found here. Shared, since the thread may outlive the game's exit.
 struct Found {
@@ -48,7 +46,8 @@ std::optional<verdite::UpdateRelease> release;   // what the player is told abou
 bool badge_hidden = false;                       // until the next launch
 bool notice_shown = false;                       // once a launch
 bool notice_open = false;
-int notice_button = 0;   // the button with the focus
+bool installing = false;   // Update was chosen: the notice shows the install
+int notice_button = 0;     // the button with the focus, in the state's buttons
 MenuInputs notice_inputs;
 constexpr const char *notice_path = "notice.rml";
 
@@ -84,12 +83,6 @@ void skip_release() {
     badge_hidden = true;
 }
 
-// Whether the launcher that started the game puts a release in place itself.
-bool launcher_updates() {
-    const char *env = std::getenv("KF_LAUNCHER_UPDATES");
-    return env && std::strcmp(env, "1") == 0;
-}
-
 void open_page() {
     if (release && !SDL_OpenURL(release->page_url.c_str()))
         std::printf("[update] cannot open %s: %s\n", release->page_url.c_str(), SDL_GetError());
@@ -105,8 +98,26 @@ std::string shown_version() {
 
 std::string available_line() { return std::string(product_name) + " " + shown_version() + " is available."; }
 
-// The notice's buttons, in order, and what each does.
-constexpr std::array<const char *, 3> button_names = {"download", "skip", "later"};
+// The notice's buttons (notice.rml), and the ones each state shows, in order.
+constexpr std::array<const char *, 4> button_names = {"download", "page", "skip", "later"};
+struct NoticeState {
+    std::array<const char *, 3> buttons; // nullptr after the last
+    const char *download_label;          // what "download" says, when shown
+};
+constexpr NoticeState offer_page = {{"download", "skip", "later"}, "Download page"};
+constexpr NoticeState offer_update = {{"download", "skip", "later"}, "Update"};
+constexpr NoticeState working = {{"later", nullptr, nullptr}, ""};
+constexpr NoticeState failed = {{"download", "page", "later"}, "Try again"};
+
+const NoticeState &notice_state() {
+    if (!installing)
+        return update_install_offered() ? offer_update : offer_page;
+    return update_install_view().state == UpdateInstallView::State::failed ? failed : working;
+}
+
+int button_count(const NoticeState &state) {
+    return static_cast<int>(std::count_if(state.buttons.begin(), state.buttons.end(), [](const char *b) { return b; }));
+}
 
 verdite::ui::Document *notice_document() {
     verdite::ui::Screen *screen = interface_screen();
@@ -122,7 +133,6 @@ void show_notice() {
     notice_inputs.reset();
     page->set_text("available", available_line());
     page->set_text("running", std::string("You have ") + KF_VERSION + ".");
-    page->set_text("download", launcher_updates() ? "Update" : "Download page");
     page->show();
     page->raise();
 }
@@ -133,24 +143,21 @@ void close_notice() {
         page->hide();
 }
 
-// The launcher updates once the game has quit, the way closing the window quits it.
-void ask_launcher_to_update() {
-    if (!release || !verdite::update_request_write(user_folder() / request_file_name, release->tag)) {
-        std::printf("[update] cannot leave the launcher the request; opening the page instead\n");
-        open_page();
+void start_install() {
+    if (!release)
         return;
-    }
-    std::printf("[update] the launcher installs %s once the game has quit\n", release->tag.c_str());
-    SDL_Event quit{};
-    quit.type = SDL_EVENT_QUIT;
-    if (!SDL_PushEvent(&quit))
-        std::printf("[update] cannot quit (%s): the update comes when the game is closed\n", SDL_GetError());
+    installing = true;
+    notice_button = 0;
+    update_install_start(release->tag);
 }
 
 void press_button(std::string_view name) {
-    if (name == "download" && launcher_updates())
-        ask_launcher_to_update();
-    else if (name == "download")
+    const bool offered = update_install_offered();
+    if (name == "download" && offered) {
+        start_install();
+        return;   // the notice stays, showing the install
+    }
+    if (name == "download" || name == "page")
         open_page();
     else if (name == "skip")
         skip_release();
@@ -161,13 +168,32 @@ void press_button(std::string_view name) {
 
 void notice_input(verdite::MenuInput input) {
     using verdite::MenuInput;
-    const int last = static_cast<int>(button_names.size()) - 1;
+    const NoticeState &state = notice_state();
+    const int last = button_count(state) - 1;
+    notice_button = std::min(notice_button, last);
     switch (input) {
     case MenuInput::Left: case MenuInput::Up: notice_button = std::max(notice_button - 1, 0); break;
     case MenuInput::Right: case MenuInput::Down: notice_button = std::min(notice_button + 1, last); break;
-    case MenuInput::Confirm: press_button(button_names[static_cast<std::size_t>(notice_button)]); break;
+    case MenuInput::Confirm: press_button(state.buttons[static_cast<std::size_t>(notice_button)]); break;
     case MenuInput::Back: press_button("later"); break;
     default: break;
+    }
+}
+
+// While installing: what it is doing, or why it failed.
+void show_install(verdite::ui::Document &page) {
+    if (!installing)
+        return;
+    const UpdateInstallView view = update_install_view();
+    switch (view.state) {
+    case UpdateInstallView::State::working:
+        page.set_text("running", view.stage + "...");
+        break;
+    case UpdateInstallView::State::failed:
+        page.set_text("running", view.why);
+        break;
+    case UpdateInstallView::State::idle:
+        break;   // (handed over: update_notice_poll closes the notice)
     }
 }
 } // namespace
@@ -189,6 +215,10 @@ void update_notice_start() {
 }
 
 void update_notice_poll() {
+    if (installing && update_install_view().state == UpdateInstallView::State::idle) {
+        installing = false;   // handed to what installs it
+        close_notice();
+    }
     if (found && !release) {
         std::lock_guard guard(found->lock);
         release = std::move(found->release);
@@ -233,8 +263,16 @@ void update_notice_frame() {
     verdite::ui::Document *page = notice_document();
     if (!page || !notice_open)
         return;
-    for (std::size_t i = 0; i < button_names.size(); ++i)
-        page->set_classes(button_names[i], static_cast<int>(i) == notice_button ? "focused" : "");
+    show_install(*page);
+    const NoticeState &state = notice_state();
+    page->set_text("download", state.download_label);
+    page->set_text("later", installing ? "Hide" : "Later");
+    for (const char *name : button_names) {
+        const auto shown = std::find_if(state.buttons.begin(), state.buttons.end(),
+                                        [name](const char *b) { return b && std::strcmp(b, name) == 0; });
+        const bool focused = shown != state.buttons.end() && shown - state.buttons.begin() == notice_button;
+        page->set_classes(name, shown == state.buttons.end() ? "hidden" : focused ? "focused" : "");
+    }
 }
 
 std::string update_notice_badge_rml() {
