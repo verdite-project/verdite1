@@ -1,12 +1,16 @@
 // Telling the player about a new release (verdite/update_check.h): asked once a launch on a thread
 // of its own, and shown once, at the title, never in play. A desktop draws a window here and a badge
-// in the overlay's menu bar; Android shows a dialog from VerditeActivity.java. Notify only.
+// in the overlay's menu bar; Android shows a dialog from VerditeActivity.java. Started by a launcher
+// that can update itself (KF_LAUNCHER_UPDATES=1, docs/LAUNCHER.md "Updates"), the first button is
+// Update: it leaves the launcher the request (verdite/release_update.h) and quits. Otherwise it opens
+// the release's page.
 #include "internal.hpp"
 
 #include <kf/platform/patch_archive.h>
 #include <kf/platform/title.h>
 #include <kf/platform/user_folder.h>
 
+#include <verdite/release_update.h>
 #include <verdite/update_check.h>
 
 #include "menu_input.h"
@@ -31,6 +35,7 @@ namespace kf::ext {
 namespace {
 constexpr const char *latest_release_url = "https://api.github.com/repos/Voicedrew11/verdite1/releases/latest";
 constexpr const char *state_file_name = "update.json";
+constexpr const char *request_file_name = "update-request.json";   // the launcher's (launcher/session.cpp)
 
 // The check's thread leaves what it found here. Shared, since the thread may outlive the game's exit.
 struct Found {
@@ -79,6 +84,12 @@ void skip_release() {
     badge_hidden = true;
 }
 
+// Whether the launcher that started the game puts a release in place itself.
+bool launcher_updates() {
+    const char *env = std::getenv("KF_LAUNCHER_UPDATES");
+    return env && std::strcmp(env, "1") == 0;
+}
+
 void open_page() {
     if (release && !SDL_OpenURL(release->page_url.c_str()))
         std::printf("[update] cannot open %s: %s\n", release->page_url.c_str(), SDL_GetError());
@@ -111,6 +122,7 @@ void show_notice() {
     notice_inputs.reset();
     page->set_text("available", available_line());
     page->set_text("running", std::string("You have ") + KF_VERSION + ".");
+    page->set_text("download", launcher_updates() ? "Update" : "Download page");
     page->show();
     page->raise();
 }
@@ -121,8 +133,24 @@ void close_notice() {
         page->hide();
 }
 
+// The launcher updates once the game has quit, the way closing the window quits it.
+void ask_launcher_to_update() {
+    if (!release || !verdite::update_request_write(user_folder() / request_file_name, release->tag)) {
+        std::printf("[update] cannot leave the launcher the request; opening the page instead\n");
+        open_page();
+        return;
+    }
+    std::printf("[update] the launcher installs %s once the game has quit\n", release->tag.c_str());
+    SDL_Event quit{};
+    quit.type = SDL_EVENT_QUIT;
+    if (!SDL_PushEvent(&quit))
+        std::printf("[update] cannot quit (%s): the update comes when the game is closed\n", SDL_GetError());
+}
+
 void press_button(std::string_view name) {
-    if (name == "download")
+    if (name == "download" && launcher_updates())
+        ask_launcher_to_update();
+    else if (name == "download")
         open_page();
     else if (name == "skip")
         skip_release();
