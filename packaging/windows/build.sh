@@ -32,6 +32,7 @@ cp "$repo/third_party/rmlui/Include/RmlUi/Core/Containers/LICENSE.txt" "$stage/l
 cp "$repo/third_party/freetype/FTL.TXT" "$stage/licenses/FreeType.txt"
 cp "$repo/third_party/lua/LICENSE" "$stage/licenses/Lua.txt"
 cp "$repo/third_party/cjson/LICENSE" "$stage/licenses/cJSON.txt"
+cp "$repo/third_party/monocypher/LICENCE.md" "$stage/licenses/Monocypher.txt"
 cp "$repo/third_party/libchdr/LICENSE.txt" "$stage/licenses/libchdr.txt"
 cp "$repo/third_party/libchdr/deps/zstd-1.5.7/LICENSE" "$stage/licenses/zstd.txt"
 cp /opt/win-deps/SDL3-LICENSE.txt "$stage/licenses/SDL3.txt"
