@@ -740,7 +740,8 @@ and the two at once switch once. The x3 is not judged in play.
 
 ## Save states
 
-The quick save (F2, F4; the touch Save and Load buttons) is exact: F4 puts the game back as it was
+The quick save (F2, F4; the touch Save and Load buttons; the F1 menu's Quick Save rows, "Quick saves"
+below) is exact: F4 puts the game back as it was
 at F2, monsters where they stood and in the middle of what they were doing, spells in flight, doors
 part-way open, the scripts' timers, the light's fades and the random stream, so play goes on from
 the very update it was taken at. Holyland's save states were the model (`../holyland`,
@@ -787,6 +788,45 @@ Checked 2026-12-07 with `scripts/save_state_check.py` (two seeds, floors 1-5, th
 first held when it saved (the floor trace's regions: random, player, actors, effects, events,
 objects, grids, items). A load of the card alone fails both on six regions. The fuzzer's hooks are
 `KF_STATE_SAVE` and `KF_STATE_LOAD` (`kf/platform/fuzz.h`).
+
+## Quick saves
+
+As holyland's (`port/include/port/quicksave.h` and `quick_history.h` there): ten slots and a history,
+on the F1 menu's General page under Quick Save (`port/ext/options.cpp`, `quick_saves()`):
+
+| row | what |
+|---|---|
+| Quick save slot | Slot 0 to Slot 9, the one F2 and F4 use (`saves.quick_slot`); shown as "Slot 3: level 5, HP 30/40" or "Slot 3: empty" |
+| Quick save | saves to the slot when the menu closes, in play only |
+| Quick load | loads the slot when the menu closes, in play or on the title screen; dimmed for an empty slot |
+| Earlier save | the history, newest first, shown by age ("12 min ago"), with "Floor 2, Light's Shop. Level 5, HP 30/40." under it |
+| Load earlier save | loads that one when the menu closes; the slot stays as chosen |
+
+All are locked in Classic mode, which has no quick save. The messages say which: "Quick saved to
+slot 3", "Quick loaded slot 3", "Quick loaded the earlier save", "Slot 3 is empty".
+
+How (`kf/platform/quick_saves.h`, `port/ext/quick_saves.cpp`). F2 writes where it always did: the
+quick card and every file beside it (the exact state, the mods' data, the mod list, the mods'
+content, Windows' automap file). That set, the current quick save, is what F4 loads and reload on
+death reloads. After each quick save the set is copied to `quicksaves/slot<N>/` and to
+`quicksaves/history/<n>/`, each with a `quick.info` saying when, where (the floor and the Discord
+presence's place names, now `port/ext/place_names.cpp`), the level and HP. Before each quick load
+the chosen slot's, or the asked-for history entry's, set is copied back over the current one. A
+quick save from before the slots becomes slot 0 the first time the slots are used.
+
+The history is thinned after each save by holyland's rule, now libverdite's
+(`verdite/quick_history.h`, tested with holyland's cases): the newest 3, the newest of each of the
+last 6 ten-minute spans, and the last save on a floor before a save on another, for the last 4. KF1
+keeps no play time, so the spans are the computer's clock, not play time as in holyland.
+
+The menu asks the game through `host_request_quick`, as if F2 or F4 were pressed: in play the next
+update takes it; on the intro and title a load is F4 there; anywhere else it is refused with a
+message. The rows' values read as holyland's through libverdite's `OptionRow::describe`.
+
+Checked 2026-12-07 through the command channel (headless): slot 3 chosen, two saves from the menu a
+walk apart, then Quick load put the player back at the second, and Load earlier save (the older)
+at the first, both exact; the history held both with their notes; a saves folder with only an old
+quick save loaded it as slot 0.
 
 ## Reload on death
 
