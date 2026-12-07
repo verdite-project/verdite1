@@ -1043,7 +1043,8 @@ end
 
 ## Examples
 
-`mods/debug` (`kf.play`, `kf.game`, `kf.warp`, bookmarks) and `examples/mods/crypt`
+`mods/debug` (`kf.play`, `kf.game`, `kf.warp`, bookmarks), `mods/automap` (`kf.automap` drawn as a minimap and a
+full map on `full_map`, pausing with `kf.game`, its settings a `mod.json` menu) and `examples/mods/crypt`
 (`kf.content`, `kf.hook`, `kf.call`,
 `kf.raw`, `exports` and `mod.raise`: a sigil, a floor, a kind of monster and what it drops; the floor comes from
 your own disc by `tools/mod_floor_from_disc.py`, and without it the sigil rouses the monsters where you stand) in
