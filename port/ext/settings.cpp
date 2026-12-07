@@ -318,6 +318,7 @@ void settings_load() {
     current.anisotropy = std::clamp(static_cast<int>(read_number(display, "anisotropy", current.anisotropy)), 1, 16);
     current.enhanced_distance =
         std::clamp(static_cast<int>(read_number(display, "enhanced_distance", current.enhanced_distance)), 0, 16);
+    current.draw_distance = std::clamp(read_float(display, "draw_distance", current.draw_distance), 1.0f, 3.0f);
     current.fog = std::clamp(static_cast<int>(read_number(display, "fog", current.fog)), 0, 2);
     current.antialiasing = static_cast<int>(read_number(display, "antialiasing", current.antialiasing));
     current.screen_shader = std::clamp(static_cast<int>(read_number(display, "screen_shader", current.screen_shader)), 0,
@@ -428,6 +429,7 @@ void settings_save() {
     write_value(display, "anisotropy", cJSON_CreateNumber(current.anisotropy));
     write_value(display, "fog", cJSON_CreateNumber(current.fog));
     write_value(display, "enhanced_distance", cJSON_CreateNumber(current.enhanced_distance));
+    write_value(display, "draw_distance", cJSON_CreateNumber(current.draw_distance));
     write_value(display, "antialiasing", cJSON_CreateNumber(current.antialiasing));
     write_value(display, "screen_shader", cJSON_CreateNumber(current.screen_shader));
     write_value(display, "crt_mask", cJSON_CreateNumber(current.crt_mask));
@@ -518,6 +520,7 @@ const Settings &effective_settings() {
     classic.texture_filter = 0;
     classic.mipmaps = false;
     classic.detailed_map = false;
+    classic.draw_distance = 1;
     classic.anisotropy = 1;
     classic.fog = 0;
     classic.antialiasing = 0;
@@ -589,6 +592,7 @@ void apply_render_settings() {
     render_subpixel = e.subpixel;
     render_perspective = e.perspective;
     render_detailed_map = e.detailed_map;
+    render_draw_distance = e.draw_distance;
     map_occlusion_strength = static_cast<float>(e.vertex_occlusion) / 100.0f;
     render_hud_at_edges = e.hud_at_edges;
     render_dynamic_lights = e.dynamic_lights;
@@ -690,6 +694,7 @@ void crash_write_settings(verdite::CrashWriter &out) {
     out.line("vertex occlusion", s.vertex_occlusion);
     out.line("fog", s.fog);
     out.line("enhanced distance", s.enhanced_distance);
+    out.line("draw distance", s.draw_distance);
     out.line("language", s.language);
 }
 }

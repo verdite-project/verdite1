@@ -48,6 +48,8 @@ inline u8 render_model_keep = 255;
 inline bool render_subpixel = true;     // keep projected positions' fractions
 inline bool render_perspective = true;  // perspective-correct textures and shading
 inline bool render_detailed_map = true; // distant map cells drawn with their near (detailed) meshes
+// PC extension (draw distance): the map is drawn, and the fog starts, this many times as far; 1 is the original.
+inline float render_draw_distance = 1;
 inline bool render_hud_at_edges = true; // in widescreen, the HUD moved out to the picture's edges
 inline bool render_dynamic_lights = false; // per-pixel point lights from torches and spells
 inline bool render_light_occlusion = false; // walls (solid map cells) block dynamic light

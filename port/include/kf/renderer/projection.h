@@ -13,6 +13,8 @@ struct Projection {
     s32 center_y = 120;
     u16 distance = 200;
     s32 fog_near = 11000;
+    // PC extension (draw distance): the fog starts this many times farther away; 1 is the original.
+    float fog_reach = 1;
 };
 
 struct ProjectedPoint {
@@ -38,7 +40,7 @@ ProjectedPoint render_project_point(const MATRIX &model, const Projection &proje
 // depth z gets the cue ((H / z in Q16) x slope + depth_cue_bias) >> 12, held
 // to 0..4096.
 inline constexpr s32 depth_cue_bias = 0x1400000;
-s16 render_fog_slope(const Projection &projection);
+s32 render_fog_slope(const Projection &projection);
 }
 
 #endif // KF_RENDERER_PROJECTION_H
