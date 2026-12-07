@@ -2,6 +2,7 @@
 // What settings.json holds, as plain data. No SDL and no game, so its logic can be tested alone.
 #include <kf/platform/analog.h>
 #include <kf/platform/bindings.h>
+#include <kf/platform/touch.h>
 #include <string>
 
 namespace kf::ext {
@@ -73,6 +74,7 @@ struct Settings {
     bool shadows = true;
     bool head_bob = true;       // the camera rises and falls with each step (the original's)
     bool touch_haptics = true;  // the on-screen buttons click the phone's vibrator
+    TouchOptions touch;         // the on-screen controls' look speed, size and opacity
     bool auto_keys = true;          // interacting with a lock uses a carried key
     bool reload_on_death = true;    // a death reloads the last save, not a New Game
     bool enemy_turn_auto = true;    // the enemy turn follows how fast the last input to turn can turn
