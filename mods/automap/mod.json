@@ -1,0 +1,26 @@
+{
+  "id": "automap",
+  "name": "Map",
+  "version": "2.0",
+  "api_version": "2.0",
+  "author": "Verdite",
+  "default_enabled": true,
+  "enhancement": true,
+  "description": "A north-up minimap of what you have seen, and the full floor map on M (or the touch Map button). Opened doors are drawn green. The cheats show items, chests, enemies and the key a lock takes.",
+  "menu": [
+    {"key": "minimap", "label": "MINIMAP", "type": "toggle", "default": true},
+    {"key": "corner", "label": "CORNER", "type": "choice", "default": 1,
+     "choices": [{"value": 0, "label": "TOP RIGHT"}, {"value": 1, "label": "BOTTOM RIGHT"},
+                 {"value": 2, "label": "TOP LEFT"}, {"value": 3, "label": "BOTTOM LEFT"}]},
+    {"key": "size", "label": "SIZE", "type": "number", "min": 10, "max": 50, "step": 2, "default": 28},
+    {"key": "zoom", "label": "ZOOM", "type": "number", "min": 4, "max": 30, "step": 1, "default": 8},
+    {"key": "opacity", "label": "OPACITY", "type": "number", "min": 20, "max": 100, "step": 5, "default": 85},
+    {"key": "fog", "label": "ONLY SEEN", "type": "toggle", "default": true},
+    {"key": "pause", "label": "MAP PAUSES", "type": "toggle", "default": true},
+    {"key": "keep_music", "label": "MUSIC IN PAUSE", "type": "toggle", "default": true},
+    {"key": "show_items", "label": "SHOW ITEMS", "type": "toggle", "default": false},
+    {"key": "show_chests", "label": "SHOW CHESTS", "type": "toggle", "default": false},
+    {"key": "show_enemies", "label": "SHOW ENEMIES", "type": "toggle", "default": false},
+    {"key": "key_hints", "label": "KEY HINTS", "type": "toggle", "default": false}
+  ]
+}

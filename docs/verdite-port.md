@@ -451,6 +451,7 @@ branch point.
 | enemy turn speed | Verdite2's `EnemyTurn.cs` (KF2, `81c02db` there) | done (2026-10-23), reworked for KF1: its enemies already turn 60-80 a tick (32, 48 and 10 for a few) against the D-pad's 28, so the turn rate alone was not what let a player circle them; the pursuit re-aims at the player on only one update in eight, and a retreat only as it starts. Gameplay > *Enemy turn speed* (x1-x4, x1.5 by default, x1 in Classic mode, `gameplay.enemy_turn`; since 2026-10-26 the Fixed mode beside the default Automatic, "Automatic enemy turn" below) multiplies the turn of a pursuit or a retreat, not a wander or the way home; above x1 the enemy keeps the player in sight (no setting since 2026-11-03), re-aiming both every update, the random draw kept so the sequence is the game's. Staged on floor 1 (an enemy of turn 80 put 2,500 ahead, the player strafing round it at 180 a tick, three runs each): at x1 it lost the player in every run and wandered off, with 4-5 melee attacks; at x1.5 with tracking it stayed at about 2,550 and started 8-10, at x2 7-15; x1.5 without tracking lost the player too. Not carried: V2's tracking while standing, since a KF1 enemy near the player is pursuing, not standing |
 | rumble, gyro aim | Verdite Core `Rumble.cs`, `GyroAim.cs` | SDL3 has both |
 | debug: flight, noclip, god mode, infinite MP, peaceful, speed, warp, editors | `Menu/`, `Warp.cs` | done as `mods/debug` (Lua), on a par with Verdite3's `mods/kf3debug` (2026-11-04) |
+| minimap and full floor map | the host's map, moved into a mod | done as `mods/map` (2026-10-31), dropped 2026-11-02, back as `mods/automap` (2026-12-07, issues #20 and #27): the same drawing on API 2.0, its settings the mod's `mod.json` menu (so they show in F1, the title's MODS page and the pause menu), opened doors drawn green. A new id, as a player's old `map` copy was set aside and `map` is in the `.examples` list, which would keep the new one from being offered. On by default, held in Classic mode, paused in coop as every mod is |
 | message text (dialogue pictures as glyph text) | `Text/` | may be moot if the decomp's English resources are text already |
 | crash reports, hang watchdog, focus pause | Verdite Core | crash reports done (2026-10-24, [CRASH_REPORTS.md](CRASH_REPORTS.md)): `verdite/crash.h` in libverdite, the stack named by a helper process with cpptrace, KF1's sections (player, the actor being updated, the last effect, settings), the last 64 events and copies of the saves from `port/platform/crash.cpp`. The crash window, the hang watchdog and Android's share sheet 2026-11-05. Not yet: focus pause |
 | modding API (Verdite's C# runtime mods) | Verdite Core | done (2026-11-02): Lua API 1.0, [MODDING.md](MODDING.md#api-10): whole game reachable, sandboxed, host in libverdite |
@@ -583,7 +584,7 @@ apart, each label in a row box and its value centred in an option box at X 180, 
   | page | rows |
   |---|---|
   | DISPLAY | FULLSCREEN, RESOLUTION, ASPECT, HUD AT EDGES, FRAME RATE, ANTIALIASING, CLASSIC MODE, RUN SETUP |
-  | GRAPHICS | WIGGLE, TRUE COLOUR, FILTER, ANISO, PER PIXEL LIGHT, AO, FOG, DETAILED MAP |
+  | GRAPHICS | WIGGLE, TRUE COLOUR, FILTER, ANISO, PER PIXEL LIGHT, AO, FOG, FAR WALLS |
   | CONTROLS | CONTROLS, PAD BUTTONS, INVERT CAMERA, HEAD BOB, STICK SENS, ENEMY TURN |
   | GAMEPLAY | ON DEATH, HIT FLASH, DEATH FADE |
   | SOUND | VOLUME |
@@ -591,7 +592,7 @@ apart, each label in a row box and its value centred in an option box at X 180, 
   Left off the page for now (2026-11-05), kept in the overlay: tick rate (15; a host still sets the
   room's), auto keys, item text, dynamic light (with its shadows) and flame glow. GAMEPLAY came back
   (2026-11-16) with HIT FLASH and DEATH FADE, and ON DEATH moved there from CONTROLS. With them gone the
-  WORLD and GAMEPLAY pages had too little to stand alone: FOG and DETAILED MAP joined GRAPHICS,
+  WORLD and GAMEPLAY pages had too little to stand alone: FOG and DETAILED MAP (FAR WALLS since 2026-12-07, as players took it for the automap) joined GRAPHICS,
   CLASSIC MODE joined DISPLAY. ENEMY TURN is on CONTROLS, as its Auto follows the turn speed.
   CONTROLS steps 2D, 2D ACCEL and 3D, Verdite2's; D-pad is the overlay's alone.
 

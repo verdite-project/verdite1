@@ -289,7 +289,7 @@ OptionSection graphics_textures() {
 OptionSection graphics_distance() {
     Settings &s = settings();
     return classic_locked({"Distance", {
-        toggle("display.detailed_map", "Detailed map",
+        toggle("display.detailed_map", "Distant wall detail",
                "Distant walls keep their full detail, so textures don't change as you walk up to them.",
                s.detailed_map, apply_render_settings),
         choice("display.fog", "Fog",

@@ -138,7 +138,7 @@ class Game:
 def own_menu_and_coop(game):
     game.to_title()
     game.choose("MODS")
-    check("MODS lists only the two mods off, sorted", [(r["text"], r["value"]) for r in game.rows()][:2] == [("DEBUG", "OFF"), ("THE EMBER CRYPT", "OFF")], game.rows())
+    check("MODS lists the mods sorted, only the shipped Map on", [(r["text"], r["value"]) for r in game.rows()][:3] == [("DEBUG", "OFF"), ("MAP", "ON"), ("THE EMBER CRYPT", "OFF")], game.rows())
     game.choose("THE EMBER CRYPT")
     check("a mod's page opens with its own heading", game.title()["heading"] == "THE EMBER CRYPT", game.title())
     check("its number row starts at the default", game.row("BRUTES")["value"] == "3", game.rows())
@@ -192,7 +192,7 @@ def make_save(game, binary_saves):
     game.press_action("quick_save")
     check("the game quick saved", game.wait_log("[watcher] saved slot 4"))
     saved = json.loads((binary_saves / "quick.modlist.json").read_text())
-    check("the quick save names its mods", sorted(m["id"] for m in saved["mods"]) == ["debug", "watcher"], saved)
+    check("the quick save names its mods", sorted(m["id"] for m in saved["mods"]) == ["automap", "debug", "watcher"], saved)
     # The quick card is the game's format, with the quick save as its first slot.
     shutil.copy(binary_saves / "BISLPS-00017KF.quick", binary_saves / "BISLPS-00017KF")
     shutil.copy(binary_saves / "quick.modlist.json", binary_saves / "slot1.modlist.json")
@@ -210,7 +210,7 @@ def warned_at_continue(game):
     game.tap("back")
     game.choose("CONTINUE")
     slot = game.rows()[0]
-    check("the slot says how many mods it has", slot["value"] == "2 MODS", slot)
+    check("the slot says how many mods it has", slot["value"] == "3 MODS", slot)
     game.tap("confirm")
     title = game.title()
     check("a save with other mods warns", title["heading"] == "WARNING" and "OTHER MODS" in title["note"], title)
