@@ -2,6 +2,7 @@
 import math
 import numpy as np
 from body import Part, PLAYER, INK
+from obj_helmet import add_obj
 
 DARK = (24, 22, 20)
 LEATHER = 'leather'
@@ -9,82 +10,18 @@ HEAD_PIVOT = (0, 1530, 0)
 TORSO_PIVOT = (0, 1080, 0)
 
 # The helmets, in kf::online_player_helmet_count's order: each builds its pieces on a part that
-# follows the head. A new helmet is a new entry here and its name in port/ext/coop_profile.cpp.
-def great_helm_ring(y):
-    """One section of the great helm at height y: an octagon with its flat to the front, with extra
-    corners where the cross's edges cross it. Listed from the upright's left edge going right."""
-    profile = ((1565, 116, 128), (1680, 126, 138), (1770, 108, 120), (1826, 58, 64))
-    heights, widths, depths = zip(*profile)
-    width, depth = np.interp(y, heights, widths), np.interp(y, heights, depths)
-    def corner(degrees):
-        a = math.radians(degrees)
-        return np.array((width * math.sin(a), y, depth * math.cos(a)))
-    upright, bar_end = 0.29, 0.55   # across half the flat front; along the next face round
-    front_left, front_right = corner(-22.5), corner(22.5)
-    middle, half = (front_left + front_right) / 2, (front_right - front_left) / 2
-    return [middle - half * upright, middle + half * upright,
-            front_right, front_right + (corner(67.5) - front_right) * bar_end, corner(67.5),
-            corner(112.5), corner(157.5), corner(202.5), corner(247.5), corner(292.5),
-            front_left + (corner(292.5) - front_left) * bar_end, front_left]
+# follows the head. They are OBJ files in helmets/ (obj_helmet.py), made by a player in Blender. A new
+# helmet is a new entry at the end and its name in port/ext/coop_profile.cpp.
+HELMET_FILES = ['round_helm', 'houndskull_helm', 'armet_helm', 'flat_helm', 'frogmouth_helm', 'heide_helm',
+                'hooded_helm', 'sallet_helm', 'secutor_helm', 'skull_cap', 'winged_helm', 'wise_helm']
 
-def great_helm(helm, colour):
-    """A great helm with a cross painted on its visor, a crest in the player's colour."""
-    M = 'knight'
-    # The cross is the shell's own faces, not quads laid over it: in the game's depth order the
-    # helm's larger faces would draw over those from above and below.
-    bar, upright = {0, 1, 2, 10, 11}, {0}
-    painted = {1: upright, 2: bar, 3: upright}   # by the ring below: 1606 to 1664, the bar, to 1730
-    rings = [great_helm_ring(y) for y in (1565, 1606, 1664, 1688, 1730, 1770, 1826)]
-    helm.shell(rings, lambda k, i: DARK if i in painted.get(k, ()) else M, lambda k, i: 0, caps=(M, M))
-    helm.loft([((0, 1770, -124), 15, 44), ((0, 1846, -22), 15, 50), ((0, 1856, 76), 15, 40), ((0, 1796, 130), 11, 22)],
-              4, colour, axis='z', phase=math.pi / 4)
+def from_file(name):
+    def build(helm, colour):
+        add_obj(helm, name, {'metal': 'knight', 'dark': DARK, 'player_colour': colour})
+    build.__name__ = name
+    return build
 
-def mirrored(right):
-    """A ring from its right half, listed from the middle out: the left half follows, back to the
-    middle. Points on the middle line appear once."""
-    left = [(-x, y, z) for x, y, z in reversed(right) if x != 0]
-    return list(right) + left
-
-def fluted_skull_ring(z, width, top, bottom):
-    """One section of the fluted helm's skull, across the head at z: a comb, two flutes stepping
-    out over the side, down to the cheek."""
-    spring = 1660
-    def on_dome(degrees, out):
-        a = math.radians(degrees)
-        return (width * out * math.sin(a), spring + (top - spring) * out * math.cos(a), z)
-    return mirrored([on_dome(5, 1.08), on_dome(10, 0.97), on_dome(30, 1.03), on_dome(36, 0.95),
-                     on_dome(58, 1.03), on_dome(64, 0.95), on_dome(90, 1.0), (width * 0.88, bottom, z)])
-
-def fluted_helm(helm, colour):
-    """The fluted helm, within what a PS1 model would spend: a dome with two flutes down each side,
-    a comb pointing between angry eyes, a short duckbill, and breaths painted on."""
-    M = 'knight'
-    # Skull, back to front: the step of each flute is dark, the comb the player's colour.
-    rings = [fluted_skull_ring(*section) for section in
-             ((-180, 24, 1692, 1644), (-134, 92, 1786, 1570), (-46, 130, 1838, 1546),
-              (46, 128, 1830, 1546), (130, 90, 1782, 1578), (176, 28, 1698, 1650))]
-    def skull_mat(k, i):
-        if i in (0, 14, 15): return colour
-        return DARK if i in (2, 4, 10, 12) and 1 <= k <= 3 else M   # the flutes stop short of each end
-    helm.shell(rings, skull_mat, lambda k, i: i, caps=(M, M))
-
-    # The neck: flaring at the foot, the nape running on from the skull's back. The body hides its ends.
-    helm.loft([((0, 1528, 0), 116, 128), ((0, 1600, 0), 104, 106)], 6, M, caps=(False, False), phase=0)
-
-    # The bill, out from under the forehead: thin and broad at its end. The skull hides its root.
-    helm.loft([((0, 1642, 112), 84, 44), ((0, 1626, 212), 76, 24), ((0, 1612, 268), 44, 8)],
-              6, M, caps=(False, True), axis='z', phase=math.pi / 6)
-
-    # Breaths on the bill, seen from above, then eye holes on the forehead, seen from ahead: a decal
-    # lands on what is built so far, so these do not land on each other. Lifted clear of the surface:
-    # the faces bulge between their corners.
-    forward, up = (0, 0, 1), (0, 1, 0)
-    for s in (1, -1):
-        for x in (14, 34):
-            helm.decal([(s * x, 2000, 232), (s * (x + 8), 2000, 232), (s * (x - 2), 2000, 178), (s * (x + 6), 2000, 178)], DARK, up, lift=6)
-        helm.decal([(s * 12, 1700, 400), (s * 32, 1720, 400), (s * 32, 1690, 400), (s * 54, 1706, 400)], DARK, forward, lift=7)
-
-HELMETS = [great_helm, fluted_helm]
+HELMETS = [from_file(name) for name in HELMET_FILES]
 
 def helmets(colour=PLAYER):
     """Each helmet as a part of its own on the head's pivot."""

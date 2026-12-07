@@ -62,23 +62,23 @@ bands and crest are in the player's colour, to tell players apart.
   of the TMD per colour the first time one is drawn, 38 KB each, 8 at most.
 - **The helmet** is a TMD object of its own after the parts (`helmets()` in `knight.py`, in
   `online_player_helmet_count`'s order), its vertices relative to the head's pivot, drawn with
-  the head; the head keeps only the mail coif. A new helmet is an entry at the end of `knight.py`'s
-  `HELMETS` (a profile keeps the helmet's place in the list), its name in
+  the head; the head keeps only the mail coif. The helmets are OBJ files in `helmets/`, modelled in
+  Blender by a player from the Verdite Discord, read by `obj_helmet.py`: builder space from the head's
+  pivot (Y up, front +Z), triangles and quads, materials `metal` (the knight's metal), `dark` and
+  `player_colour`. Faces are turned outward by the file's normals, and faces meeting on a corner with
+  the same normal shade smoothly together, as they did in Blender. A new helmet is a file there, an entry at the end of `knight.py`'s
+  `HELMET_FILES` (a profile keeps the helmet's place in the list), its name in
   `port/ext/coop_profile.cpp`, and the count raised; `preview.py cpp` refuses a count that differs.
   `preview.py knight` draws the knight with the first helmet, `preview.py helmet H` helmet H close
   up beside floor 2's knight's head, then in the game's depth order, then on the whole knight. The
   metal's projection box is a constant (`body.py`), so a new helmet moves no texture on the others.
-  - **Great helm** (104 vertices): a cross on the visor and the crest. The cross is the shell's own
-    faces in dark, with no relief. Flat quads laid over the shell (`Part.decal`) lost its top arm and
-    most of its bar from above and below: the shell's faces there are large, so in the game's depth
-    order they draw over the quads.
-  - **Fluted helm** (153 vertices, after Demon's Souls'): a dome with two dark-stepped flutes
-    down each side and a comb in the player's colour pointing between the eyes, rounded front and back, a forehead running down into a short
-    duckbill, pinched behind a broad flat end, and angry eye holes and lengthwise breaths painted on as flat quads
-    (`Part.decal`). A first, fuller version (brow, dark eye crescents, a three-tier visor, cheek
-    plates) read as sunglasses from the front, so all that was taken out. Rows of breaths read as
-    teeth. Six skull sections are the fewest that stay round; the neck's corner faces forward so that
-    in the game's depth order it does not draw over the chin.
+  - Twelve, 66 to 261 vertices: round helm, houndskull, armet, flat helm, frogmouth, heide helm,
+    hooded helm, sallet, secutor helm, skull cap, winged helm, wise helm. The round helm and the
+    houndskull took the places of the first two, a great helm and a fluted helm built in
+    `knight.py` (in git history before 2026-12-07), so a profile that chose one of those now wears
+    the helmet of nearest shape.
+  - Their Japanese names are in the label font's kana, which has no small kana: ッ is written ツ,
+    ャ ヤ, ィ イ.
 
 - **The symbol** is a mark on the tabard's chest, the same front and back. The chest is a TMD object
   of its own per symbol after the helmets (`tabards()` in `knight.py`, in
@@ -88,7 +88,7 @@ bands and crest are in the player's colour, to tell players apart.
   in `port/ext/coop_profile.cpp`, and the count raised; `preview.py cpp` refuses a count that differs.
   `preview.py symbol S` draws it round about, in the game's depth order and from above and below,
   then its badge.
-  - The mark is the chest's own faces, cut along the rectangles' edges, as the great helm's cross is.
+  - The mark is the chest's own faces, cut along the rectangles' edges.
     **The ink** is the colour's (`CoopColour::ink`): white, black on the white tabard. Its faces are
     listed like the colour's, as `online_player_model_ink_offsets`, and painted with it.
   - **The depth bias**: cut into small faces, the chest lost pieces to the breastplate's large ones
@@ -100,8 +100,9 @@ bands and crest are in the player's colour, to tell players apart.
 ## The helmet on the title's PROFILE page
 
 The PROFILE page shows the chosen helmet in the player's colour, turning once in 8 seconds under the
-rows (`render_title_helmet`, called from `menu_title_draw`), within x 81 to 239 and y 130 to 230 of
-the 320 by 240 screen for the fluted helm through a whole turn, lit by the menu's item light. The logo (320, 256 to 640, 496) overlaps page 151, so `menu_title_prepare` copies only the metal
+rows (`render_title_helmet`, called from `menu_title_draw`), within x 84 to 236 and y 88 to 233 of
+the 320 by 240 screen for all twelve helmets through a whole turn (the wise helm's horns reach highest,
+to y 88, behind the HELMET row's value at some angles), lit by the menu's item light. The logo (320, 256 to 640, 496) overlaps page 151, so `menu_title_prepare` copies only the metal
 square the helmets use, as `online_player_title_texture_moves` lists, to x 160, y 129, which no TIM
 on the disc touches, and the helmet is drawn from a copy of the TMD with its page changed
 (`online_player_title_tmd_in`). A new helmet using another material adds its square there. 
