@@ -23,8 +23,9 @@ MATERIALS = {
     'knight':  dict(tpage=TPAGE_151, clut=CLUT_151, u=(65, 126), v=(129, 254)),  # NPC knights' metal
     'leather': dict(tpage=TPAGE_151, clut=CLUT_151, u=(193, 254), v=(131, 185)),
 }
-# The box the metal's side view is projected across: the knight with its great helm. A constant, so
-# a new helmet moves no texture on the others; what reaches past it takes the box's edge.
+# The box the metal's side view is projected across: the knight with its first helmet, a great helm
+# since replaced. A constant, so a new helmet moves no texture on the others; what reaches past it
+# takes the box's edge.
 PROJECTION_LO = np.array((-364.0, 0.0, -169.98489853368096))
 PROJECTION_HI = np.array((364.0, 1884.284271247462, 186.0))
 

@@ -584,13 +584,13 @@ chosen under COOP, PROFILE, on the title menu:
 - **COLOUR**: one of eight, Left and Right (or Confirm) stepping it: blue (the knight's first),
   red, green, gold, white, black, purple, orange. It paints the tabard, sleeves, knee bands and
   crest.
-- **HELMET**: one of the helmets: the great helm or the fluted helm, shown turning under the rows.
+- **HELMET**: one of the twelve helmets (PLAYER_MODEL.md), shown turning under the rows.
 - **SYMBOL**: a mark on the tabard's chest, front and back: none or a cross, shown hovering and turning
   beside the helmet. White, and black on a white tabard.
 
 A change is kept at once in `coop.profile` in the user folder, beside the install's id
 (`name=`, `colour=`, `helmet=`, `symbol=` lines; a part missing or bad is the default's: `PLAYER`
-and four digits of the id, blue, the great helm, no symbol). It goes to the others in the next room: in the guest's
+and four digits of the id, blue, the round helm, no symbol). It goes to the others in the next room: in the guest's
 hello, and in the host's roster to everyone, so the feed, the watching line and the public list
 name players by it and each knight is drawn in its player's colour, helmet and symbol. A profile is not
 changed inside a room.

@@ -22,8 +22,18 @@ constexpr std::array<CoopColour, coop_colour_count> colours = {{
 }};
 
 constexpr std::array<CoopProfileWords, online_player_helmet_count> helmet_names = {{
-    {"GREAT HELM", "グレートヘルム"},
-    {"FLUTED HELM", "フルーテツドヘルム"},
+    {"ROUND HELM", "ラウンドヘルム"},
+    {"HOUNDSKULL", "ハウンドスカル"},
+    {"ARMET", "アーメツト"},
+    {"FLAT HELM", "フラツトヘルム"},
+    {"FROGMOUTH", "フロツグマウス"},
+    {"HEIDE HELM", "ハイデヘルム"},
+    {"HOODED HELM", "フーデツドヘルム"},
+    {"SALLET", "サレツト"},
+    {"SECUTOR HELM", "セクトルヘルム"},
+    {"SKULL CAP", "スカルキヤツプ"},
+    {"WINGED HELM", "ウイングドヘルム"},
+    {"WISE HELM", "ワイズヘルム"},
 }};
 
 constexpr std::array<CoopProfileWords, online_player_symbol_count> symbol_names = {{
