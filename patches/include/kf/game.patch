@@ -393,7 +393,7 @@ index 8e96a2cb99b0e3848f38a77a6b6b8c1401a18cdf..1e48b2a7fda01d46562bde722cef2940
  extern void player_increment_physical_power_training(void);
  extern s32 player_move_horizontal(s32 heading, s32 distance);
 diff --git a/include/kf/game/render.h b/include/kf/game/render.h
-index 2f6842c54f2849a443d80daf631199b876b6cd04..77ee47d02a238714de522c121ec6f978a09cea84 100644
+index 2f6842c54f2849a443d80daf631199b876b6cd04..e6f824d14b2378b2f318e7489ff32504887bd982 100644
 --- a/include/kf/game/render.h
 +++ b/include/kf/game/render.h
 @@ -4,12 +4,15 @@
@@ -477,7 +477,7 @@ index 2f6842c54f2849a443d80daf631199b876b6cd04..77ee47d02a238714de522c121ec6f978
 +struct KfPreciseMapTransform {
 +    const MATRIX *view;
 +    const MATRIX *quadrant;
-+    SVECTOR position;
++    VECTOR position; // 32 bits: the draw distance reaches past 16
 +};
 +extern const KfPreciseMapTransform *render_precise_map;
 +// PC extension (vertex ambient occlusion): while set (by render_map_cell), the

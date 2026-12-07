@@ -763,3 +763,26 @@ TEST_CASE("smoothing: a shown view says whether it has a world camera, in every 
     CHECK(smoothing.view_at(120 * ms, {0, 0, 0}).world);
     CHECK(smoothing.view_exact().world);
 }
+
+TEST_CASE("place model: a 32-bit offset matches the 16-bit one and goes past it") {
+    MATRIX view{};
+    // A yaw of 30 degrees.
+    view.m[0][0] = 3547;
+    view.m[0][2] = -2048;
+    view.m[1][1] = 4096;
+    view.m[2][0] = 2048;
+    view.m[2][2] = 3547;
+    view.t[0] = 5;
+    view.t[1] = -700;
+    view.t[2] = 12;
+    MATRIX narrow{}, wide{};
+    render_place_model(narrow, view, SVECTOR{-12345, 300, 30000, 0});
+    render_place_model(wide, view, VECTOR{-12345, 300, 30000, 0});
+    CHECK(narrow.t[0] == wide.t[0]);
+    CHECK(narrow.t[1] == wide.t[1]);
+    CHECK(narrow.t[2] == wide.t[2]);
+    // 36 map cells ahead: past 16 bits, where SVECTOR wrapped it behind the camera.
+    render_place_model(wide, view, VECTOR{0, 0, 72000, 0});
+    CHECK(wide.t[2] == (std::int64_t(3547) * 72000 >> 12) + 12);
+    CHECK(wide.t[0] == (std::int64_t(-2048) * 72000 >> 12) + 5);
+}

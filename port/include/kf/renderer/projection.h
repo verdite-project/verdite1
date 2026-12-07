@@ -34,6 +34,9 @@ VECTOR render_transform_point(const MATRIX &model, const SVECTOR &point);
 // drops, for drawn vertices only.
 std::array<double, 3> render_transform_point_exact(const MATRIX &model, const SVECTOR &point);
 void render_place_model(MATRIX &model, const MATRIX &view, const SVECTOR &position);
+// PC extension (draw distance): the same for an offset past 16 bits, which the
+// longer draw distance reaches; equal to the SVECTOR form within its range.
+void render_place_model(MATRIX &model, const MATRIX &view, const VECTOR &position);
 ProjectedPoint render_project_point(const MATRIX &model, const Projection &projection,
     const SVECTOR &point);
 // The depth cue's slope (the GTE's DQA) for a fog start distance: a point at

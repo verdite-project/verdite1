@@ -5,6 +5,7 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <cstdint>
 
 namespace kf {
 namespace {
@@ -79,6 +80,16 @@ void render_place_model(MATRIX &model, const MATRIX &view, const SVECTOR &positi
     model.t[0] = transformed.vx;
     model.t[1] = transformed.vy;
     model.t[2] = transformed.vz;
+}
+
+void render_place_model(MATRIX &model, const MATRIX &view, const VECTOR &position)
+{
+    constexpr unsigned rotation_fraction_bits = 12;
+    for (unsigned row = 0; row < 3; ++row) {
+        const std::int64_t dot = std::int64_t(view.m[row][0]) * position.vx + std::int64_t(view.m[row][1]) * position.vy
+            + std::int64_t(view.m[row][2]) * position.vz;
+        model.t[row] = static_cast<s32>(static_cast<u32>(dot >> rotation_fraction_bits) + static_cast<u32>(view.t[row]));
+    }
 }
 
 s32 render_fog_slope(const Projection &projection)
