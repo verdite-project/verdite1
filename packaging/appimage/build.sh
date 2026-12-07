@@ -18,7 +18,7 @@ cmake -S "$repo" -B "$build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPI
   -DCMAKE_CXX_FLAGS=-Wno-error=deprecated-declarations \
   -DKF_RELEASE=ON -DPython3_EXECUTABLE=/usr/bin/python3.11 -DKF_HOST_CLANG=clang++-21 -DKF_ENGLISH_PATCH=/nonexistent -DOPENSSL_USE_STATIC_LIBS=ON -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc -fuse-ld=lld-21" \
   -DCMAKE_INSTALL_RPATH='$ORIGIN/../lib'
-cmake --build "$build" --target verdite1 -- -k 0
+cmake --build "$build" --target verdite1 verdite1_launcher -- -k 0
 ccache --show-stats
 
 rm -rf "$appdir"
@@ -34,9 +34,12 @@ cp "$repo/packaging/appimage/verdite1.svg" "$appdir/"
 doc="$appdir/usr/share/doc/verdite1"
 cp "$repo/docs/release/README.txt" "$repo/docs/MODDING.md" "$doc/"
 cp "$repo/LICENSE" "$doc/licenses/Verdite1-MIT.txt"
-cp "$repo/third_party/imgui/LICENSE.txt" "$doc/licenses/DearImGui.txt"
+cp "$repo/third_party/rmlui/LICENSE.txt" "$doc/licenses/RmlUi.txt"
+cp "$repo/third_party/rmlui/Include/RmlUi/Core/Containers/LICENSE.txt" "$doc/licenses/RmlUi-containers.txt"
+cp "$repo/third_party/freetype/FTL.TXT" "$doc/licenses/FreeType.txt"
 cp "$repo/third_party/lua/LICENSE" "$doc/licenses/Lua.txt"
 cp "$repo/third_party/cjson/LICENSE" "$doc/licenses/cJSON.txt"
+cp "$repo/third_party/monocypher/LICENCE.md" "$doc/licenses/Monocypher.txt"
 cp "$repo/third_party/libchdr/LICENSE.txt" "$doc/licenses/libchdr.txt"
 cp "$repo/third_party/libchdr/deps/zstd-1.5.7/LICENSE" "$doc/licenses/zstd.txt"
 cp /opt/deps/share/licenses/SDL3/LICENSE.txt "$doc/licenses/SDL3.txt"
@@ -47,10 +50,12 @@ cp /opt/libdatachannel/deps/plog/LICENSE "$doc/licenses/plog.txt"
 chmod +x "$appdir/AppRun"
 
 # Nothing from the build image but glibc and the system's own libraries may be needed.
-if LD_LIBRARY_PATH= ldd "$appdir/usr/bin/verdite1" | grep -E 'not found|/opt/deps|libstdc\+\+|libgcc_s|libssl|libcrypto'; then
-  echo "verdite1 links a library the AppImage does not carry" >&2
-  exit 1
-fi
+for program in verdite1 verdite1-launcher; do
+  if LD_LIBRARY_PATH= ldd "$appdir/usr/bin/$program" | grep -E 'not found|/opt/deps|libstdc\+\+|libgcc_s|libssl|libcrypto'; then
+    echo "$program links a library the AppImage does not carry" >&2
+    exit 1
+  fi
+done
 
 appimagetool --no-appstream --runtime-file /opt/appimage-runtime "$appdir" "/out/$name"
 echo "Created $name"

@@ -1,0 +1,304 @@
+/* The launcher's look (launcher/window.h): the F1 menu's (port/ui/res/kf1.rcss) without its window frame, which the
+   launcher's whole window is. A near-black navy, cream letters, every word in Cabin; one accent, the gold of the game's
+   highlighted line, for what can be pressed and what is done; ember only for errors.
+
+   Colours:  window #10121e to #07080e   frame #545a7a / #262a3e   gold #e8cc8a   text #e6e0cc   dim #8f8b9c
+             off #55536a   key #34384e   ember #d27a5a */
+
+/* (RmlUi has no default style sheet: every element is inline until it says otherwise) */
+div, p, h1, h2 {
+	display: block;
+}
+
+body {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	box-sizing: border-box;
+	padding: 36dp 48dp 72dp 48dp;
+	font-family: Cabin;
+	font-size: 17dp;
+	color: #e6e0cc;
+	decorator: vertical-gradient(#10121e #07080e);
+}
+
+h1 {
+	font-size: 26dp;
+	font-weight: bold;
+	letter-spacing: 1dp;
+	color: #e8cc8a;
+	text-align: center;
+	margin: 0 0 10dp 0;
+}
+
+h2 {
+	font-size: 18dp;
+	color: #e6e0cc;
+	text-align: center;
+	margin: 0 0 6dp 0;
+}
+
+p {
+	text-align: center;
+	line-height: 1.45;
+	margin: 0 0 6dp 0;
+	word-break: break-word; /* (a long path breaks where it must) */
+}
+
+/* (a page's opening sentences: narrower than the page, so they wrap into even lines) */
+.lead {
+	max-width: 560dp;
+}
+
+.dim {
+	color: #8f8b9c;
+}
+
+.error {
+	color: #d27a5a;
+}
+
+/* ---- The logo: the menu's wordmark, twice its size ---------------------------------------------------------------- */
+#wordmark {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-start;
+	margin-bottom: 34dp;
+}
+
+#logo {
+	width: 360dp;
+	height: 96.8dp;
+	image-color: #e6e0cc;
+}
+
+#logo-one {
+	width: 12.2dp;
+	height: 46.8dp;
+	margin-left: 5.8dp;
+	margin-top: 1.4dp;
+	image-color: #e8cc8a;
+}
+
+/* ---- Buttons and links: lit as the menu's chosen line, gold from the left ----------------------------------------- */
+.button {
+	display: inline-block;
+	padding: 8dp 24dp;
+	margin: 0 5dp;
+	border: 1dp #34384e;
+	color: #e6e0cc;
+	cursor: pointer;
+}
+
+.button:hover {
+	border-color: #e8cc8a;
+	color: #e8cc8a;
+	decorator: horizontal-gradient(#e8cc8a2c #e8cc8a04);
+}
+
+.button.main {
+	border-color: #545a7a;
+	color: #e8cc8a;
+	decorator: vertical-gradient(#1c2034 #10121e);
+}
+
+.button.main:hover {
+	border-color: #e8cc8a;
+	decorator: horizontal-gradient(#e8cc8a38 #e8cc8a08);
+}
+
+.buttons {
+	text-align: center;
+	margin: 18dp 0;
+}
+
+.link {
+	display: inline-block;
+	color: #8f8b9c;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.link:hover {
+	color: #e8cc8a;
+}
+
+/* ---- A page: the disc, English --------------------------------------------------------------------------------- */
+#page {
+	width: 100%;
+	max-width: 680dp;
+}
+
+.column {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	width: 100%;
+}
+
+#drop {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 200dp;
+	box-sizing: border-box;
+	margin-bottom: 18dp;
+	border: 1dp #34384e;
+	decorator: vertical-gradient(#ffffff06 #ffffff00);
+	cursor: pointer;
+}
+
+#drop.small {
+	height: 96dp;
+	margin: 6dp 0 12dp 0;
+}
+
+#drop h1 {
+	color: #e6e0cc;
+}
+
+#drop:hover, #drop.over {
+	border-color: #e8cc8a;
+	decorator: vertical-gradient(#e8cc8a1c #e8cc8a04);
+}
+
+#drop:hover h1, #drop.over h1, #drop:hover h2, #drop.over h2 {
+	color: #e8cc8a;
+}
+
+#drop.choosing {
+	cursor: default;
+	border-color: #34384e;
+	decorator: vertical-gradient(#ffffff06 #ffffff00);
+}
+
+/* a disc, drawn: a ring with a hole */
+.disc {
+	width: 44dp;
+	height: 44dp;
+	box-sizing: border-box;
+	border: 2dp #8f8b9c;
+	border-radius: 22dp;
+	margin-bottom: 14dp;
+}
+
+.disc div {
+	width: 12dp;
+	height: 12dp;
+	box-sizing: border-box;
+	margin: 14dp 14dp;
+	border: 2dp #8f8b9c;
+	border-radius: 6dp;
+}
+
+#drop:hover .disc, #drop:hover .disc div, #drop.over .disc, #drop.over .disc div {
+	border-color: #e8cc8a;
+}
+
+.row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	width: 100%;
+	margin-top: 10dp;
+}
+
+#path {
+	flex: 1;
+	padding: 7dp 10dp;
+	border: 1dp #34384e;
+	background-color: #07080e;
+	color: #e6e0cc;
+	cursor: text;
+}
+
+#path:focus {
+	border-color: #e8cc8a;
+}
+
+#path selection {
+	background-color: #545a7a;
+	color: #ffffff;
+}
+
+#type-link {
+	margin-top: 14dp;
+}
+
+/* (the menu's bar under a number: a thin rule, its done part gold) */
+.bar {
+	width: 100%;
+	height: 3dp;
+	margin: 14dp 0;
+	background-color: #262a3e;
+}
+
+.bar div {
+	height: 100%;
+	background-color: #e8cc8a;
+}
+
+/* ---- The game stopped: what happened, the log's end ------------------------------------------------------------- */
+#stopped {
+	max-width: 760dp;
+}
+
+.log {
+	width: 100%;
+	box-sizing: border-box;
+	margin-top: 10dp;
+	padding: 8dp 12dp;
+	border: 1dp #262a3e;
+	background-color: #07080e;
+	font-size: 13dp;
+	line-height: 1.3;
+	color: #8f8b9c;
+	text-align: left;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+/* ---- The foot: the version, the page's place ---------------------------------------------------------------------- */
+#foot {
+	position: absolute;
+	left: 32dp;
+	right: 32dp;
+	bottom: 26dp;
+	height: 30dp;
+}
+
+#version {
+	position: absolute;
+	left: 0;
+	bottom: 4dp;
+	font-size: 13dp;
+	color: #55536a;
+}
+
+#dots {
+	text-align: center;
+	padding-top: 10dp;
+}
+
+.dot {
+	display: inline-block;
+	width: 7dp;
+	height: 7dp;
+	margin: 0 4dp;
+	border-radius: 4dp;
+	background-color: #34384e;
+}
+
+.dot.here {
+	background-color: #e8cc8a;
+}
+
+/* (last, so it wins over a class that shows the element) */
+.hidden {
+	display: none;
+}

@@ -40,6 +40,22 @@ index 30a2190fa2ba0398ad16f3967485a699f31abeca..67c8c377a3b226da703883ccf2366714
  extern void actor_try_attack_player(
      u16 minimum_distance, u16 maximum_distance,
      s16 angle_offset, s16 angle_tolerance);
+diff --git a/include/kf/game/animation_cache.h b/include/kf/game/animation_cache.h
+index 85fa9c5e15505ab1b95f80ddc90b47aa07d84da9..3e6bb39cca03441b1a66840557c207535c9ac13b 100644
+--- a/include/kf/game/animation_cache.h
++++ b/include/kf/game/animation_cache.h
+@@ -15,8 +15,10 @@ enum class KfAnimationCacheState : s16 {
+     KF_ANIMATION_CACHE_LIVE = 2
+ }; using enum KfAnimationCacheState;
+ 
++// PC fix: 12 in retail. A full cache drops the swing's weapon and stills monsters;
++// an idle record holds no vertices.
+ enum {
+-    KF_ANIMATION_CACHE_CAPACITY = 12
++    KF_ANIMATION_CACHE_CAPACITY = 128
+ };
+ 
+ typedef struct KfAnimationCacheRecord {
 diff --git a/include/kf/game/audio.h b/include/kf/game/audio.h
 index 1ea39f4acb24fb617b69424681c95082b42d013a..c0fac8d6695eb74e1b725a9f58156203964f06a2 100644
 --- a/include/kf/game/audio.h

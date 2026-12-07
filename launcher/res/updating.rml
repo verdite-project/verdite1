@@ -1,0 +1,19 @@
+<rml>
+<head>
+	<title>Updating</title>
+	<link type="text/rcss" href="launcher.rcss"/>
+</head>
+<!-- An update being downloaded and checked (launcher/update_page.cpp fills it) -->
+<body>
+	<div id="wordmark"><img id="logo" src="logo.alpha"/><img id="logo-one" src="logo_one.alpha"/></div>
+	<div class="column">
+		<h1 id="heading"></h1>
+		<p id="stage"></p>
+		<div id="bar" class="bar"></div>
+		<div class="buttons"><span class="button" data-action="stop">Stop</span></div>
+	</div>
+	<div id="foot">
+		<span id="version"></span>
+	</div>
+</body>
+</rml>

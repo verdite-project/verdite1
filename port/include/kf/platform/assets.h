@@ -12,9 +12,6 @@
 
 namespace kf {
 inline constexpr std::size_t asset_path_capacity = 128;
-inline constexpr std::size_t sha256_state_words = 8;
-inline constexpr std::size_t sha256_block_bytes = 64;
-inline constexpr std::size_t sha256_hex_capacity = 65;
 inline constexpr std::size_t disc_directory_capacity = 128;
 inline constexpr std::size_t disc_file_capacity = 4096;
 inline constexpr std::size_t disc_status_capacity = 256;
@@ -28,16 +25,6 @@ struct Image {
 bool image_decode_tim(Image *image, const u8 *data, std::size_t size, std::size_t offset = 0,
                       u32 palette = 0);
 bool asset_path(std::span<char> output, const char *input);
-
-struct Sha256 {
-    std::array<u32, sha256_state_words> state;
-    std::array<u8, sha256_block_bytes> pending;
-    std::uint64_t length;
-    std::size_t used;
-};
-void sha256_init(Sha256 *hash);
-void sha256_update(Sha256 *hash, std::span<const u8> bytes);
-void sha256_finish(const Sha256 *hash, std::span<char, sha256_hex_capacity> output);
 
 struct Asset {
     std::array<char, asset_path_capacity> path;

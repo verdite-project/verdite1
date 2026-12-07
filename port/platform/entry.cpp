@@ -5,6 +5,7 @@
 #include <kf/platform/files.h>
 #include <kf/platform/disc.h>
 #include <kf/platform/language_runtime.h>
+#include <kf/platform/translation.h>
 #include <kf/platform/translation_ppf.h>
 #include <kf/platform/saves.h>
 #include <kf/platform/crash.h>
@@ -16,6 +17,7 @@
 #include <kf/platform/ios.h>
 #endif
 #include <verdite/crash.h>
+#include <verdite/report_lines.h>
 #if KF_EXT
 #include <kf/ext/ext.h>
 #endif
@@ -25,7 +27,9 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 #ifdef __EMSCRIPTEN__
 #include <kf/platform/assets.h>
@@ -135,21 +139,30 @@ std::string choose_file(const char *kind, const char *extensions) {
 #endif
 }
 
-// Builds English from the Japanese files: `source` is a patch file, "download",
-// or empty to ask. Returns true when English is ready.
-bool add_english(const std::string &source) {
+struct Outcome {
+    bool ok = false;
+    std::string message;   // for the player
+};
+
+// Builds English from the Japanese files: `source` is a patch file or "download".
+Outcome make_english(const std::string &source) {
     std::vector<u8> ppf;
-    std::string message;
-    bool ok;
+    Outcome outcome;
     if (source == "download") {
         std::printf("Downloading the English patch from %s\n", kf::english_patch_url);
-        ok = kf::translation_download(&ppf, &message);
+        outcome.ok = kf::translation_download(&ppf, &outcome.message);
     } else {
-        ok = kf::translation_read_patch(source.c_str(), &ppf, &message);
+        outcome.ok = kf::translation_read_patch(source.c_str(), &ppf, &outcome.message);
     }
-    ok = ok && kf::languages_make_english(ppf, &message);
-    std::printf("%s\n", message.c_str());
-    return ok;
+    outcome.ok = outcome.ok && kf::languages_make_english(ppf, &outcome.message);
+    return outcome;
+}
+
+// As make_english, telling the log. Returns true when English is ready.
+bool add_english(const std::string &source) {
+    const Outcome outcome = make_english(source);
+    std::printf("%s\n", outcome.message.c_str());
+    return outcome.ok;
 }
 
 // Adds English once when only the Japanese files are there: from the translation built in, if
@@ -171,7 +184,7 @@ void offer_english() {
             "This is the original Japanese disc. Verdite1 can add John Osborne's English "
             "fan translation (v1.0) to it, keeping Japanese too.\n\n"
             "Download the translator's patch from the Internet Archive (about 6 MB), or choose the patch "
-            "file (.rar or .ppf) if you have it. You can also do this later in F1 > Settings > Language.",
+            "file (.rar or .ppf) if you have it. You can also do this later in F1 > General.",
             {"Download", "Choose file...", "Play in Japanese"});
         std::string source;
         if (choice == 0)
@@ -307,9 +320,9 @@ void move_single_language_data(const std::filesystem::path &library) {
         std::printf("Cannot move the game files into data/%s: %s\n", kf::language_code(language), error.message().c_str());
 }
 
-// Finds or creates the game files. Returns false when the player cancelled or
-// the disc could not be used (already reported).
-bool prepare_release_data(const char *dropped) {
+// The folder the game files are kept in, with what an earlier run left
+// half-done removed, and the languages in it known.
+std::filesystem::path open_library() {
     const auto library = release_library();
     move_single_language_data(library);
     kf::languages_configure(utf8(library));
@@ -322,6 +335,18 @@ bool prepare_release_data(const char *dropped) {
         stale += suffix;
         std::filesystem::remove_all(stale, error);
     }
+    return library;
+}
+
+const char *const disc_refused =
+    "That disc image could not be read as King's Field (Japan, SLPS-00017).\n\n"
+    "Use the Japanese disc, original or with the English patch applied, as a .cue/.bin "
+    "pair, an .iso or a .chd.";
+
+// Finds or creates the game files. Returns false when the player cancelled or
+// the disc could not be used (already reported).
+bool prepare_release_data(const char *dropped) {
+    const auto library = open_library();
     const bool any = kf::language_available(kf::Language::Japanese) || kf::language_available(kf::Language::English);
     // A patch dropped onto the game adds English to the Japanese files.
     if (dropped && is_patch_file(native_path(dropped))) {
@@ -343,9 +368,7 @@ bool prepare_release_data(const char *dropped) {
         if (!kf::languages_add_disc(disc.c_str(), &added, &message)) {
             std::printf("%s\n", message.c_str());
             if (!any) {
-                show_error(("That disc image could not be read as King's Field (Japan, SLPS-00017).\n\n"
-                            "Use the Japanese disc, original or with the English patch applied, as a .cue/.bin "
-                            "pair, an .iso or a .chd. Details are in kf.log in " + user_folder() + ".").c_str());
+                show_error((std::string(disc_refused) + " Details are in kf.log in " + user_folder() + ".").c_str());
                 return false;
             }
             show_error(message.c_str());
@@ -358,6 +381,109 @@ bool prepare_release_data(const char *dropped) {
     kf::ios_discard_imports();
 #endif
     return true;
+}
+
+// The launcher's commands (docs/LAUNCHER.md): the game files' work with no
+// pop-ups, told on stdout as report lines (verdite/report_lines.h) for the
+// launcher's window to show.
+void report(std::string_view key, std::string_view value = {}) {
+    std::fputs(verdite::report_line(key, value).c_str(), stdout);
+    std::fflush(stdout);
+}
+
+void report_progress(float done, std::string_view doing) {
+    std::fputs(verdite::progress_line(done, doing).c_str(), stdout);
+    std::fflush(stdout);
+}
+
+// "@language ja" and "@language en" for the game files there are, the disc
+// image beside the game when there are none, and where the files and the
+// player's folder are.
+int report_data_status() {
+    const auto library = open_library();
+    bool any = false;
+    for (const auto language : {kf::Language::Japanese, kf::Language::English}) {
+        if (!kf::language_available(language))
+            continue;
+        report("language", kf::language_code(language));
+        any = true;
+    }
+    if (const std::string disc = any ? "" : disc_beside(release_directory()); !disc.empty())
+        report("disc-beside", disc);
+    report("library", utf8(library));
+    report("user-folder", user_folder());
+    report("done");
+    return 0;
+}
+
+// Copies the game files out of a disc image, then adds English to Japanese
+// (the translation built in, else the translator's patch downloaded).
+int report_import_disc(const char *image) {
+    open_library(); // (for the languages it makes known; the folder itself is not needed here)
+    const bool any = kf::language_available(kf::Language::Japanese) || kf::language_available(kf::Language::English);
+    report_progress(0.1f, "Copying the game files from the disc");
+    kf::Language added = kf::Language::Japanese;
+    std::string message;
+    if (!kf::languages_add_disc(image, &added, &message)) {
+        std::printf("%s\n", message.c_str());
+        report("error", any ? message : std::string(disc_refused));
+        return 1;
+    }
+    std::printf("%s\n", message.c_str());
+    if (added == kf::Language::Japanese && kf::language_folder(kf::Language::English).empty()) {
+        report_progress(0.6f, kf::translation_available() ? "Making the English game files"
+                                                          : "Downloading the English translation");
+        if (!kf::languages_add_english(&message))
+            report("english-failed", message);
+        std::printf("%s\n", message.c_str());
+    }
+    report_progress(1.0f, "Ready");
+    report("done");
+    return 0;
+}
+
+// Adds English to the Japanese files: `source` is the translator's patch or
+// "download".
+int report_add_english(const char *source) {
+    open_library();
+    report_progress(0.1f, std::string(source) == "download" ? "Downloading the English translation"
+                                                            : "Reading the English patch");
+    const Outcome outcome = make_english(source);
+    std::printf("%s\n", outcome.message.c_str());
+    if (!outcome.ok) {
+        report("error", outcome.message);
+        return 1;
+    }
+    report_progress(1.0f, "Ready");
+    report("done");
+    return 0;
+}
+
+// After the game has ended: the crash or hang report no one was told about,
+// for the launcher to tell, and the log of the run.
+int report_take_crash() {
+    if (const auto folder = kf::crash_take_untold_report()) {
+        report("crash-report", *folder);
+        const bool hang = verdite::crash_report_kind(*folder) == verdite::CrashReportKind::Hang;
+        report("crash-kind", hang ? "hang" : "crash");
+    }
+    if (const auto &folder = kf::user_folder(); !folder.empty())
+        report("log", utf8(folder / "kf.log"));
+    report("done");
+    return 0;
+}
+
+// A launcher's command, run instead of the game; nothing when argv is not one.
+std::optional<int> launcher_command_run(int argc, char **argv) {
+    if (argc == 2 && std::strcmp(argv[1], "--data-status") == 0)
+        return report_data_status();
+    if (argc == 3 && std::strcmp(argv[1], "--import-disc") == 0)
+        return report_import_disc(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "--add-english") == 0)
+        return report_add_english(argv[2]);
+    if (argc == 2 && std::strcmp(argv[1], "--take-crash-report") == 0)
+        return report_take_crash();
+    return std::nullopt;
 }
 #endif
 
@@ -388,6 +514,11 @@ int main(int argc, char **argv) {
         std::printf("%s %s\n", kf::product_name, KF_VERSION);
         return 0;
     }
+#if !defined(__EMSCRIPTEN__)
+    // Before the console takes stdout: these answer the launcher on it.
+    if (const auto code = launcher_command_run(argc, argv))
+        return *code;
+#endif
 #if KF_EXT
     kf::ext::console_start();
 #endif

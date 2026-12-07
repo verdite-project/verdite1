@@ -1,6 +1,7 @@
 #include <kf/platform/translation_ppf.h>
 #include <kf/platform/disc_layout.h>
 #include <kf/platform/patch_archive.h>
+#include <verdite/sha256.h>
 #include <SDL3/SDL_iostream.h>
 #include <algorithm>
 #include <cctype>
@@ -135,12 +136,7 @@ bool translation_download(std::vector<u8> *ppf, std::string *error) {
     const auto archive = patch_archive_download(english_patch_url, error);
     if (!archive)
         return false;
-    Sha256 hash{};
-    sha256_init(&hash);
-    sha256_update(&hash, *archive);
-    std::array<char, sha256_hex_capacity> digest;
-    sha256_finish(&hash, digest);
-    if (std::strcmp(digest.data(), english_patch_archive_sha256) != 0) {
+    if (verdite::sha256_hex(*archive) != english_patch_archive_sha256) {
         *error = "The downloaded file is not the translator's v1.0 release.";
         return false;
     }
