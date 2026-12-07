@@ -321,8 +321,14 @@ the Pixel (it was locked):
   plays the system's `VIRTUAL_KEY` haptic, the crisp key click PPSSPP uses, not SDL's haptic,
   which runs the vibrator for a length of time and buzzes. It follows the phone's own touch
   feedback setting. On by default; "Touch vibration" under Controls > Touch screen.
-- Not yet: the other Controls > Touch options (opacity, size, left-handed), the overlay
-  scaled for a phone, the long press for the overlay.
+- Not yet: a left-handed layout, the overlay scaled for a phone, the long press for the overlay.
+- For tablets (2026-12-07, issue #3, not played on a tablet): Controls > Touch screen has *Look
+  speed* (x0.25 to x4 the 110 degrees a height, `controls.touch_look_speed`), *Button size* (x0.5
+  to x1, `controls.touch_control_size`) and *Button opacity* (0.2 to 1,
+  `controls.touch_control_opacity`). Size shrinks every button and the stick toward its bottom
+  corner, distances from the edge and the bottom scaled with the radius, so the arrangement keeps
+  its shape, nothing climbs onto the HUD, and the middle of the screen is left to the look drag.
+  A drag-to-place editor for single buttons is not done.
 
 Cleaned up 2026-11-03: Run, Map and Pause left the screen, and the buttons came down off the HUD.
 Run and Map do nothing in the game itself since those features became mods, and Pause repeats the

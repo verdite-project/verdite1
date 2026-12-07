@@ -338,6 +338,12 @@ void settings_load() {
     current.look_limit = static_cast<int>(read_number(controls, "look_limit", current.look_limit));
     current.pad_layout = read_string(controls, "pad_layout", current.pad_layout);
     current.touch_haptics = read_bool(controls, "touch_haptics", current.touch_haptics);
+    current.touch.look_speed =
+        std::clamp(read_float(controls, "touch_look_speed", current.touch.look_speed), 0.25f, 4.0f);
+    current.touch.control_size =
+        std::clamp(read_float(controls, "touch_control_size", current.touch.control_size), 0.5f, 1.0f);
+    current.touch.control_opacity =
+        std::clamp(read_float(controls, "touch_control_opacity", current.touch.control_opacity), 0.2f, 1.0f);
     current.head_bob = read_bool(controls, "head_bob", current.head_bob);
     const cJSON *bindings = cJSON_GetObjectItemCaseSensitive(controls, "bindings");
     if (bindings && !cJSON_IsObject(bindings))
@@ -437,6 +443,9 @@ void settings_save() {
     write_value(controls, "look_limit", cJSON_CreateNumber(current.look_limit));
     write_value(controls, "pad_layout", cJSON_CreateString(current.pad_layout.c_str()));
     write_value(controls, "touch_haptics", cJSON_CreateBool(current.touch_haptics));
+    write_value(controls, "touch_look_speed", cJSON_CreateNumber(current.touch.look_speed));
+    write_value(controls, "touch_control_size", cJSON_CreateNumber(current.touch.control_size));
+    write_value(controls, "touch_control_opacity", cJSON_CreateNumber(current.touch.control_opacity));
     write_value(controls, "head_bob", cJSON_CreateBool(current.head_bob));
     write_bindings(controls, current.bindings);
     write_analog(object_entry(document, "analog"), current.analog);
@@ -638,6 +647,7 @@ void apply_control_settings() {
                          stick_turn_reach(e.analog)});
     host_set_bindings(bindings_resolve(e.bindings, pad_layout_of(e.pad_layout)));
     touch_button_haptics = e.touch_haptics;
+    host_touch_set_options(e.touch);
     host_set_analog_options(e.analog);
     // Whole vblanks of the 60 Hz clock, as the console's gate counts.
     // In a room the host's, as every player must run at one speed.

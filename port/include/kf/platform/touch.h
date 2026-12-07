@@ -63,6 +63,15 @@ float host_touch_opacity();
 // Port option (settings.json): a button going down clicks the phone's vibrator.
 inline bool touch_button_haptics = true;
 
+// Port options (settings.json) for the on-screen controls, for screens larger than a phone's.
+struct TouchOptions {
+    float look_speed = 1;        // a drag turns the view this many times the default
+    float control_size = 1;      // the buttons and stick, shrunk toward their corners: 0.5..1
+    float control_opacity = 1;   // how visible the controls are at most: 0.2..1
+};
+// Takes effect at the next poll; out-of-range values are clamped.
+void host_touch_set_options(TouchOptions options);
+
 } // namespace kf
 
 #endif // KF_PLATFORM_TOUCH_H

@@ -35,6 +35,10 @@ constexpr float button_reach = 1.25f;
 // The controls fade out when another device takes over, and back in at a touch.
 constexpr std::uint64_t fade_out_ns = 600'000'000;
 constexpr std::uint64_t fade_in_ns = 150'000'000;
+// The ranges of the player's TouchOptions.
+constexpr float look_speed_min = 0.25f, look_speed_max = 4;
+constexpr float control_size_min = 0.5f, control_size_max = 1;
+constexpr float control_opacity_min = 0.2f, control_opacity_max = 1;
 
 enum class Edge : u8 { Left, Right };
 
@@ -90,7 +94,7 @@ static_assert(std::ranges::all_of(walking_controls, [](const Kf1Control &control
 // A stick centred no higher than this keeps it and its pushed thumb below the HUD,
 // wherever the finger landed: a push moves the thumb a radius, which adds half its own
 // size (touch_overlay.cpp). The finger still steers from where it landed.
-constexpr float stick_top_y = hud_bottom + 0.13f * 1.45f;
+float stick_top_y(float radius) { return hud_bottom + radius * 1.45f; }
 
 // The full map is up: only its button, to close it.
 constexpr std::array<Kf1Control, 1> full_map_controls = {map_button};
@@ -120,11 +124,13 @@ struct SafeArea {
 
 struct TouchScreen {
     verdite::TouchControls controls;
+    TouchOptions options;
     Layout layout = Layout::None;
     SafeArea area;
     bool classic = false;
     u32 actions_mods_read = 0;              // controls.h bits
     u32 actions_laid_out = 0;
+    float size_laid_out = 1;
     std::vector<const Kf1Control *> rows;   // as laid out, in the controls' order
     std::vector<bool> held_before;
     std::optional<bool> wanted;             // the player is on the touch screen
@@ -171,23 +177,36 @@ Layout layout_for(TouchCover cover) {
     return Layout::Tap;
 }
 
+// A control where it is drawn: the table's place and size, shrunk toward its bottom corner by
+// the player's control size, which keeps the controls' arrangement and frees the middle.
+struct Placed {
+    float from_edge, y, radius;   // as Kf1Control's
+};
+
+Placed placed(const Kf1Control &control) {
+    const float size = screen.options.control_size;
+    return {control.x * size, 1 - (1 - control.y) * size, control.radius * size};
+}
+
 float centre_x(const Kf1Control &control, const SafeArea &area) {
-    const float from_edge = control.x * area.height_px / area.width_px;
+    const float from_edge = placed(control).from_edge * area.height_px / area.width_px;
     return control.edge == Edge::Left ? from_edge : 1 - from_edge;
 }
 
 verdite::TouchArea zone_of(const Kf1Control &control, const SafeArea &area) {
     if (control.kind != TouchKind::Button)
         return control.zone;
-    const float reach = control.radius * button_reach;
+    const Placed at = placed(control);
+    const float reach = at.radius * button_reach;
     const float half_width = reach * area.height_px / area.width_px;
-    return {centre_x(control, area) - half_width, control.y - reach, 2 * half_width, 2 * reach};
+    return {centre_x(control, area) - half_width, at.y - reach, 2 * half_width, 2 * reach};
 }
 
 void lay_out(Layout layout, const SafeArea &area) {
     if (layout == screen.layout && area == screen.area && classic_mode == screen.classic &&
-        screen.actions_mods_read == screen.actions_laid_out)
+        screen.actions_mods_read == screen.actions_laid_out && screen.size_laid_out == screen.options.control_size)
         return;
+    screen.size_laid_out = screen.options.control_size;
     screen.layout = layout;
     screen.area = area;
     screen.classic = classic_mode;
@@ -200,7 +219,7 @@ void lay_out(Layout layout, const SafeArea &area) {
         if (shown_only_for_mods(control.action) && !(screen.actions_mods_read & action_bit(control.action)))
             continue;
         controls.push_back({static_cast<std::uint32_t>(screen.rows.size()), control.kind, zone_of(control, area),
-                            control.radius});
+                            placed(control).radius});
         screen.rows.push_back(&control);
     }
     screen.controls.set_safe_area(area.x_px, area.y_px, area.width_px, area.height_px);
@@ -254,13 +273,14 @@ u32 stick_buttons(verdite::StickAxes stick) {
 
 void show(const Kf1Control &control, const verdite::TouchState &state) {
     const SafeArea &area = screen.area;
-    TouchShown shown{control.shape, control.label, 0, 0, control.radius * area.height_px, state.held, 0, 0};
+    const Placed at = placed(control);
+    TouchShown shown{control.shape, control.label, 0, 0, at.radius * area.height_px, state.held, 0, 0};
     if (control.kind == TouchKind::Stick && state.held) {
         shown.x_px = area.x_px + state.centre_x * area.width_px;
-        shown.y_px = area.y_px + std::max(state.centre_y, stick_top_y) * area.height_px;
+        shown.y_px = area.y_px + std::max(state.centre_y, stick_top_y(at.radius)) * area.height_px;
     } else {
         shown.x_px = area.x_px + centre_x(control, area) * area.width_px;
-        shown.y_px = area.y_px + control.y * area.height_px;
+        shown.y_px = area.y_px + at.y * area.height_px;
     }
     shown.knob_x_px = shown.x_px + state.stick.x * shown.radius_px;
     shown.knob_y_px = shown.y_px + state.stick.y * shown.radius_px;
@@ -325,8 +345,9 @@ TouchLook read_frame() {
             screen.sticks.left_y = state.stick.y;
         }
         if (control.kind == TouchKind::Drag && screen.area.height_px > 0) {
-            look.yaw_degrees += state.drag_x_px / screen.area.height_px * look_degrees_per_height;
-            look.pitch_degrees += state.drag_y_px / screen.area.height_px * look_degrees_per_height;
+            const double degrees_per_height = look_degrees_per_height * screen.options.look_speed;
+            look.yaw_degrees += state.drag_x_px / screen.area.height_px * degrees_per_height;
+            look.pitch_degrees += state.drag_y_px / screen.area.height_px * degrees_per_height;
         }
         if (drawn(screen.layout) && screen.opacity > 0 && control.kind != TouchKind::Drag)
             show(control, state);
@@ -454,6 +475,13 @@ TouchCommand host_touch_take_command() { return std::exchange(screen.command, To
 
 std::span<const TouchShown> host_touch_shown() { return screen.shown; }
 
-float host_touch_opacity() { return screen.opacity; }
+float host_touch_opacity() { return screen.opacity * screen.options.control_opacity; }
+
+void host_touch_set_options(TouchOptions options) {
+    options.look_speed = std::clamp(options.look_speed, look_speed_min, look_speed_max);
+    options.control_size = std::clamp(options.control_size, control_size_min, control_size_max);
+    options.control_opacity = std::clamp(options.control_opacity, control_opacity_min, control_opacity_max);
+    screen.options = options;
+}
 
 } // namespace kf

@@ -520,12 +520,23 @@ OptionSection controls_bindings(BindingGroup group) {
 }
 
 OptionSection controls_touch() {
-    return {"Touch screen", {
-        needs(toggle("controls.touch_haptics", "Touch vibration",
-                     "On-screen buttons give a short click when pressed. Follows your phone's touch feedback setting.",
-                     settings().touch_haptics, apply_control_settings),
-              PlatformFeature::Touch),
+    TouchOptions &t = settings().touch;
+    OptionSection section{"Touch screen", {
+        toggle("controls.touch_haptics", "Touch vibration",
+               "On-screen buttons give a short click when pressed. Follows your phone's touch feedback setting.",
+               settings().touch_haptics, apply_control_settings),
+        number("controls.touch_look_speed", "Look speed",
+               "How far a drag on the right of the screen turns the view. Raise it on a tablet.", t.look_speed,
+               {0.25, 4, 0.25, "%.2fx"}, apply_control_settings),
+        number("controls.touch_control_size", "Button size",
+               "Shrinks the on-screen buttons and stick toward their corners, leaving more room to look around.",
+               t.control_size, {0.5, 1, 0.05, "%.2fx"}, apply_control_settings),
+        number("controls.touch_control_opacity", "Button opacity", "How solid the on-screen controls are drawn.",
+               t.control_opacity, {0.2, 1, 0.05, "%.2f"}, apply_control_settings),
     }};
+    for (OptionRow &each : section.rows)
+        each = needs(std::move(each), PlatformFeature::Touch);
+    return section;
 }
 
 OptionPage controls_page() {
