@@ -48,6 +48,11 @@ p {
 	word-break: break-word; /* (a long path breaks where it must) */
 }
 
+/* (a page's opening sentences: narrower than the page, so they wrap into even lines) */
+.lead {
+	max-width: 560dp;
+}
+
 .dim {
 	color: #8f8b9c;
 }

@@ -184,11 +184,11 @@ private:
 const std::string english_page_rml = std::string(R"(
 <div id="ask" class="column">
 	<h1>Add English?</h1>
-	<p>This is the original Japanese disc. Verdite1 can add John Osborne's English fan translation (v1.0), keeping
-	Japanese too.</p>
-	<p id="english-note" class="dim"></p>
+	<p class="lead">This is the original Japanese disc. Verdite1 can add John Osborne's English fan translation
+	(v1.0), and keeps the Japanese too.</p>
+	<p id="english-note" class="error"></p>
 	<div class="buttons">
-		<span class="button main" data-action="download">Download it</span>
+		<span id="download" class="button main" data-action="download">Download it</span>
 		<span class="button" data-action="japanese">Play in Japanese</span>
 	</div>
 	<div id="drop" class="small" data-action="choose-patch">
@@ -256,6 +256,7 @@ private:
         window.set_text("drop-sub", choosing ? "in the window that opened" : "or click to find it: a .rar or .ppf");
         window.set_text("english-note", status_.english_failed);
         window.set_text("english-error", error_);
+        window.set_text("download", status_.english_failed.empty() ? "Download it" : "Try again");
     }
 
     DataStatus &status_;
