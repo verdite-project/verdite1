@@ -419,7 +419,7 @@ int report_data_status() {
 // Copies the game files out of a disc image, then adds English to Japanese
 // (the translation built in, else the translator's patch downloaded).
 int report_import_disc(const char *image) {
-    const auto library = open_library();
+    open_library(); // (for the languages it makes known; the folder itself is not needed here)
     const bool any = kf::language_available(kf::Language::Japanese) || kf::language_available(kf::Language::English);
     report_progress(0.1f, "Copying the game files from the disc");
     kf::Language added = kf::Language::Japanese;
