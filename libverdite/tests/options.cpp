@@ -192,4 +192,7 @@ TEST_CASE("a value reads as the settings show it") {
     percent.format = "%.0f%%";
     CHECK(option_value_label(percent, 42.0) == "42%");
     CHECK(option_value_label(*table.find("display.strength"), 42.5) == "42.5");
+    OptionRow slot = row("slot", OptionKind::Number);
+    slot.describe = [](const OptionValue &v) { return "Slot " + std::to_string(static_cast<int>(std::get<double>(v))); };
+    CHECK(option_value_label(slot, 3.0) == "Slot 3");
 }

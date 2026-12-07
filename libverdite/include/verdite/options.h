@@ -73,6 +73,9 @@ struct OptionRow {
     std::function<void(const OptionValue &)> set;   // Toggle, Choice, Number: stores and applies
     std::function<void()> run;            // Action
     std::function<OptionState()> state;   // empty: always shown and enabled
+    // The value's text now, in place of its choice's label or the number's format ("Slot 3: level 5",
+    // "12 min ago"); empty: those.
+    std::function<std::string(const OptionValue &)> describe;
 };
 
 struct OptionSection {
@@ -135,8 +138,8 @@ std::string options_json(std::span<const OptionPageView> pages);
 // One row of it.
 std::string option_row_json(const OptionRowView &row);
 
-// A value as the settings show it: "On"/"Off", a choice's label, a number in
-// the row's format.
+// A value as the settings show it: the row's describe, "On"/"Off", a choice's
+// label, a number in the row's format.
 std::string option_value_label(const OptionRow &row, const OptionValue &value);
 
 // A row's value from typed text: "true"/"false" (or "on"/"off") for a toggle, a

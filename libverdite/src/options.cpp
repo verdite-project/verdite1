@@ -97,6 +97,8 @@ std::string option_row_json(const OptionRowView &view) {
 }
 
 std::string option_value_label(const OptionRow &row, const OptionValue &value) {
+    if (row.describe)
+        return row.describe(value);
     if (const bool *on = std::get_if<bool>(&value); on && row.kind == OptionKind::Toggle)
         return *on ? "On" : "Off";
     for (const OptionChoice &choice : row.choices)
