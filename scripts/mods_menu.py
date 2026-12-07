@@ -182,10 +182,13 @@ def own_menu_and_coop(game):
 def make_save(game, binary_saves):
     game.choose("NEW GAME")
     deadline = time.monotonic() + 120
-    while game.title()["open"] or game.run("state")["state"].get("context") != "gameplay":
+    while (context := game.run("state")["state"].get("context")) != "gameplay" or game.title()["open"]:
         if time.monotonic() > deadline:
             raise RuntimeError(f"never reached gameplay: {game.run('state')}")
-        game.tap("start")
+        if context == "opening":   # START skips it; pressed later, it can open the menu once gameplay starts
+            game.tap("start")
+        else:
+            time.sleep(TAP_S)
     game.press_action("quick_save")
     check("the game quick saved", game.wait_log("[watcher] saved slot 4"))
     saved = json.loads((binary_saves / "quick.modlist.json").read_text())

@@ -357,6 +357,10 @@ OptionSection graphics_lighting() {
                            "finer but are more demanding.",
                            {{AoChoice::Off, "Off"}, {AoChoice::Low, "Low"}, {AoChoice::Medium, "Medium"}, {AoChoice::High, "High"}},
                            ao_choice, set_ao_choice, apply_render_settings),
+        number("display.vertex_occlusion", "Vertex ambient occlusion",
+               "Soft shading where walls, floors and ceilings meet, worked out when a floor loads, so it costs "
+               "nothing while playing. Higher is darker; 0 turns it off.",
+               s.vertex_occlusion, {0, 100, 1, "%.0f%%"}, apply_render_settings),
     }});
 }
 
