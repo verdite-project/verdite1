@@ -28,8 +28,8 @@ TEST_CASE("the profile's file reads back as written") {
     const CoopProfile profile{"ANDREW", 3, 0};
     CHECK(coop_profile_text(profile) == "name=ANDREW\ncolour=3\nhelmet=0\nsymbol=0\n");
     CHECK(coop_profile_read(coop_profile_text(profile), coop_profile_default(1)) == profile);
-    const CoopProfile fluted{"ANDREW", 3, 1};
-    CHECK(coop_profile_read(coop_profile_text(fluted), coop_profile_default(1)) == fluted);
+    const CoopProfile second_helmet{"ANDREW", 3, 1};
+    CHECK(coop_profile_read(coop_profile_text(second_helmet), coop_profile_default(1)) == second_helmet);
     const CoopProfile marked{"ANDREW", 3, 1, 1};
     CHECK(coop_profile_read(coop_profile_text(marked), coop_profile_default(1)) == marked);
 }

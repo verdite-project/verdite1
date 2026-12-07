@@ -95,9 +95,9 @@ std::span<const OnlinePlayerPartJoint, online_player_part_count> online_player_m
 // Where the right forearm meets the hand, in the model's space: a held weapon's wrist.
 SVECTOR online_player_model_right_wrist();
 
-// The helmets the head can wear, the first the knight's great helm. Each is a TMD object after the
+// The helmets the head can wear (tools/player_model/helmets/). Each is a TMD object after the
 // parts, its vertices relative to the head's pivot, drawn with the head.
-inline constexpr std::size_t online_player_helmet_count = 2;
+inline constexpr std::size_t online_player_helmet_count = 12;
 u16 online_player_model_helmet_object(u8 helmet);
 // The symbols a tabard's chest can carry, front and back, the first none. Each is the whole chest:
 // a TMD object after the helmets, its vertices relative to the torso's pivot, drawn with the torso.
