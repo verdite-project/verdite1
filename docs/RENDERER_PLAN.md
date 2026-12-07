@@ -226,7 +226,7 @@ attributes, turns and floor heights relative to its own. A cell the game
 changes later (`map_object_pool.cpp`'s region copies), a mod's change or the
 Illusion Staff's swapped mesh is a new layout, baked when it is first drawn.
 Turned on during a floor, the whole floor is baked at the next drawn cell.
-Distant meshes (Detailed map off) are drawn without it: they are a separate
+Distant meshes (Distant wall detail off) are drawn without it: they are a separate
 mesh per cell, far off and fogged, and baking them would double the load's
 work or bake as the player walks. The floor's meshes are decoded once on the game thread; the
 bake then reads only those, the grids and the quarter-turn matrices, so it runs

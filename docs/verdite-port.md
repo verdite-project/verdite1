@@ -584,7 +584,7 @@ apart, each label in a row box and its value centred in an option box at X 180, 
   | page | rows |
   |---|---|
   | DISPLAY | FULLSCREEN, RESOLUTION, ASPECT, HUD AT EDGES, FRAME RATE, ANTIALIASING, CLASSIC MODE, RUN SETUP |
-  | GRAPHICS | WIGGLE, TRUE COLOUR, FILTER, ANISO, PER PIXEL LIGHT, AO, FOG, DETAILED MAP |
+  | GRAPHICS | WIGGLE, TRUE COLOUR, FILTER, ANISO, PER PIXEL LIGHT, AO, FOG, FAR WALLS |
   | CONTROLS | CONTROLS, PAD BUTTONS, INVERT CAMERA, HEAD BOB, STICK SENS, ENEMY TURN |
   | GAMEPLAY | ON DEATH, HIT FLASH, DEATH FADE |
   | SOUND | VOLUME |
@@ -592,7 +592,7 @@ apart, each label in a row box and its value centred in an option box at X 180, 
   Left off the page for now (2026-11-05), kept in the overlay: tick rate (15; a host still sets the
   room's), auto keys, item text, dynamic light (with its shadows) and flame glow. GAMEPLAY came back
   (2026-11-16) with HIT FLASH and DEATH FADE, and ON DEATH moved there from CONTROLS. With them gone the
-  WORLD and GAMEPLAY pages had too little to stand alone: FOG and DETAILED MAP joined GRAPHICS,
+  WORLD and GAMEPLAY pages had too little to stand alone: FOG and DETAILED MAP (FAR WALLS since 2026-12-07, as players took it for the automap) joined GRAPHICS,
   CLASSIC MODE joined DISPLAY. ENEMY TURN is on CONTROLS, as its Auto follows the turn speed.
   CONTROLS steps 2D, 2D ACCEL and 3D, Verdite2's; D-pad is the overlay's alone.
 

@@ -154,7 +154,7 @@ const std::vector<Page> &pages() {
              {{0.0, off_text}, {1.0, {"LOW", "ひくい"}}, {2.0, {"MEDIUM", "ふつう"}}, {3.0, {"HIGH", "たかい"}}}, {}},
             {"display.fog", {"FOG", "きり"},
              {{0.0, {"CORNERS", "かど"}}, {1.0, {"DEPTH", "ふかさ"}}, {2.0, {"DISTANCE", "とおさ"}}}, {}},
-            {"display.detailed_map", {"DETAILED MAP", "とおくのかべ"}, {}, {}},
+            {"display.detailed_map", {"FAR WALLS", "とおくのかべ"}, {}, {}},
         }});
         made.push_back({"screen", {"SCREEN", "えいぞう"}, {
             {"display.screen_shader", {"SHADER", "えいぞう"},
