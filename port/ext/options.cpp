@@ -297,6 +297,10 @@ OptionSection graphics_distance() {
                "by distance stays still as you turn.",
                s.fog, {{0, "Corners (original)"}, {1, "Per pixel, by depth"}, {2, "Per pixel, by distance"}},
                apply_render_settings),
+        number("display.draw_distance", "Draw distance",
+               "How far you can see down a corridor: the map is drawn, and the darkness starts, this many times "
+               "as far. 1x is the original, whose short sight is part of the game's mood.",
+               s.draw_distance, {1, 3, 0.25, "%.2fx"}, apply_render_settings),
         number("display.enhanced_distance", "Enhanced distance",
                "Walls and floors farther away than this look as they did on the PlayStation. 0 enhances everything.",
                s.enhanced_distance, {0, 16, 1, "%.0f cells"}, apply_render_settings),

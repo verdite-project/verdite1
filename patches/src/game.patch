@@ -1276,7 +1276,7 @@ index b0d8a7376e2d4a10cf30719994b0a16271c57cca..41f66c056bfcfdfc00d5d40ba83550e7
  }
  
 diff --git a/src/game/entity_model_render.cpp b/src/game/entity_model_render.cpp
-index 261fb406467bcdfce4f7f13d5ccc5f2a3cb44c10..f513dd46d91910275dd4ce95729aeaf62ee387d4 100644
+index 261fb406467bcdfce4f7f13d5ccc5f2a3cb44c10..cfc12fdc71246a0864af1e714cb4f269a6bde0e3 100644
 --- a/src/game/entity_model_render.cpp
 +++ b/src/game/entity_model_render.cpp
 @@ -1,4 +1,5 @@
@@ -1285,6 +1285,42 @@ index 261fb406467bcdfce4f7f13d5ccc5f2a3cb44c10..f513dd46d91910275dd4ce95729aeaf6
  #include <kf/game/asset.h>
  #include <kf/game/graphics.h>
  #include <kf/game/render.h>
+@@ -16,7 +17,7 @@ enum {
+ 
+ void render_actor(KfActor *actor)
+ {
+-    SVECTOR relative_position;
++    VECTOR relative_position; // PC fix: 32 bits, as the draw distance passes 16
+     MATRIX rot_y;
+     MATRIX model;
+     MATRIX light;
+@@ -26,7 +27,7 @@ void render_actor(KfActor *actor)
+     relative_position = VECTOR{
+         actor->position.vx - game_graphics_runtime.render_state.view_position.vx,
+         actor->position.vy - game_graphics_runtime.render_state.view_position.vy,
+-        actor->position.vz - game_graphics_runtime.render_state.view_position.vz}.narrowed();
++        actor->position.vz - game_graphics_runtime.render_state.view_position.vz};
+     kf::render_place_model(model, game_graphics_runtime.render_state.view_matrix, relative_position);
+     matrix_set_rotation_x(actor->rotation.vx, &model);
+     matrix_set_rotation_y(-actor->rotation.vy, &rot_y);
+@@ -56,7 +57,7 @@ void render_actor(KfActor *actor)
+ 
+ void render_map_object(KfMapObject *object)
+ {
+-    SVECTOR relative_position;
++    VECTOR relative_position; // PC fix: 32 bits, as the draw distance passes 16
+     MATRIX rot_x;
+     MATRIX model;
+     MATRIX light;
+@@ -66,7 +67,7 @@ void render_map_object(KfMapObject *object)
+     relative_position = VECTOR{
+         object->position.vx - game_graphics_runtime.render_state.view_position.vx,
+         object->position.vy - game_graphics_runtime.render_state.view_position.vy,
+-        object->position.vz - game_graphics_runtime.render_state.view_position.vz}.narrowed();
++        object->position.vz - game_graphics_runtime.render_state.view_position.vz};
+     kf::render_place_model(model, game_graphics_runtime.render_state.view_matrix, relative_position);
+     matrix_set_rotation_x(object->rotation.vx, &rot_x);
+     matrix_set_rotation_y(object->rotation.vy, &model);
 @@ -74,7 +75,8 @@ void render_map_object(KfMapObject *object)
      kf::matrix_multiply_rotation(game_graphics_runtime.render_state.light_matrix, model, light);
      kf::matrix_multiply_rotation(game_graphics_runtime.render_state.view_matrix, model, model);
@@ -1296,10 +1332,19 @@ index 261fb406467bcdfce4f7f13d5ccc5f2a3cb44c10..f513dd46d91910275dd4ce95729aeaf6
      case KF_MAP_OBJECT_OP_LIFT_DOOR:
      case KF_MAP_OBJECT_OP_03:
 diff --git a/src/game/entity_render.cpp b/src/game/entity_render.cpp
-index ccc0250bfd6282063c9bdbee7210ac982446c466..1fa884bcd9bae92ab386fcb43665c7d9eb7a1d3a 100644
+index ccc0250bfd6282063c9bdbee7210ac982446c466..d2197284b8b61e84a94dd8560849d12bcfa50957 100644
 --- a/src/game/entity_render.cpp
 +++ b/src/game/entity_render.cpp
-@@ -56,6 +56,21 @@ void render_effect(KfEffectRecord *effect, const MATRIX *lights)
+@@ -48,7 +48,7 @@ std::array<KfSpriteQuad, KF_EFFECT_BILLBOARD_SPRITE_COUNT> effect_billboard_spri
+ 
+ void render_effect(KfEffectRecord *effect, const MATRIX *lights)
+ {
+-    SVECTOR relative_position;
++    VECTOR relative_position; // PC fix: 32 bits, as the draw distance passes 16
+     VECTOR scale;
+     MATRIX model;
+     u16 asset;
+@@ -56,10 +56,25 @@ void render_effect(KfEffectRecord *effect, const MATRIX *lights)
      if (!effect_has_visual(*effect)) {
          return;
      }
@@ -1321,6 +1366,11 @@ index ccc0250bfd6282063c9bdbee7210ac982446c466..1fa884bcd9bae92ab386fcb43665c7d9
      relative_position = VECTOR{
          effect->position.vx - game_graphics_runtime.render_state.view_position.vx,
          effect->position.vy - game_graphics_runtime.render_state.view_position.vy,
+-        effect->position.vz - game_graphics_runtime.render_state.view_position.vz}.narrowed();
++        effect->position.vz - game_graphics_runtime.render_state.view_position.vz};
+     kf::render_place_model(model, game_graphics_runtime.render_state.view_matrix, relative_position);
+     matrix_set_rotation_yxz(&effect->rotation, &model);
+     scale = {(s16)effect->scale_x, (s16)effect->scale_y, (s16)effect->scale_z};
 diff --git a/src/game/equipment.cpp b/src/game/equipment.cpp
 index cffe39b2fd706bb1c1525895fad732a7e9efbc6c..cb285ad1d3aec90c3677459cc36be4505bbf4fca 100644
 --- a/src/game/equipment.cpp
@@ -1886,6 +1936,28 @@ index ba8ad9601988b735d737b6c0e32c034a76a2ab79..2914c179a4969e2c9e9c828c101f1eb2
          return;
      event->dialogue.stage = stage;
      event->dialogue.page = KF_DIALOGUE_FIRST_PAGE;
+diff --git a/src/game/map_event_render.cpp b/src/game/map_event_render.cpp
+index be5467994322577b8e6b514f4ebaf1408e5e070b..b65f91e1196f54d0a0e16bfd05cc2bad7af4d43d 100644
+--- a/src/game/map_event_render.cpp
++++ b/src/game/map_event_render.cpp
+@@ -7,7 +7,7 @@
+ 
+ void render_map_event(KfMapEvent *event, const MATRIX *lights)
+ {
+-    SVECTOR relative_position;
++    VECTOR relative_position; // PC fix: 32 bits, as the draw distance passes 16
+     MATRIX model;
+     MATRIX composed;
+     u16 asset;
+@@ -15,7 +15,7 @@ void render_map_event(KfMapEvent *event, const MATRIX *lights)
+     relative_position = VECTOR{
+         event->reference_position.vx - game_graphics_runtime.render_state.view_position.vx,
+         event->reference_position.vy - game_graphics_runtime.render_state.view_position.vy,
+-        event->reference_position.vz - game_graphics_runtime.render_state.view_position.vz}.narrowed();
++        event->reference_position.vz - game_graphics_runtime.render_state.view_position.vz};
+     kf::render_place_model(composed, game_graphics_runtime.render_state.view_matrix, relative_position);
+     kf::matrix_set_rotation_xyz(event->rotation, model);
+     kf::matrix_multiply_rotation(game_graphics_runtime.render_state.view_matrix, model, composed);
 diff --git a/src/game/map_events.cpp b/src/game/map_events.cpp
 index c71d1f33020a17fdc28c290f146f11c52383e1c3..f82b0051199a7f8d893a38625708ec2294e685a1 100644
 --- a/src/game/map_events.cpp
@@ -4591,7 +4663,7 @@ index 0000000000000000000000000000000000000000..322d5500884b1b95a76ed076b20cd6b1
 +}
 diff --git a/src/game/message_render.cpp b/src/game/message_render.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..7ceef48db2e5a761e5dbecd73597698461f5a5af
+index 0000000000000000000000000000000000000000..11c8440535c952eec5175afc3700a48c2f8c57a3
 --- /dev/null
 +++ b/src/game/message_render.cpp
 @@ -0,0 +1,134 @@
@@ -4650,10 +4722,10 @@ index 0000000000000000000000000000000000000000..7ceef48db2e5a761e5dbecd735976984
 +{
 +    const auto &view = game_graphics_runtime.render_state;
 +    const s32 cell_x = mark.cell_x, cell_z = mark.cell_z;
-+    const SVECTOR relative = VECTOR{
++    const VECTOR relative = VECTOR{ // PC fix: 32 bits, as the draw distance passes 16
 +        cell_x * KF_MAP_TILE_SIZE + KF_MAP_TILE_CENTER - view.view_position.vx,
 +        map_base_floor_height(cell_x, cell_z) - MESSAGE_MARK_LIFT - view.view_position.vy,
-+        cell_z * KF_MAP_TILE_SIZE + KF_MAP_TILE_CENTER - view.view_position.vz}.narrowed();
++        cell_z * KF_MAP_TILE_SIZE + KF_MAP_TILE_CENTER - view.view_position.vz};
 +    // The corners are turned in world axes, so the model turns with the view.
 +    MATRIX model;
 +    MATRIX identity;
@@ -6991,7 +7063,7 @@ index b8ac6f7c1ac84d98b3f4eefc6597e1660bc296cd..c86cc7239a47eb9822c2e36b34d76d3c
  }
  
 diff --git a/src/game/render_frame.cpp b/src/game/render_frame.cpp
-index 73c6900e478aa3769791136fbf65a88230b2c272..a7e2d843f37791807ef0f6f1d480d0f105d2e4d1 100644
+index 73c6900e478aa3769791136fbf65a88230b2c272..a2538f8034ea959fd5467a1a585f3c08bd44d587 100644
 --- a/src/game/render_frame.cpp
 +++ b/src/game/render_frame.cpp
 @@ -1,16 +1,19 @@
@@ -7034,8 +7106,12 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..a7e2d843f37791807ef0f6f1d480d0f1
      MATRIX model;
      SVECTOR spin;
      KfHudSprite *poison_icon;
-@@ -83,6 +96,16 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
+@@ -81,8 +94,20 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
+     KfNotificationSprite *record;
+     s16 i;
  
++    // PC extension (draw distance): the fog starts farther, as far as render_map_cells draws.
++    game_graphics_runtime.render_state.projection.fog_reach = kf::render_draw_distance;
      render_set_view_transform(game_graphics_runtime.render_state, position_or_null, rotation_or_null);
      display_begin_frame(game_graphics_runtime.display_state);
 +    kf::host_frame_camera(game_graphics_runtime.render_state.view_position,
@@ -7051,7 +7127,7 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..a7e2d843f37791807ef0f6f1d480d0f1
      animation_cache_mark_stale();
      render_map_cells();
      poison_icon = &hud_sprites[KF_HUD_POISON_ICON];
-@@ -102,10 +125,10 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
+@@ -102,10 +127,10 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
          hud_sprites[KF_HUD_MAGIC_PANEL].state = KF_SPRITE_VISIBLE;
          hud_sprites[KF_HUD_HP_GAUGE].sprite.w = (player_state.vitals.current_hp * HUD_GAUGE_WIDTH
                                     + (player_state.vitals.maximum_hp - 1) / HUD_GAUGE_WIDTH)
@@ -7064,7 +7140,7 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..a7e2d843f37791807ef0f6f1d480d0f1
          hud_sprites[KF_HUD_ATTACK_GAUGE].sprite.w = player_state.attack_charge_state.current / HUD_CHARGE_UNITS_PER_PIXEL;
          hud_sprites[KF_HUD_MAGIC_GAUGE].sprite.w = player_state.magic_charge / HUD_CHARGE_UNITS_PER_PIXEL;
          flags = player_state.status_effect_flags;
-@@ -140,6 +163,12 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
+@@ -140,6 +165,12 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
      game_graphics_runtime.active_render_color.g = game_graphics_runtime.hud_brightness;
      game_graphics_runtime.active_render_color.r = game_graphics_runtime.hud_brightness;
      render_hud_sprites(compass_sprite - KF_HUD_COMPASS);
@@ -7077,7 +7153,7 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..a7e2d843f37791807ef0f6f1d480d0f1
  
      notify_effect_update();
  
-@@ -153,24 +182,40 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
+@@ -153,24 +184,40 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
      kf::matrix_set_rotation_xyz(spin, model);
  
      game_graphics_runtime.active_render_material = game_graphics_runtime.notification_text_material;
@@ -7120,23 +7196,34 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..a7e2d843f37791807ef0f6f1d480d0f1
      animation_cache_release_stale();
      // World rendering also advances floor sprites and notifications. Pace every
 diff --git a/src/game/render_map_cells.cpp b/src/game/render_map_cells.cpp
-index 593214a7ac4add44a720ecb8a2b5dc6b038659c0..5c5e02ab27f3e28a992f0bd2080b74c7397156a9 100644
+index 593214a7ac4add44a720ecb8a2b5dc6b038659c0..ca1bc7c195c42a2a237d82ced7167495a406ac59 100644
 --- a/src/game/render_map_cells.cpp
 +++ b/src/game/render_map_cells.cpp
-@@ -3,6 +3,12 @@
+@@ -3,6 +3,14 @@
  #include <kf/game/graphics.h>
  #include <kf/game/render.h>
  #include <kf/lib/map_data.h>
 +#include <kf/game/player_motion.h>
 +#include <kf/platform/input.h>
 +#include <kf/platform/map_occlusion.h>
++#include <algorithm>
++#include <cmath>
 +#include <array>
 +#include <cstdlib>
 +#include <span>
  
  enum {
      ILLUSION_STAFF_REMAP_PHASE_MASK = 3,
-@@ -68,7 +74,9 @@ void render_map_cell(s32 col, s32 row, KfCellVisibility visibility)
+@@ -38,7 +46,7 @@ static KfCellWindow render_fixed_cell_window = {
+ void render_map_cell(s32 col, s32 row, KfCellVisibility visibility)
+ {
+     MATRIX cell_matrix;
+-    SVECTOR position;
++    VECTOR position; // PC fix: 32 bits, as the draw distance passes 16 (about 16 cells)
+     s32 orientation;
+     u8 object_index;
+     s16 staff_timer;
+@@ -68,14 +76,16 @@ void render_map_cell(s32 col, s32 row, KfCellVisibility visibility)
          return;
      }
      orientation = kf_enum_encode<u8>(map_cell_orientation_grid.cells[row][col]) - 1;
@@ -7147,7 +7234,15 @@ index 593214a7ac4add44a720ecb8a2b5dc6b038659c0..5c5e02ab27f3e28a992f0bd2080b74c7
          object_index += KF_MAP_MESHES_PER_BANK;
      }
      position = VECTOR{
-@@ -88,7 +96,95 @@ void render_map_cell(s32 col, s32 row, KfCellVisibility visibility)
+         col * KF_MAP_TILE_SIZE - game_graphics_runtime.render_state.view_position.vx,
+         map_floor_height_grid.cells[row][col] * -KF_MAP_HEIGHT_STEP
+             - game_graphics_runtime.render_state.view_position.vy,
+-        row * KF_MAP_TILE_SIZE - game_graphics_runtime.render_state.view_position.vz}.narrowed();
++        row * KF_MAP_TILE_SIZE - game_graphics_runtime.render_state.view_position.vz};
+     if (orientation == kf_enum_encode<u8>(KF_MAP_ORIENT_QUARTER_TURN) - 1) {
+         position.vz += KF_MAP_TILE_SIZE;
+     } else if (orientation == kf_enum_encode<u8>(KF_MAP_ORIENT_HALF_TURN) - 1) {
+@@ -88,7 +98,128 @@ void render_map_cell(s32 col, s32 row, KfCellVisibility visibility)
      kf::render_place_model(cell_matrix, game_graphics_runtime.render_state.view_matrix, position);
      kf::matrix_multiply_rotation(game_graphics_runtime.render_state.view_matrix, game_graphics_runtime.render_state.quadrant_matrices[orientation], cell_matrix);
      tmd_select_object_vertices(tmd_context(), object_index);
@@ -7163,12 +7258,35 @@ index 593214a7ac4add44a720ecb8a2b5dc6b038659c0..5c5e02ab27f3e28a992f0bd2080b74c7
 +// The merged cells outgrow KfCellWindow::cells, so they are kept beside the
 +// window, and readers find them through render_active_cells.
 +static KfCellWindow render_wide_cell_window;
-+static std::array<KfCellVisibility, KF_CELL_WINDOW_CELL_CAPACITY + 1024> render_wide_cells;
++// Room for the draw distance's ring too: 80 x 80 cells, past the furthest window three times over.
++static std::array<KfCellVisibility, 80 * 80> render_wide_cells;
 +
 +const KfCellVisibility *render_active_cells(void)
 +{
 +    const KfCellWindow *window = game_graphics_runtime.active_cell_window;
 +    return window == &render_wide_cell_window ? render_wide_cells.data() : window->cells;
++}
++
++// PC extension (draw distance): marks the distant mesh for the cells of a window, centred on
++// (origin_x, origin_z), within reach cells of the camera and on the side the yaw window looks to, its
++// direction the mean of that window's cells, so no angle convention is assumed.
++static void render_add_reach(KfCellVisibility *cells, int width, int height, int origin_x, int origin_z, int reach,
++    const KfCellWindow &facing)
++{
++    float ahead_x = 0, ahead_z = 0;
++    for (int row = 0; row < facing.height; ++row)
++        for (int col = 0; col < facing.width; ++col)
++            if (facing.cells[row * facing.width + col] != KF_CELL_WINDOW_HIDDEN) {
++                ahead_x += float(col - int(facing.origin_x));
++                ahead_z += float(row - int(facing.origin_z));
++            }
++    for (int row = 0; row < height; ++row) {
++        for (int col = 0; col < width; ++col) {
++            const int dx = col - origin_x, dz = row - origin_z;
++            if (dx * dx + dz * dz <= reach * reach && dx * ahead_x + dz * ahead_z >= 0)
++                cells[row * width + col] = KF_CELL_WINDOW_DISTANT;
++        }
++    }
 +}
 +
 +// PC extension: a widescreen picture shows more to each side than the original
@@ -7179,7 +7297,9 @@ index 593214a7ac4add44a720ecb8a2b5dc6b038659c0..5c5e02ab27f3e28a992f0bd2080b74c7
 +// taken yet, as far as the player spins before the next update, so it merges
 +// every window. The cells right around the camera are always included too:
 +// looking down past the original limit shows the floor beside and behind the
-+// player.
++// player. A draw distance above 1 draws the distant mesh of every cell in
++// front of the camera out to that many times the windows' own reach, a circle
++// cut at the camera's side: the cells behind it stay the windows' own.
 +static const KfCellWindow *render_widen_cell_window(int yaw_index, int reach)
 +{
 +    std::array<const KfCellWindow *, KF_CELL_WINDOW_YAW_COUNT> parts;
@@ -7194,11 +7314,19 @@ index 593214a7ac4add44a720ecb8a2b5dc6b038659c0..5c5e02ab27f3e28a992f0bd2080b74c7
 +        min_dz = std::min(min_dz, -int(part->origin_z));
 +        max_dz = std::max(max_dz, int(part->height) - 1 - int(part->origin_z));
 +    }
++    const int window_reach = std::max({-min_dx, max_dx, -min_dz, max_dz});
++    const int ring = static_cast<int>(std::ceil(window_reach * (kf::render_draw_distance - 1.0f)));
++    min_dx -= ring;
++    max_dx += ring;
++    min_dz -= ring;
++    max_dz += ring;
 +    const int width = max_dx - min_dx + 1, height = max_dz - min_dz + 1;
 +    if (std::size_t(width) * std::size_t(height) > render_wide_cells.size())
 +        return &render_cell_windows[yaw_index];
 +    KfCellVisibility *cells = render_wide_cells.data();
 +    std::fill_n(cells, width * height, KF_CELL_WINDOW_HIDDEN);
++    if (ring > 0)
++        render_add_reach(cells, width, height, -min_dx, -min_dz, window_reach + ring, render_cell_windows[yaw_index]);
 +    for (const auto *part : std::span(parts.data(), part_count)) {
 +        for (int row = 0; row < part->height; ++row) {
 +            for (int col = 0; col < part->width; ++col) {
@@ -7243,7 +7371,7 @@ index 593214a7ac4add44a720ecb8a2b5dc6b038659c0..5c5e02ab27f3e28a992f0bd2080b74c7
  }
  
  void render_map_cells(void)
-@@ -103,15 +199,21 @@ void render_map_cells(void)
+@@ -103,15 +234,22 @@ void render_map_cells(void)
      if ((u16)(game_graphics_runtime.render_state.view_rotation.vx + (KF_ANGLE_EIGHTH_TURN - 1))
          >= 2 * KF_ANGLE_EIGHTH_TURN - 1) {
          game_graphics_runtime.active_cell_window = &render_fixed_cell_window;
@@ -7258,7 +7386,8 @@ index 593214a7ac4add44a720ecb8a2b5dc6b038659c0..5c5e02ab27f3e28a992f0bd2080b74c7
 +        game_graphics_runtime.active_cell_window = &render_cell_windows[yaw_index];
 +        if (kf::render_smoothing)
 +            game_graphics_runtime.active_cell_window = render_widen_cell_window(yaw_index, KF_CELL_WINDOW_YAW_COUNT / 2);
-+        else if (kf::host_extra_columns() > 0 || kf::player_pitch_limit > KF_PLAYER_CAMERA_PITCH_LIMIT)
++        else if (kf::host_extra_columns() > 0 || kf::player_pitch_limit > KF_PLAYER_CAMERA_PITCH_LIMIT
++                 || kf::render_draw_distance > 1.0f)
 +            game_graphics_runtime.active_cell_window = render_widen_cell_window(yaw_index, 1);
      }
  
