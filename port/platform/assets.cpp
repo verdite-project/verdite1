@@ -1,10 +1,12 @@
 #include <kf/platform/assets.h>
 #include <kf/platform/translation.h>
 
+#include <verdite/sha256.h>
+
 #include <algorithm>
-#include <bit>
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <new>
 #include <string_view>
 #include <utility>
@@ -12,10 +14,6 @@
 namespace kf {
 namespace {
 constexpr unsigned maximum_tim_dimension = 4096;
-constexpr unsigned sha256_round_count = 64;
-constexpr unsigned sha256_input_words = 16;
-constexpr unsigned sha256_length_offset = 56;
-constexpr u8 sha256_padding_marker = 0x80;
 constexpr u32 iso_payload_bytes = 2048;
 constexpr u32 cd_raw_sector_bytes = 2352;
 constexpr unsigned cd_mode_offset = 15;
@@ -139,80 +137,6 @@ Asset *assets_find(AssetTable &table, const char *path) {
     return nullptr;
 }
 
-static constexpr std::array<u32, sha256_round_count> sha_constants = {
-    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
-void sha256_init(Sha256 *hash) {
-    *hash = {{0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
-              0x5be0cd19},
-             {},
-             0,
-             0};
-}
-static void sha256_block(Sha256 *hash, std::span<const u8, sha256_block_bytes> data) {
-    std::array<u32, sha256_round_count> words;
-    for (std::size_t i = 0; i < sha256_input_words; ++i)
-        words[i] = (u32(data[i * 4]) << 24) | (u32(data[i * 4 + 1]) << 16) |
-                   (u32(data[i * 4 + 2]) << 8) | data[i * 4 + 3];
-    for (std::size_t i = sha256_input_words; i < sha256_round_count; ++i) {
-        const auto a = words[i - 15], b = words[i - 2];
-        words[i] = words[i - 16] + (std::rotr(a, 7) ^ std::rotr(a, 18) ^ (a >> 3)) + words[i - 7] +
-                   (std::rotr(b, 17) ^ std::rotr(b, 19) ^ (b >> 10));
-    }
-    u32 a = hash->state[0], b = hash->state[1], c = hash->state[2], d = hash->state[3];
-    u32 e = hash->state[4], f = hash->state[5], g = hash->state[6], h = hash->state[7];
-    for (std::size_t i = 0; i < sha256_round_count; ++i) {
-        const auto t1 = h + (std::rotr(e, 6) ^ std::rotr(e, 11) ^ std::rotr(e, 25)) +
-                        ((e & f) ^ (~e & g)) + sha_constants[i] + words[i];
-        const auto t2 =
-            (std::rotr(a, 2) ^ std::rotr(a, 13) ^ std::rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
-        h = g;
-        g = f;
-        f = e;
-        e = d + t1;
-        d = c;
-        c = b;
-        b = a;
-        a = t1 + t2;
-    }
-    const std::array<u32, 8> result = {a, b, c, d, e, f, g, h};
-    for (std::size_t i = 0; i < result.size(); ++i)
-        hash->state[i] += result[i];
-}
-void sha256_update(Sha256 *hash, std::span<const u8> bytes) {
-    hash->length += bytes.size();
-    while (!bytes.empty()) {
-        const auto count = std::min(hash->pending.size() - hash->used, bytes.size());
-        std::copy_n(bytes.begin(), count, hash->pending.begin() + hash->used);
-        hash->used += count;
-        bytes = bytes.subspan(count);
-        if (hash->used == hash->pending.size()) {
-            sha256_block(hash, hash->pending);
-            hash->used = 0;
-        }
-    }
-}
-void sha256_finish(const Sha256 *input, std::span<char, sha256_hex_capacity> output) {
-    auto hash = *input;
-    const auto bits = hash.length * 8;
-    const u8 marker = sha256_padding_marker, zero = 0;
-    sha256_update(&hash, {&marker, 1});
-    while (hash.used != sha256_length_offset)
-        sha256_update(&hash, {&zero, 1});
-    std::array<u8, 8> length;
-    for (std::size_t i = 0; i < length.size(); ++i)
-        length[i] = static_cast<u8>(bits >> ((length.size() - 1 - i) * 8));
-    sha256_update(&hash, length);
-    for (std::size_t i = 0; i < hash.state.size(); ++i)
-        std::snprintf(output.data() + i * 8, 9, "%08x", hash.state[i]);
-}
-
 static u32 le32(const u8 *p) {
     return u32(p[0]) | (u32(p[1]) << 8) | (u32(p[2]) << 16) | (u32(p[3]) << 24);
 }
@@ -223,15 +147,12 @@ const char *assets_language_hash(Language language) {
     return language == Language::English ? english_v1_files_sha256 : retail_files_sha256;
 }
 // Digests of every file, and of every file except GAME.EXE (see english_resources_sha256).
-static bool assets_digests(AssetTable &table, std::array<char, sha256_hex_capacity> &files,
-                           std::array<char, sha256_hex_capacity> &resources) {
+static bool assets_digests(AssetTable &table, std::string &files, std::string &resources) {
     if (table.size() != retail_resource_file_count)
         return false;
     std::sort(table.begin(), table.end(),
               [](const Asset &a, const Asset &b) { return std::strcmp(a.path.data(), b.path.data()) < 0; });
-    Sha256 hash{}, without_exe{};
-    sha256_init(&hash);
-    sha256_init(&without_exe);
+    verdite::Sha256 hash, without_exe;
     std::size_t total = 0;
     for (const auto &asset : table) {
         const auto path_size = std::strlen(asset.path.data());
@@ -244,36 +165,36 @@ static bool assets_digests(AssetTable &table, std::array<char, sha256_hex_capaci
             sizes[byte + 4] = static_cast<u8>(asset.bytes.size() >> (byte * 8));
         }
         const std::span<const u8> path{reinterpret_cast<const u8 *>(asset.path.data()), path_size};
-        sha256_update(&hash, sizes);
-        sha256_update(&hash, path);
-        sha256_update(&hash, asset.bytes);
+        hash.add(sizes);
+        hash.add(path);
+        hash.add(asset.bytes);
         if (std::strcmp(asset.path.data(), "GAME.EXE") != 0) {
-            sha256_update(&without_exe, sizes);
-            sha256_update(&without_exe, path);
-            sha256_update(&without_exe, asset.bytes);
+            without_exe.add(sizes);
+            without_exe.add(path);
+            without_exe.add(asset.bytes);
         }
     }
-    sha256_finish(&hash, files);
-    sha256_finish(&without_exe, resources);
+    files = hash.hex();
+    resources = without_exe.hex();
     return true;
 }
 bool assets_match_language(AssetTable &table, Language language) {
-    std::array<char, sha256_hex_capacity> files, resources;
+    std::string files, resources;
     if (!assets_digests(table, files, resources))
         return false;
-    if (std::strcmp(files.data(), assets_language_hash(language)) == 0)
+    if (files == assets_language_hash(language))
         return true;
     // English v1.0 with the save-bug fix differs only in GAME.EXE, which never runs.
-    return language == Language::English && std::strcmp(resources.data(), english_resources_sha256) == 0;
+    return language == Language::English && resources == english_resources_sha256;
 }
 DiscMatch assets_classify(AssetTable &table) {
-    std::array<char, sha256_hex_capacity> files, resources;
+    std::string files, resources;
     if (!assets_digests(table, files, resources))
         return DiscMatch::Foreign;
-    if (std::strcmp(files.data(), retail_files_sha256) == 0)
+    if (files == retail_files_sha256)
         return DiscMatch::Japanese;
-    if (std::strcmp(files.data(), english_v1_files_sha256) == 0 ||
-        std::strcmp(resources.data(), english_resources_sha256) == 0)
+    if (files == english_v1_files_sha256 ||
+        resources == english_resources_sha256)
         return DiscMatch::English;
     std::printf("Disc files differ from the Japanese release and the English translation v1.0; using them as they are.\n"
                 "Files digest: %s\n", files.data());

@@ -48,8 +48,23 @@ Type: filesandordirs; Name: "{app}\licenses"
 Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Verdite1"; Filename: "{app}\verdite1.exe"
-Name: "{autodesktop}\Verdite1"; Filename: "{app}\verdite1.exe"; Tasks: desktopicon
+Name: "{group}\Verdite1"; Filename: "{app}\verdite1-launcher.exe"
+Name: "{group}\Verdite1 launcher (English, saves folder)"; Filename: "{app}\verdite1-launcher.exe"; Parameters: "--launcher"
+Name: "{autodesktop}\Verdite1"; Filename: "{app}\verdite1-launcher.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\verdite1.exe"; Description: "{cm:LaunchProgram,Verdite1}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\verdite1-launcher.exe"; Description: "{cm:LaunchProgram,Verdite1}"; Flags: nowait postinstall skipifsilent
+; The launcher updating itself runs this installer silently with /VERDITE1RELAUNCH, and the new
+; launcher starts once it is done (launcher/installation_windows.cpp).
+Filename: "{app}\verdite1-launcher.exe"; Flags: nowait; Check: RelaunchAsked
+
+[Code]
+function RelaunchAsked: Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+    if CompareText(ParamStr(I), '/VERDITE1RELAUNCH') = 0 then
+      Result := True;
+end;

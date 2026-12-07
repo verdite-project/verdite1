@@ -343,7 +343,7 @@ std::optional<int> crash_window_run(int argc, char **argv) {
 
 void crash_tell_player() {
     const char *window = std::getenv("KF_CRASH_WINDOW");
-    if (window && std::strcmp(window, "0") == 0)
+    if (window && (std::strcmp(window, "0") == 0 || std::strcmp(window, "launcher") == 0))
         return;
     verdite::crash_window_enable();
     const auto folder = verdite::crash_take_unseen_report();
@@ -354,6 +354,11 @@ void crash_tell_player() {
 #else
     tell(telling_later(*folder), *folder, "Continue");
 #endif
+}
+
+std::optional<std::string> crash_take_untold_report() {
+    crash_start();
+    return verdite::crash_take_unseen_report();
 }
 
 void crash_watch_hangs(int hang_s) {

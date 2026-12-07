@@ -1,6 +1,7 @@
 #ifndef KF_PLATFORM_CRASH_H
 #define KF_PLATFORM_CRASH_H
 #include <optional>
+#include <string>
 
 // KF1's crash reports (libverdite's verdite/crash.h) in <user dir>/crashes: the stack named
 // to the decomp's functions, what the game was doing read from its own state (the player, the
@@ -14,7 +15,11 @@ void crash_start();
 std::optional<int> crash_window_run(int argc, char **argv);
 // Once it is settled a player is at the screen (not a headless run): a crash from now on opens
 // the window, and a crash or a hang of the last run that no one was told about is told now.
+// KF_CRASH_WINDOW=0 tells no one; =launcher leaves both to the launcher that started the game.
 void crash_tell_player();
+// For the launcher, once the game has ended: the newest crash or hang report no one was told
+// about, marked told. Instead of crash_start, in a process that runs no game.
+std::optional<std::string> crash_take_untold_report();
 // After the host has started, for a player: 15 seconds without a poll writes a hang report.
 // KF_HANG=seconds sets that, for any run; 0 turns it off.
 constexpr int crash_player_hang_s = 15;

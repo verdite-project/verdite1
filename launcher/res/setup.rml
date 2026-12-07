@@ -1,0 +1,15 @@
+<rml>
+<head>
+	<title>Setup</title>
+	<link type="text/rcss" href="launcher.rcss"/>
+</head>
+<!-- The first start's setup (launcher/session.cpp): a page under the logo (setup_pages.cpp fills #page) -->
+<body>
+	<div id="wordmark"><img id="logo" src="logo.alpha"/><img id="logo-one" src="logo_one.alpha"/></div>
+	<div id="page"></div>
+	<div id="foot">
+		<span id="version"></span>
+		<div id="dots"></div>
+	</div>
+</body>
+</rml>

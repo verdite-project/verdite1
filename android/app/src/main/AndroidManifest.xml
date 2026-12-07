@@ -14,6 +14,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- The English patch download, from the settings overlay. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Updating itself (port/ext/update_install_android.cpp): Android still asks the player. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application android:label="Verdite1"
         android:allowBackup="true"
@@ -36,5 +38,6 @@
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
             </intent-filter>
         </activity>
+        <receiver android:name=".UpdateStatusReceiver" android:exported="false" />
     </application>
 </manifest>

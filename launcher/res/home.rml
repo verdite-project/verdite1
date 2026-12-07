@@ -1,0 +1,19 @@
+<rml>
+<head>
+	<title>Verdite1</title>
+	<link type="text/rcss" href="launcher.rcss"/>
+</head>
+<!-- The launcher's home (verdite1-launcher --launcher; launcher/session.cpp) -->
+<body>
+	<div id="wordmark"><img id="logo" src="logo.alpha"/><img id="logo-one" src="logo_one.alpha"/></div>
+	<p class="dim">King's Field, in <span id="languages"></span></p>
+	<div class="buttons">
+		<span class="button main" data-action="play">Play</span>
+		<span id="add-english" class="button hidden" data-action="add-english">Add English</span>
+		<span class="button" data-action="open-folder">Open saves folder</span>
+	</div>
+	<div id="foot">
+		<span id="version"></span>
+	</div>
+</body>
+</rml>

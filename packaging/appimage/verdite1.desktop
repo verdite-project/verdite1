@@ -6,3 +6,8 @@ Exec=verdite1
 Icon=verdite1
 Categories=Game;RolePlaying;
 Terminal=false
+Actions=launcher;
+
+[Desktop Action launcher]
+Name=Verdite1 launcher (English, saves folder)
+Exec=verdite1-launcher --launcher

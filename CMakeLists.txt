@@ -342,6 +342,18 @@ add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/ui_assets.cpp
     "-DENTRIES=${KF_UI_ASSET_LIST}" -P ${CMAKE_SOURCE_DIR}/cmake/ui_assets.cmake
   DEPENDS ${CMAKE_SOURCE_DIR}/cmake/ui_assets.cmake ${KF_UI_ASSET_DEPENDS} VERBATIM)
 
+# The release key (docs/LAUNCHER.md, "Updates"): SHA256SUMS of every release is signed with it. The launcher and the
+# Android game check it before installing; deploy/release-key.pub is its one copy.
+file(READ "${CMAKE_SOURCE_DIR}/deploy/release-key.pub" VERDITE1_RELEASE_KEY_HEX)
+string(STRIP "${VERDITE1_RELEASE_KEY_HEX}" VERDITE1_RELEASE_KEY_HEX)
+if(NOT VERDITE1_RELEASE_KEY_HEX MATCHES "^[0-9a-f]+$")
+  message(FATAL_ERROR "deploy/release-key.pub is not a key in hex")
+endif()
+string(LENGTH "${VERDITE1_RELEASE_KEY_HEX}" key_digits)
+if(NOT key_digits EQUAL 64)
+  message(FATAL_ERROR "deploy/release-key.pub is not 64 hex digits")
+endif()
+
 add_library(kf_ext STATIC
   port/ui/shell.cpp port/ui/menu.cpp port/ui/menu_hint.cpp port/ui/menu_input.cpp port/ui/menu_page.cpp port/ui/online_page.cpp port/ui/mod_ui.cpp port/ui/binding_capture.cpp port/ui/setup_screen.cpp port/ui/game_window_art.cpp ${CMAKE_BINARY_DIR}/generated/ui_assets.cpp
   port/ext/console.cpp port/ext/settings.cpp port/ext/mods.cpp port/ext/overlay.cpp
@@ -351,13 +363,19 @@ add_dependencies(kf_ext kf_raw_layer)
 set_source_files_properties(${KF_RAW_OUT}/raw_layer.cpp PROPERTIES GENERATED TRUE)
 target_include_directories(kf_ext PUBLIC ${KF_INCLUDES})
 target_compile_definitions(kf_ext PUBLIC KF_EXT=1)
-target_link_libraries(kf_ext PUBLIC SDL3::SDL3 verdite verdite_ui lua54 cjson)
+target_link_libraries(kf_ext PUBLIC SDL3::SDL3 verdite verdite_ui verdite_ui_sdl lua54 cjson)
 # settings.json names controls through kf_support's binding_names.cpp, which nothing else links.
 target_link_libraries(kf_ext PRIVATE kf_support)
 target_compile_definitions(kf_ext PRIVATE KF_ONLINE=$<BOOL:${KF_ONLINE}> KF_VERSION="${PROJECT_VERSION}"
-  KF_RELEASE=$<BOOL:${KF_RELEASE}>)
+  KF_RELEASE=$<BOOL:${KF_RELEASE}> VERDITE1_RELEASE_KEY_HEX="${VERDITE1_RELEASE_KEY_HEX}")
 target_include_directories(kf_ext PRIVATE "${CMAKE_BINARY_DIR}/generated" ${CMAKE_SOURCE_DIR}/port/ext
   ${CMAKE_SOURCE_DIR}/port/ui)
+# How this copy puts a release in place (port/ext/update_install.h).
+if(ANDROID)
+  target_sources(kf_ext PRIVATE port/ext/update_install_android.cpp)
+else()
+  target_sources(kf_ext PRIVATE port/ext/update_install_launcher.cpp)
+endif()
 if(KF_ONLINE)
   target_link_libraries(kf_ext PRIVATE verdite_online)
   if(ANDROID)
@@ -412,14 +430,18 @@ include(cmake/rmlui.cmake)
 if(TARGET zstd::libzstd_shared)
   target_compile_definitions(chdr-static PRIVATE CHDR_SYSTEM_ZSTD)
 endif()
+# Monocypher (third_party/monocypher): Ed25519 for a release's signature (verdite/release_update.h)
+add_library(monocypher STATIC third_party/monocypher/monocypher.c third_party/monocypher/monocypher-ed25519.c)
+target_include_directories(monocypher SYSTEM PUBLIC third_party/monocypher)
+
 add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/crash.cpp libverdite/src/crash_helper.cpp
   libverdite/src/desktop_entry.cpp libverdite/src/disc_image.cpp libverdite/src/discord.cpp libverdite/src/fuzz.cpp libverdite/src/memory_card.cpp libverdite/src/update_check.cpp
   libverdite/src/menu_pointer.cpp libverdite/src/menu_settings.cpp libverdite/src/page_swipe.cpp libverdite/src/places.cpp libverdite/src/state_trace.cpp libverdite/src/stick.cpp
   libverdite/src/options.cpp libverdite/src/pickup_feed.cpp libverdite/src/setup.cpp libverdite/src/title_menu.cpp libverdite/src/touch.cpp
   libverdite/src/message_sample.cpp libverdite/src/content_ids.cpp libverdite/src/mod_value.cpp libverdite/src/mod_archive.cpp libverdite/src/mod_saved.cpp libverdite/src/mods.cpp libverdite/src/raw.cpp libverdite/src/raw_call.cpp libverdite/src/raw_hook.cpp libverdite/src/raw_leaf.cpp libverdite/src/wav.cpp
-  libverdite/src/menu_model.cpp libverdite/src/option_menu.cpp libverdite/src/rml_text.cpp)
+  libverdite/src/menu_model.cpp libverdite/src/option_menu.cpp libverdite/src/rml_text.cpp libverdite/src/report_lines.cpp libverdite/src/sha256.cpp libverdite/src/release_update.cpp)
 target_include_directories(verdite PUBLIC libverdite/include)
-target_link_libraries(verdite PUBLIC Threads::Threads lua54 PRIVATE cpptrace::cpptrace chdr-static cjson)
+target_link_libraries(verdite PUBLIC Threads::Threads lua54 PRIVATE cpptrace::cpptrace chdr-static cjson monocypher)
 if(WIN32)
   target_link_libraries(verdite PUBLIC ws2_32)
 endif()
@@ -432,6 +454,11 @@ add_library(verdite_ui STATIC libverdite/src/ui.cpp libverdite/src/ui_canvas.cpp
 target_link_libraries(verdite_ui PUBLIC verdite PRIVATE verdite_rmlui)
 target_compile_options(verdite_ui PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
+# verdite/ui.h on SDL3: its host, its keys, and frames drawn by SDL's own renderer (a launcher's window)
+add_library(verdite_ui_sdl STATIC libverdite/src/ui_sdl.cpp)
+target_link_libraries(verdite_ui_sdl PUBLIC verdite_ui SDL3::SDL3)
+target_compile_options(verdite_ui_sdl PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
 # libverdite's tests, built when doctest is installed (the nix shell has it): ctest --preset linux
 find_package(doctest CONFIG QUIET)
 if(doctest_FOUND)
@@ -441,7 +468,8 @@ if(doctest_FOUND)
     libverdite/tests/menu_pointer.cpp libverdite/tests/menu_settings.cpp libverdite/tests/page_swipe.cpp libverdite/tests/places.cpp libverdite/tests/state_trace.cpp libverdite/tests/stick.cpp
     libverdite/tests/options.cpp libverdite/tests/pickup_feed.cpp libverdite/tests/setup.cpp libverdite/tests/title_menu.cpp libverdite/tests/touch.cpp
     libverdite/tests/message_sample.cpp libverdite/tests/content_ids.cpp libverdite/tests/mod_archive.cpp libverdite/tests/mod_saved.cpp libverdite/tests/mods.cpp libverdite/tests/raw.cpp libverdite/tests/raw_call.cpp libverdite/tests/raw_hook.cpp libverdite/tests/wav.cpp
-    libverdite/tests/menu_model.cpp libverdite/tests/option_menu.cpp libverdite/tests/ui.cpp libverdite/tests/ui_keycaps.cpp)
+    libverdite/tests/menu_model.cpp libverdite/tests/option_menu.cpp libverdite/tests/ui.cpp libverdite/tests/ui_keycaps.cpp
+    libverdite/tests/report_lines.cpp libverdite/tests/sha256.cpp libverdite/tests/release_update.cpp)
   target_link_libraries(verdite_tests PRIVATE verdite verdite_ui verdite_rmlui doctest::doctest)
   target_compile_definitions(verdite_tests PRIVATE VERDITE_TEST_FONT="${CMAKE_SOURCE_DIR}/libverdite/res/fonts/HolylandMincho.ttf")
   target_compile_definitions(verdite_tests PRIVATE VERDITE_TEST_DATA="${CMAKE_SOURCE_DIR}/libverdite/tests/data")
@@ -610,6 +638,57 @@ if(WIN32)
     COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:SDL3::SDL3> $<TARGET_FILE_DIR:verdite1>)
 endif()
 install(TARGETS verdite1 RUNTIME DESTINATION bin BUNDLE DESTINATION .)
+
+# The launcher (docs/LAUNCHER.md): sets the game files up from the player's disc in a window of its own (SDL's
+# renderer, no Vulkan), then plays the verdite1 beside it. Desktops only.
+if(NOT ANDROID AND NOT KF_IOS AND NOT EMSCRIPTEN AND NOT APPLE)
+  set(KF_LAUNCHER_ASSET_ENTRIES
+    "${CMAKE_SOURCE_DIR}/libverdite/res|fonts/Cabin-Regular.ttf" "${CMAKE_SOURCE_DIR}/libverdite/res|fonts/Cabin-Bold.ttf"
+    "${CMAKE_SOURCE_DIR}/port/ui/res|logo.alpha" "${CMAKE_SOURCE_DIR}/port/ui/res|logo_one.alpha"
+    "${CMAKE_SOURCE_DIR}/launcher/res|launcher.rcss" "${CMAKE_SOURCE_DIR}/launcher/res|setup.rml"
+    "${CMAKE_SOURCE_DIR}/launcher/res|home.rml" "${CMAKE_SOURCE_DIR}/launcher/res|stopped.rml"
+    "${CMAKE_SOURCE_DIR}/launcher/res|updating.rml" "${CMAKE_SOURCE_DIR}/launcher/res|update_failed.rml")
+  set(KF_LAUNCHER_ASSET_DEPENDS "")
+  foreach(entry ${KF_LAUNCHER_ASSET_ENTRIES})
+    string(REPLACE "|" "/" file "${entry}")
+    list(APPEND KF_LAUNCHER_ASSET_DEPENDS "${file}")
+  endforeach()
+  string(REPLACE ";" "^" KF_LAUNCHER_ASSET_LIST "${KF_LAUNCHER_ASSET_ENTRIES}")
+  add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/launcher_assets.cpp
+    COMMAND ${CMAKE_COMMAND} -DOUT=${CMAKE_BINARY_DIR}/generated/launcher_assets.cpp -DNAME=launcher_ui_assets
+      "-DENTRIES=${KF_LAUNCHER_ASSET_LIST}" -P ${CMAKE_SOURCE_DIR}/cmake/ui_assets.cmake
+    DEPENDS ${CMAKE_SOURCE_DIR}/cmake/ui_assets.cmake ${KF_LAUNCHER_ASSET_DEPENDS} VERBATIM)
+  add_library(verdite1_launcher_core STATIC launcher/game_process.cpp launcher/game_stopped.cpp launcher/setup_flow.cpp)
+  target_link_libraries(verdite1_launcher_core PUBLIC verdite SDL3::SDL3)
+  target_compile_options(verdite1_launcher_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  # (how this copy updates itself: one file per system, docs/LAUNCHER.md "Updates")
+  if(WIN32)
+    set(KF_LAUNCHER_INSTALLATION launcher/installation_windows.cpp)
+  else()
+    set(KF_LAUNCHER_INSTALLATION launcher/installation_linux.cpp)
+  endif()
+  add_executable(verdite1_launcher launcher/main.cpp launcher/session.cpp launcher/setup_pages.cpp launcher/stopped_page.cpp
+    launcher/window.cpp launcher/curl_download.cpp launcher/self_update.cpp launcher/update_page.cpp
+    ${KF_LAUNCHER_INSTALLATION}
+    ${CMAKE_BINARY_DIR}/generated/launcher_assets.cpp)
+  set_target_properties(verdite1_launcher PROPERTIES OUTPUT_NAME verdite1-launcher)
+  target_link_libraries(verdite1_launcher PRIVATE verdite1_launcher_core verdite_ui_sdl)
+  target_compile_definitions(verdite1_launcher PRIVATE VERDITE1_VERSION="${KF_RELEASE_VERSION}"
+    VERDITE1_RELEASE=$<BOOL:${KF_RELEASE}> VERDITE1_RELEASE_KEY_HEX="${VERDITE1_RELEASE_KEY_HEX}")
+  target_compile_options(verdite1_launcher PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  add_dependencies(verdite1_launcher verdite1)   # (it runs the game beside it)
+  if(WIN32)
+    target_link_options(verdite1_launcher PRIVATE -static -mwindows)
+  endif()
+  install(TARGETS verdite1_launcher RUNTIME DESTINATION bin)
+  if(doctest_FOUND)
+    add_executable(launcher_tests launcher/tests/main.cpp launcher/tests/setup_flow.cpp launcher/tests/command_report.cpp
+      launcher/tests/game_stopped.cpp)
+    target_link_libraries(launcher_tests PRIVATE verdite1_launcher_core doctest::doctest)
+    target_compile_options(launcher_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_test(NAME launcher COMMAND launcher_tests)
+  endif()
+endif()
 
 # libFuzzer targets, for what comes from outside the game (docs/FUZZING_PLAN.md; run them with
 # python3 scripts/fuzz.py --targets). fuzz_codecs is the decomp's own, built against our patches.
