@@ -31,6 +31,12 @@
 //     KF_FLOOR_TRACE=<file>       a trace of the floor's live state, as the handover check compares it
 //     KF_FLOOR_HANDOVER=<update>  at that update, hand the floor over: capture, reload, restore
 //     KF_FLOOR_DUMP=<update>      at that update, each floor trace region's bytes beside the trace
+//     KF_STATE_SAVE=<update>      quick save there, card and exact state (or at the first update after
+//                                 it in the player's normal update); the floor regions then go beside
+//                                 KF_FLOOR_TRACE as <trace>.saved.<region>
+//     KF_STATE_LOAD=<update>      quick load there, card and exact state, after any KF_STATE_SAVE of the
+//                                 same update; then <trace>.loaded.<region>. Ends the run with 4 when
+//                                 the state was not laid over the card's game
 #include <kf/lib/types.h>
 #include <kf/platform/input.h>
 #include <array>

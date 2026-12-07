@@ -650,6 +650,33 @@ SaveFileResult save_content_write(SaveSlot slot, std::span<const u8> data) {
 }
 
 #ifndef __EMSCRIPTEN__
+static constexpr const char *state_name = "quick.kf1state";
+#endif
+
+SaveFileResult save_state_read(std::vector<u8> &data) {
+    data.clear();
+#ifdef __EMSCRIPTEN__
+    return SaveFileResult::Unavailable;
+#else
+    data.resize(save_state_capacity);
+    std::size_t size = 0;
+    const auto result = read_named(state_name, data.data(), data.size(), &size);
+    data.resize(result == SaveFileResult::Ok ? size : 0);
+    return result;
+#endif
+}
+
+SaveFileResult save_state_write(std::span<const u8> data) {
+    if (data.empty() || data.size() > save_state_capacity)
+        return SaveFileResult::Invalid;
+#ifdef __EMSCRIPTEN__
+    return SaveFileResult::Unavailable;
+#else
+    return write_named(state_name, data.data(), data.size(), Previous::Discard);
+#endif
+}
+
+#ifndef __EMSCRIPTEN__
 static std::string mod_list_name(SaveSlot slot) {
     std::string name = mods_name(slot);
     name.replace(name.find(".mods.json"), std::string_view(".mods.json").size(), ".modlist.json");

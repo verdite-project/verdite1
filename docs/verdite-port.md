@@ -738,6 +738,56 @@ fastest counts, applied between updates, so keys and the mouse together do not f
 update. Checked headless 2026-10-26: the D-pad stays x1, `KF_TEST_SPIN` goes to x3 with tracking,
 and the two at once switch once. The x3 is not judged in play.
 
+## Save states
+
+The quick save (F2, F4; the touch Save and Load buttons) is exact: F4 puts the game back as it was
+at F2, monsters where they stood and in the middle of what they were doing, spells in flight, doors
+part-way open, the scripts' timers, the light's fades and the random stream, so play goes on from
+the very update it was taken at. Holyland's save states were the model (`../holyland`,
+`port/platform/savestate.c`: the safe point, a state tied to its build, the game's own save beside
+it, and the check that a loaded run steps as the saved one did).
+
+Not a copy of memory. Holyland copies the PS2's RAM and the game's globals as raw bytes, which works
+because the game lives in emulated RAM at a fixed address. Here the game's globals are C++ objects
+that own heap memory (the animation caches' vectors, the arena and the sound banks), so bytes copied
+back would point at freed memory. The state is every variable of the running game the save leaves
+out, pointers written as indices; what was loaded from the disc is loaded again, not copied.
+
+How. F2 writes the game's own save to the quick card (`BISLPS-00017KF.quick`) and, beside it,
+`quick.kf1state`: tagged chunks in libverdite's state file (`verdite/save_state.h`, a header naming
+the game, the format, a fingerprint of the structs' sizes and a hash of the card it goes with, then
+the chunks and a hash of them all). `port/ext/save_state.cpp` writes the chunks:
+
+| chunk | what |
+|---|---|
+| `PLYR` | `player_state` whole but its pointers (found again from the ids), the position snapshots |
+| `FLOR` | coop's floor snapshot (`coop_floor_capture`): actors, effects, events, objects, the occupants |
+| `ACTR`, `EFCT`, `EVNT` | the pools' cursors and the effects' sources, pointers as indices |
+| `GRID` | the five map grids, which doors and the floor's deformation change |
+| `RAND` | the random stream |
+| `LITE` | the colour and light matrices, the render state |
+
+F4 loads the card as before (`player_replace_game(save_system_quick_read)`: the floor, its files,
+the weapon, the automap, the mods' data), then lays the state over it. Everything is read and
+checked before any of it is used: the player's ids, floor and cell must be the card's, the cursors
+and grid values in range, and the floor goes through coop's checks of every index, which leave the
+game untouched when they refuse. A state of another layout, or one beside a save it was not taken
+with (an F2 whose state could not be written), is passed over: the card loads alone and says
+"Quick loaded, not exact: the state does not match"; a damaged one says "... the state was damaged".
+
+Left out, rebuilt or the card's: the animation caches (drawn afresh), the sound (the floor's music
+starts again), the mods' live Lua variables (their `save` tables come with the card, as in
+holyland, and `on_load_game` runs before the state is laid over), the online players' targets,
+notifications in progress, and the update in which F2 is refused (anything but the player's normal
+update, as before). Reload on death still loads the quick save's card alone.
+
+Checked 2026-12-07 with `scripts/save_state_check.py` (two seeds, floors 1-5, the save at update
+1500, the fuzzer playing): a save and load in the same update stepped as the plain run for
+1565-2329 updates after it, and another process loading the state held, region by region, what the
+first held when it saved (the floor trace's regions: random, player, actors, effects, events,
+objects, grids, items). A load of the card alone fails both on six regions. The fuzzer's hooks are
+`KF_STATE_SAVE` and `KF_STATE_LOAD` (`kf/platform/fuzz.h`).
+
 ## Reload on death
 
 Gameplay > *Reload on death* (`gameplay.reload_on_death`, on; off in Classic mode),

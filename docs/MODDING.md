@@ -168,7 +168,7 @@ The events are listed in `kf.d.lua` too.
 | `on_shop` | `bank` integer, the shop's stock bank; `cancel` boolean, writable | a shop is about to open, after the shopkeeper's dialogue. Cancelled, the shop does not open, and the shopkeeper goes back to standing. |
 | `on_death` | none | the player dies, before the revival or restart |
 | `on_save` | `slot` integer: 1 to 3 the game's slots, 4 the quick save, 5 the game set aside in coop | the game is saved, after its save data is written: a change to `save` in this handler goes into the next save |
-| `on_load_game` | `slot` integer, as `on_save` | a save is loaded, after its save data is read |
+| `on_load_game` | `slot` integer, as `on_save` | a save is loaded, after its save data is read; for the quick save, before its exact state puts the floor back as it was (docs/verdite-port.md, "Save states") |
 | `on_ui_action` | `document`, `name`, `value`, `kind` strings | a press on one of this mod's own pages, or Enter in its text field; only that mod hears it ([`ui`](#ui)) |
 
 ## The sandbox and the budget
