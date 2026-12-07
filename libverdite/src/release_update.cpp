@@ -16,8 +16,8 @@ constexpr std::size_t digest_digits = 64;
 constexpr std::size_t signature_bytes = 64;
 constexpr std::size_t tag_most_chars = 40;
 constexpr std::size_t request_most_bytes = 4096;
-constexpr std::uint64_t answer_most_bytes = 1024 * 1024;
-constexpr std::uint64_t sums_most_bytes = 64 * 1024;
+constexpr std::uint64_t answer_most_bytes = std::uint64_t{1024} * 1024;
+constexpr std::uint64_t sums_most_bytes = std::uint64_t{64} * 1024;
 
 struct DocumentFree {
     void operator()(cJSON *document) const { cJSON_Delete(document); }
