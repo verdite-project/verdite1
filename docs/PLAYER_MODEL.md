@@ -63,7 +63,7 @@ bands and crest are in the player's colour, to tell players apart.
 - **The helmet** is a TMD object of its own after the parts (`helmets()` in `knight.py`, in
   `online_player_helmet_count`'s order), its vertices relative to the head's pivot, drawn with
   the head; the head keeps only the mail coif. The helmets are OBJ files in `helmets/`, modelled in
-  Blender by a player from the Verdite Discord, read by `obj_helmet.py`: builder space from the head's
+  Blender by BruceyBoi0 from the Verdite Discord, read by `obj_helmet.py`: builder space from the head's
   pivot (Y up, front +Z), triangles and quads, materials `metal` (the knight's metal), `dark` and
   `player_colour`. Faces are turned outward by the file's normals, and faces meeting on a corner with
   the same normal shade smoothly together, as they did in Blender. A new helmet is a file there, an entry at the end of `knight.py`'s

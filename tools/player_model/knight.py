@@ -10,7 +10,7 @@ HEAD_PIVOT = (0, 1530, 0)
 TORSO_PIVOT = (0, 1080, 0)
 
 # The helmets, in kf::online_player_helmet_count's order: each builds its pieces on a part that
-# follows the head. They are OBJ files in helmets/ (obj_helmet.py), made by a player in Blender. A new
+# follows the head. They are OBJ files in helmets/ (obj_helmet.py), made by BruceyBoi0 in Blender. A new
 # helmet is a new entry at the end and its name in port/ext/coop_profile.cpp.
 HELMET_FILES = ['round_helm', 'houndskull_helm', 'armet_helm', 'flat_helm', 'frogmouth_helm', 'heide_helm',
                 'hooded_helm', 'sallet_helm', 'secutor_helm', 'skull_cap', 'winged_helm', 'wise_helm']
