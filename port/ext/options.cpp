@@ -7,6 +7,8 @@
 #include <kf/platform/coop.h>
 #include <kf/platform/language.h>
 #include <kf/platform/language_runtime.h>
+#include <kf/platform/quick_saves.h>
+#include <verdite/quick_history.h>
 #include <kf/renderer/frontend.h>
 #include <kf/renderer/renderer.h>
 #include <type_traits>
@@ -793,11 +795,98 @@ OptionSection interface_discord() {
     return section;
 }
 
+// ---- Quick saves (kf/platform/quick_saves.h): holyland's Quick Save section ----
+
+// "Slot 3: level 5, HP 30/40", or "Slot 3: empty".
+std::string slot_text(int slot) {
+    const std::string name = "Slot " + std::to_string(slot);
+    const auto info = quick_slot_info(slot);
+    if (!info)
+        return name + ": empty";
+    if (info->time_s == 0)
+        return name + ": a quick save";
+    return name + ": level " + std::to_string(info->level) + ", HP " + std::to_string(info->hp) + "/"
+        + std::to_string(info->hp_max);
+}
+
+// Where and how an earlier save was: "Floor 2, Light's Shop. Level 5, HP 30/40."
+std::string history_note(int index) {
+    const auto info = quick_history_info(index);
+    if (!info || info->time_s == 0)
+        return {};
+    std::string where = "Floor " + std::to_string(info->floor);
+    if (!info->place.empty())
+        where += ", " + info->place;
+    return where + ". Level " + std::to_string(info->level) + ", HP " + std::to_string(info->hp) + "/"
+        + std::to_string(info->hp_max) + ".";
+}
+
+int history_choice = 0;   // the earlier save the menu shows, newest 0
+
+int history_chosen() {
+    history_choice = std::clamp(history_choice, 0, std::max(quick_history_count() - 1, 0));
+    return history_choice;
+}
+
+bool history_any() { return quick_history_count() > 0; }
+
+OptionRow history_row() {
+    OptionRow made = row("saves.history", OptionKind::Number, "Earlier save",
+                         "Every quick save is also kept here, in case one was taken at a bad moment. The newest few "
+                         "stay, then one for every ten minutes and the last one on each floor before you left it.");
+    made.max = static_cast<double>(verdite::quick_history_max - 1);
+    made.step = 1;
+    made.get = [] { return OptionValue(static_cast<double>(history_chosen())); };
+    made.set = [](const OptionValue &v) { history_choice = static_cast<int>(std::lround(std::get<double>(v))); };
+    made.describe = [](const OptionValue &v) {
+        const auto info = quick_history_info(static_cast<int>(std::lround(std::get<double>(v))));
+        return info ? quick_save_age(*info) : std::string("-");
+    };
+    made.state = [] {
+        OptionState state;
+        state.enabled = history_any() && not_classic();
+        state.note = history_note(history_chosen());
+        return state;
+    };
+    return made;
+}
+
+OptionSection quick_saves() {
+    std::vector<std::pair<int, std::string>> slots;
+    slots.reserve(quick_slot_count);
+    for (int slot = 0; slot < quick_slot_count; ++slot)
+        slots.emplace_back(slot, "Slot " + std::to_string(slot));
+    OptionRow slot = choice("saves.quick_slot", "Quick save slot",
+                            "The slot F2 and F4 use. A quick save is exact: everything comes back as it was, enemies "
+                            "where they stood. The game's own three saves are separate.",
+                            settings().quick_slot, std::move(slots), store_only);
+    slot.describe = [](const OptionValue &v) { return slot_text(static_cast<int>(std::get<double>(v))); };
+    OptionRow load = enabled_if(action("saves.quick_load", "Quick load", "Loads when the menu closes.",
+                                       quick_saves_request_load),
+                                [] { return quick_slot_info(quick_slot()).has_value(); });
+    OptionRow history_load = action("saves.history_load", "Load earlier save", "Loads when the menu closes.",
+                                    [] { quick_saves_request_history_load(history_chosen()); });
+    history_load.state = [] {
+        OptionState state;
+        state.enabled = history_any();
+        state.note = history_note(history_chosen());
+        return state;
+    };
+    return classic_locked({"Quick Save", {
+        std::move(slot),
+        action("saves.quick_save", "Quick save", "Saves when the menu closes (in play, not in menus, messages or events).",
+               quick_saves_request_save),
+        std::move(load),
+        history_row(),
+        std::move(history_load),
+    }});
+}
+
 OptionPage general_page() {
     OptionSection sound{"", {number("audio.volume", "Volume", "", settings().volume, {0, 100, 1, "%.0f%%"},
                                     apply_audio_settings)}};
-    return {"General", {std::move(sound), OptionSection{"Language", {language_choice()}}, language_setup(),
-                        interface_overlay(), interface_updates(), interface_discord()}};
+    return {"General", {std::move(sound), quick_saves(), OptionSection{"Language", {language_choice()}},
+                        language_setup(), interface_overlay(), interface_updates(), interface_discord()}};
 }
 
 // ---- Multiplayer ----

@@ -3,6 +3,7 @@
 #include <kf/platform/coop.h>
 #include <kf/platform/title.h>
 #include <kf/platform/saves.h>
+#include <kf/platform/quick_saves.h>
 #include <kf/audio/sound.h>
 #include <kf/platform/input.h>
 #include <kf/platform/analog.h>
@@ -834,13 +835,27 @@ bool host_opening_quick_load() {
     if (!host.opening_load_pressed)
         return false;
     host.opening_load_pressed = false;
-    static std::array<u8, save_card_bytes> data;
-    if (save_card_read(SaveCard::Quick, data) != SaveFileResult::Ok) {
+    if (!quick_saves_ready()) {
         host_show_message("No quick save to load");
         return false;
     }
     host.quick_pressed = action_bit(Action::quick_load);
     return true;
+}
+
+bool host_request_quick(QuickRequest request) {
+    const u32 bit = action_bit(request == QuickRequest::Save ? Action::quick_save : Action::quick_load);
+    if (request == QuickRequest::None)
+        return false;
+    if (host.input_context == InputContext::Gameplay) {
+        host.quick_pressed |= bit;
+        return true;
+    }
+    if (request == QuickRequest::Load && (host.input_context == InputContext::Opening || title_is_open())) {
+        host.opening_load_pressed = true;
+        return true;
+    }
+    return false;
 }
 
 void host_wait_buttons_released(u32 mask) {

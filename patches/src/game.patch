@@ -6130,7 +6130,7 @@ index b90adbb1ec3e303bc920fd26705f1850209ad267..4e225c97c936afe0f29462ea8a8ae98d
          player_death_apply_visual_fade(&player_death_saved_color_matrix, blend);
      }
 diff --git a/src/game/player_update.cpp b/src/game/player_update.cpp
-index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0bdb6620f2 100644
+index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa5e2b415f 100644
 --- a/src/game/player_update.cpp
 +++ b/src/game/player_update.cpp
 @@ -1,4 +1,6 @@
@@ -6140,7 +6140,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0b
  #include <kf/game/audio.h>
  #include <kf/game/collision.h>
  #include <kf/game/game.h>
-@@ -7,7 +9,11 @@
+@@ -7,7 +9,13 @@
  #include <kf/game/session.h>
  #include <kf/lib/null.h>
  #include <kf/lib/random.h>
@@ -6149,10 +6149,12 @@ index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0b
 +#include <kf/platform/automap.h>
 +#include <kf/platform/messages.h>
 +#include <kf/platform/mod_events.h>
++#include <kf/platform/quick_saves.h>
++#include <kf/platform/save_state.h>
  
  #include <algorithm>
  #include <array>
-@@ -331,10 +337,20 @@ static void player_apply_armor_periodic_effects(const KfArmorRecord &armor)
+@@ -331,10 +339,20 @@ static void player_apply_armor_periodic_effects(const KfArmorRecord &armor)
      }
      if (armor.hp_drain_interval != 0
          && player_state.equipment_effect_ticks % armor.hp_drain_interval == 0) {
@@ -6174,7 +6176,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0b
  static void player_update_movement_input(u32 input)
  {
      auto &motion = player_state.motion_state;
-@@ -348,10 +364,17 @@ static void player_update_movement_input(u32 input)
+@@ -348,10 +366,17 @@ static void player_update_movement_input(u32 input)
          player_movement_velocity_limit = PLAYER_SLOWED_MOVEMENT_LIMIT;
          player_turn_step_limit = PLAYER_SLOWED_TURN_LIMIT;
      } else {
@@ -6194,7 +6196,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0b
          forward = motion.forward_velocity
              + (player_movement_velocity_limit >> PLAYER_FORWARD_ACCEL_SHIFT);
          motion.forward_velocity = std::min<s32>(forward, player_movement_velocity_limit);
-@@ -368,7 +391,10 @@ static void player_update_movement_input(u32 input)
+@@ -368,7 +393,10 @@ static void player_update_movement_input(u32 input)
              player_movement_velocity_limit >> PLAYER_FORWARD_DECEL_SHIFT;
          motion.forward_velocity = std::min<s32>(motion.forward_velocity, 0);
      }
@@ -6206,7 +6208,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0b
          strafe = motion.strafe_velocity
              + (player_movement_velocity_limit >> PLAYER_STRAFE_ACCEL_DECEL_SHIFT);
          motion.strafe_velocity = std::min<s32>(strafe, player_movement_velocity_limit);
-@@ -404,18 +430,23 @@ static void player_update_movement_input(u32 input)
+@@ -404,18 +432,23 @@ static void player_update_movement_input(u32 input)
          }
      }
      motion.movement_speed = kf::length_square_root(strafe * strafe + forward * forward);
@@ -6234,7 +6236,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0b
      }
      player_update_view_bob();
  }
-@@ -424,7 +455,11 @@ static void player_update_view_input(u32 input)
+@@ -424,7 +457,11 @@ static void player_update_view_input(u32 input)
  {
      auto &motion = player_state.motion_state;
  
@@ -6247,7 +6249,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0b
          motion.yaw_step += player_turn_step_limit >> PLAYER_YAW_ACCEL_DECEL_SHIFT;
          motion.yaw_step = std::min<s32>(motion.yaw_step, player_turn_step_limit);
      } else if (input & kf::Button::Right) {
-@@ -437,9 +472,14 @@ static void player_update_view_input(u32 input)
+@@ -437,9 +474,14 @@ static void player_update_view_input(u32 input)
          motion.yaw_step += player_turn_step_limit >> PLAYER_YAW_ACCEL_DECEL_SHIFT;
          motion.yaw_step = std::min<s32>(motion.yaw_step, 0);
      }
@@ -6265,7 +6267,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0b
          motion.pitch_step += PLAYER_PITCH_ACCEL;
          motion.pitch_step = std::min<s32>(motion.pitch_step, PLAYER_PITCH_STEP_LIMIT);
      } else if (input & kf::Button::LookUp) {
-@@ -455,11 +495,11 @@ static void player_update_view_input(u32 input)
+@@ -455,11 +497,11 @@ static void player_update_view_input(u32 input)
      if (motion.pitch_step > 0) {
          player_state.camera_rotation.vx += motion.pitch_step;
          player_state.camera_rotation.vx =
@@ -6279,7 +6281,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0b
      }
  }
  
-@@ -594,7 +634,11 @@ static void player_update_status_effects()
+@@ -594,7 +636,11 @@ static void player_update_status_effects()
              if (phase < POISON_FLASH_UPDATES) {
                  lighting_set_active_color_matrix(KF_GAME_COLOR_DAMAGE);
                  if (phase == 0) {
@@ -6292,7 +6294,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0b
                  }
              }
          }
-@@ -642,6 +686,56 @@ static void player_restore_loaded_game()
+@@ -642,6 +688,74 @@ static void player_restore_loaded_game()
      player_select_magic(player_state.selected_magic_id);
  }
  
@@ -6305,7 +6307,9 @@ index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0b
 +        return;
 +    }
 +    map_world_state_persist();
-+    kf::host_show_message(save_system_quick_write() ? "Quick saved" : "Quick save failed");
++    // PC extension: the slot it went to (kf/platform/quick_saves.h).
++    const std::string saved = "Quick saved to slot " + std::to_string(kf::quick_slot());
++    kf::host_show_message(save_system_quick_write() ? saved.c_str() : "Quick save failed");
 +}
 +
 +// PC extension: the game in play replaced between updates by what `load` puts in, as the quick
@@ -6335,6 +6339,10 @@ index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0b
 +    if (player_state.update_state == KF_PLAYER_UPDATE_RECOVERY_FADE) {
 +        return;
 +    }
++    // PC extension: the chosen slot, or a menu's earlier save, put where the load reads it.
++    if (!kf::quick_saves_take()) {
++        return;
++    }
 +    // PC extension (mods): a quick save made with other mods takes a second press.
 +    if (!kf::mods_quick_load_confirmed()) {
 +        return;
@@ -6343,13 +6351,25 @@ index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0b
 +        kf::host_show_message("No quick save to load (F2 saves)");
 +        return;
 +    }
-+    kf::host_show_message("Quick loaded");
++    // PC extension: the exact state taken with the save, laid over it (kf/platform/save_state.h).
++    switch (kf::save_state_load_quick()) {
++    case kf::SaveStateLoad::Exact:
++    case kf::SaveStateLoad::None:
++        kf::host_show_message(("Quick loaded " + kf::quick_saves_taken()).c_str());
++        break;
++    case kf::SaveStateLoad::Mismatch:
++        kf::host_show_message("Quick loaded, not exact: the state does not match");
++        break;
++    case kf::SaveStateLoad::Refused:
++        kf::host_show_message("Quick loaded, not exact: the state was damaged");
++        break;
++    }
 +}
 +
  void player_update(void)
  {
      auto &motion = player_state.motion_state;
-@@ -649,11 +743,35 @@ void player_update(void)
+@@ -649,11 +763,35 @@ void player_update(void)
  
      input = kf::host_read_buttons();
      const auto look = kf::host_take_look();
@@ -6385,7 +6405,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0b
          player_death_update_reverse_fade();
          return;
      }
-@@ -662,14 +780,22 @@ void player_update(void)
+@@ -662,14 +800,22 @@ void player_update(void)
          (player_state.camera_rotation.vy + look.yaw) & KF_ANGLE_WRAP_MASK;
      player_state.camera_rotation.vx = std::clamp<s32>(
          player_state.camera_rotation.vx + look.pitch,
@@ -6410,7 +6430,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..46ed34c74de3d71e920b5989e6c6da0b
          && player_state.weapon_attack_phase == KF_WEAPON_ATTACK_INACTIVE) {
          const auto outcome = menu_open_root();
          if (const auto *item = std::get_if<KfObjectId>(&outcome)) {
-@@ -688,7 +814,15 @@ void player_update(void)
+@@ -688,7 +834,15 @@ void player_update(void)
          }
          player_previous_input = input;
      } else {
@@ -7805,7 +7825,7 @@ index 35eede9c8c9e6ed7f63ea9e13b7bb3e9b626cba6..780a12f362d56b1f69a4b5e0a3635620
  
  u8 *map_resource_load_file(const char *filename, std::size_t *loaded_size)
 diff --git a/src/game/save_system.cpp b/src/game/save_system.cpp
-index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e2ac49a70 100644
+index d3474864ec0f4578414b005ecaa89eae266de167..84ba755f7a91952f7008ecd1665dfc6253acd6bb 100644
 --- a/src/game/save_system.cpp
 +++ b/src/game/save_system.cpp
 @@ -1,4 +1,7 @@
@@ -7816,12 +7836,14 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
  #include <kf/game/audio.h>
  #include <kf/game/game.h>
  #include <kf/game/graphics.h>
-@@ -7,13 +10,17 @@
+@@ -7,13 +10,19 @@
  #include <kf/lib/null.h>
  #include <kf/lib/resource_file.h>
  #include <kf/platform/assets.h>
 +#include <kf/platform/files.h>
 +#include <kf/platform/mod_events.h>
++#include <kf/platform/quick_saves.h>
++#include <kf/platform/save_state.h>
  #include <kf/platform/saves.h>
  
  #include <array>
@@ -7834,7 +7856,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
  
  namespace {
  constexpr int save_no_equipment_id = 255;
-@@ -54,15 +61,19 @@ void screen_show_image_until_input(const char *path);
+@@ -54,15 +63,19 @@ void screen_show_image_until_input(const char *path);
  struct SavedGameState {
      KfPlayerState player;
      KfMapSavedWorld world;
@@ -7855,7 +7877,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
  };
  
  template <typename T, typename Wire>
-@@ -102,6 +113,37 @@ static void save_padding(SaveCodec &io, std::size_t count) {
+@@ -102,6 +115,37 @@ static void save_padding(SaveCodec &io, std::size_t count) {
      }
  }
  
@@ -7893,7 +7915,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
  // Each floor slot starts with KF_MAP_SAVED_RECORDS_OFFSET script bytes.
  static void save_floor_script(SaveCodec &io, KfMapSavedWorld &world, KfFloorId floor) {
      std::size_t used = 0;
-@@ -131,8 +173,24 @@ static void save_floor_script(SaveCodec &io, KfMapSavedWorld &world, KfFloorId f
+@@ -131,8 +175,24 @@ static void save_floor_script(SaveCodec &io, KfMapSavedWorld &world, KfFloorId f
      save_padding(io, KF_MAP_SAVED_RECORDS_OFFSET - used);
  }
  
@@ -7920,7 +7942,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
  #define SAVE_FIELD(type, name) save_field<type>(io, p.name)
  #define SAVE_BYTES(name) save_bytes(io, p.name)
      SAVE_FIELD(s32, experience);
-@@ -182,14 +240,23 @@ static void save_state_fields(SaveCodec &io, SavedGameState &state) {
+@@ -182,14 +242,23 @@ static void save_state_fields(SaveCodec &io, SavedGameState &state) {
      SAVE_FIELD(u32, equipment_effect_ticks);
      SAVE_FIELD(u8, selected_magic_id);
      SAVE_BYTES(unknown_5d);
@@ -7944,7 +7966,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
      SAVE_FIELD(u8, equipped_head_armor_id);
      SAVE_FIELD(u8, equipped_body_armor_id);
      SAVE_FIELD(u8, equipped_shield_id);
-@@ -203,24 +270,25 @@ static void save_state_fields(SaveCodec &io, SavedGameState &state) {
+@@ -203,24 +272,25 @@ static void save_state_fields(SaveCodec &io, SavedGameState &state) {
      SAVE_FIELD(s16, view_rotation_offset.vx);
      SAVE_FIELD(s16, view_rotation_offset.vy);
      SAVE_FIELD(s16, view_rotation_offset.vz);
@@ -7974,7 +7996,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
      SAVE_BYTES(unknown_ce);
      SAVE_FIELD(s16, view_bob_offset);
      SAVE_FIELD(u16, view_bob_phase);
-@@ -231,14 +299,33 @@ static void save_state_fields(SaveCodec &io, SavedGameState &state) {
+@@ -231,14 +301,33 @@ static void save_state_fields(SaveCodec &io, SavedGameState &state) {
      SAVE_BYTES(unknown_df);
  #undef SAVE_FIELD
  #undef SAVE_BYTES
@@ -8011,7 +8033,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
  }
  
  static u32 save_checksum(const u8 *data, std::size_t size) {
-@@ -251,7 +338,9 @@ static u32 save_checksum(const u8 *data, std::size_t size) {
+@@ -251,7 +340,9 @@ static u32 save_checksum(const u8 *data, std::size_t size) {
      return ~crc;
  }
  
@@ -8022,7 +8044,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
      static_assert(sizeof(KfMapObjectLink) == 8, "Update the floor record boundary when the compact link representation changes");
      for (const auto &floor : world.floors) {
          if (floor.records[0] == 0)
-@@ -275,10 +364,11 @@ static bool save_world_valid(const KfMapSavedWorld &world) {
+@@ -275,10 +366,11 @@ static bool save_world_valid(const KfMapSavedWorld &world) {
          const u8 *object_ids = floor.records.data() + position;
          for (std::size_t i = 0; i < KF_MAP_OBJECT_CAPACITY; ++i) {
              const auto id = floor.records[position++];
@@ -8036,7 +8058,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
                      return false;
              }
          }
-@@ -297,7 +387,7 @@ static bool save_world_valid(const KfMapSavedWorld &world) {
+@@ -297,7 +389,7 @@ static bool save_world_valid(const KfMapSavedWorld &world) {
                  return false;
              KfMapObjectLink link{};
              std::memcpy(&link, floor.records.data() + position + 1, sizeof link);
@@ -8045,7 +8067,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
                  return false;
          }
          for (std::size_t group = 0; group < 3; ++group) {
-@@ -311,6 +401,13 @@ static bool save_world_valid(const KfMapSavedWorld &world) {
+@@ -311,6 +403,13 @@ static bool save_world_valid(const KfMapSavedWorld &world) {
      return true;
  }
  
@@ -8059,7 +8081,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
  static bool save_state_valid(const SavedGameState &state) {
      const auto &p = state.player;
      const auto floor = kf_enum_encode<u8>(p.progress_state.current_floor);
-@@ -318,7 +415,8 @@ static bool save_state_valid(const SavedGameState &state) {
+@@ -318,7 +417,8 @@ static bool save_state_valid(const SavedGameState &state) {
      const auto weapon = kf_enum_encode<u8>(p.equipped_weapon_id);
      const auto magic = kf_enum_encode<u8>(p.selected_magic_id);
      if (p.vitals.maximum_hp == 0 || p.vitals.maximum_mp == 0
@@ -8069,7 +8091,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
              || (weapon != save_no_equipment_id && weapon >= KF_WEAPON_RECORD_COUNT)
              || (magic != save_no_equipment_id && magic >= KF_MAGIC_PLAYER_COUNT)
              || p.camera_position.vx < 0 || p.camera_position.vx >= KF_MAP_COLUMNS * KF_MAP_TILE_SIZE
-@@ -326,6 +424,11 @@ static bool save_state_valid(const SavedGameState &state) {
+@@ -326,6 +426,11 @@ static bool save_state_valid(const SavedGameState &state) {
              || p.motion_state.map_cell.x >= KF_MAP_COLUMNS
              || p.motion_state.map_cell.z >= KF_MAP_ROWS)
          return false;
@@ -8081,7 +8103,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
      const std::array<KfObjectId, 5> armor = {p.equipped_head_armor_id, p.equipped_body_armor_id,
          p.equipped_shield_id, p.equipped_arm_armor_id, p.equipped_leg_armor_id};
      for (const auto id : armor) {
-@@ -368,41 +471,145 @@ static void save_state_apply(const SavedGameState &state) {
+@@ -368,41 +473,145 @@ static void save_state_apply(const SavedGameState &state) {
      // The existing load-return path reloads the floor, weapon and selected magic.
  }
  
@@ -8253,7 +8275,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
  }
  
  static KfSaveResult save_failure(kf::SaveFileResult result, bool writing) {
-@@ -418,76 +625,265 @@ static KfSaveResult save_failure(kf::SaveFileResult result, bool writing) {
+@@ -418,76 +627,267 @@ static KfSaveResult save_failure(kf::SaveFileResult result, bool writing) {
  
  KfSaveResult save_system_read_catalog(std::array<KfSaveSlotSummary, KF_SAVE_SLOT_COUNT> &summaries) {
      summaries = {};
@@ -8410,6 +8432,8 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
 +        kf::automap_save(kf::SaveSlot::Quick);
 +        kf::death_reload_note_save(kf::SaveSlot::Quick);   // PC extension (reload on death)
 +        kf::mods_game_saved(kf::SaveSlot::Quick);   // PC extension (mods): on_save
++        kf::save_state_write_quick();   // PC extension: the exact state beside it
++        kf::quick_saves_keep();   // PC extension: into the chosen slot and the history
 +    }
 +    return result == kf::SaveFileResult::Ok;
 +}
@@ -8555,7 +8579,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
  void menu_play_input_sound(KfMenuSoundCue cue)
  {
      SoundRef sound;
-@@ -542,7 +938,7 @@ void screen_show_image_until_input(const char *path)
+@@ -542,7 +942,7 @@ void screen_show_image_until_input(const char *path)
      const auto alternate = comparison_image_read(path, game_graphics_runtime.display_state.asset_load_capacity);
      // Transparent glyph pixels need the original backdrop when replacing a page.
      kf::Image backdrop{};
@@ -8564,7 +8588,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
          kf::host_fail("Cannot capture the dialogue background.");
      bool showing_alternate = false;
      bool reported_unavailable = false;
-@@ -552,7 +948,7 @@ void screen_show_image_until_input(const char *path)
+@@ -552,7 +952,7 @@ void screen_show_image_until_input(const char *path)
          const bool compare = kf::host_action_held(kf::Action::compare_language);
          const bool show_alternate = compare && !alternate.empty();
          if (show_alternate != showing_alternate) {
@@ -8573,7 +8597,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..8f9eb91bc996b3446e8fc2fd0b8d806e
                  kf::host_fail("Cannot restore the dialogue background.");
              if (show_alternate)
                  tim_upload_images(alternate.data(), alternate.size());
-@@ -597,11 +993,13 @@ void talk_show_dialogue_page(KfFloorId floor, u8 stage, KfCharacterId character_
+@@ -597,11 +997,13 @@ void talk_show_dialogue_page(KfFloorId floor, u8 stage, KfCharacterId character_
          kf_enum_encode<s32>(character_id) % 10 + '0';
      talk_image_path_template[talk_stage_offset] = stage + '0';
      talk_image_path_template[talk_page_offset] = page + '0';

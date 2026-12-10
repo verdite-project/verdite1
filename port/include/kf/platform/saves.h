@@ -62,6 +62,35 @@ inline constexpr std::size_t save_content_capacity = 1 << 17;
 SaveFileResult save_content_read(SaveSlot slot, std::vector<u8> &data);
 SaveFileResult save_content_write(SaveSlot slot, std::span<const u8> data);
 
+// The quick save's exact state, beside its card (quick.kf1state; kf/platform/save_state.h). Every
+// platform with a save directory.
+inline constexpr std::size_t save_state_capacity = 1 << 20;
+SaveFileResult save_state_read(std::vector<u8> &data);
+SaveFileResult save_state_write(std::span<const u8> data);
+
+// Where a quick save's files are kept (kf/platform/quick_saves.h). Current is where F2 writes them and
+// F4 reads them: the quick card and every file beside it. A slot or a history entry is a folder of
+// copies of them, quicksaves/slot<N>/ or quicksaves/history/<N>/, with its description. Every
+// platform with a save directory.
+struct QuickPlace {
+    enum class Kind : u8 { Current, Slot, History };
+    Kind kind = Kind::Current;
+    unsigned number = 0;   // the slot, or the history entry's number
+};
+// Copies a quick save's files from one place to another, the target's own removed first, so none is
+// left from an older save. Ok when the card was copied; a side file the source lacks is not made.
+SaveFileResult quick_place_copy(QuickPlace from, QuickPlace to);
+// Removes a slot's or entry's files and its folder.
+SaveFileResult quick_place_remove(QuickPlace place);
+// Whether the place holds a quick save's card.
+bool quick_place_holds_save(QuickPlace place);
+// A slot's or entry's description (quick.info, JSON).
+inline constexpr std::size_t quick_place_info_capacity = 1 << 12;
+SaveFileResult quick_place_info_read(QuickPlace place, std::string &json);
+SaveFileResult quick_place_info_write(QuickPlace place, std::string_view json);
+// The history's entries by number, in no order; empty where files cannot be listed.
+std::vector<unsigned> quick_history_numbers();
+
 // PC extension data kept beside a slot (e.g. "slot1.kfs.map"). Desktop Windows only.
 SaveFileResult save_side_read(SaveSlot slot, const char *suffix, u8 *data, std::size_t capacity, std::size_t *size);
 SaveFileResult save_side_write(SaveSlot slot, const char *suffix, const u8 *data, std::size_t size);

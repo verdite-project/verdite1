@@ -361,6 +361,8 @@ void settings_load() {
     current.classic = read_bool(gameplay, "classic_mode", current.classic);
     current.auto_keys = read_bool(gameplay, "auto_use_keys", current.auto_keys);
     current.reload_on_death = read_bool(gameplay, "reload_on_death", current.reload_on_death);
+    const cJSON *saves = cJSON_GetObjectItemCaseSensitive(document, "saves");
+    current.quick_slot = std::clamp(static_cast<int>(read_number(saves, "quick_slot", current.quick_slot)), 0, 9);
     current.tick_rate = static_cast<int>(read_number(gameplay, "tick_rate", current.tick_rate));
     current.enemy_turn_auto = read_bool(gameplay, "enemy_turn_auto", current.enemy_turn_auto);
     current.enemy_turn = std::clamp(static_cast<float>(read_number(gameplay, "enemy_turn", current.enemy_turn)), 1.0f, 4.0f);
@@ -456,6 +458,7 @@ void settings_save() {
     write_value(gameplay, "classic_mode", cJSON_CreateBool(current.classic));
     write_value(gameplay, "auto_use_keys", cJSON_CreateBool(current.auto_keys));
     write_value(gameplay, "reload_on_death", cJSON_CreateBool(current.reload_on_death));
+    write_value(object_entry(document, "saves"), "quick_slot", cJSON_CreateNumber(current.quick_slot));
     write_value(gameplay, "tick_rate", cJSON_CreateNumber(current.tick_rate));
     write_value(gameplay, "enemy_turn_auto", cJSON_CreateBool(current.enemy_turn_auto));
     write_value(gameplay, "enemy_turn", cJSON_CreateNumber(current.enemy_turn));

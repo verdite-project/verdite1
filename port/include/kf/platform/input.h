@@ -59,6 +59,9 @@ void host_set_bindings(const Bindings &bindings);
 // Quick save/load presses made during gameplay since the last call.
 enum class QuickRequest : u8 { None, Save, Load };
 QuickRequest host_take_quick_request();
+// A menu's quick save or load, as F2 or F4 pressed: in play, taken by the next update; on the intro
+// and title, a load as F4 there. False when nothing can take it now (a menu, a message, a scene).
+bool host_request_quick(QuickRequest request);
 // Intro and title: true when F4 was pressed and a quick save exists. The request
 // is kept, so the game loads it on its first update after the opening skips out.
 bool host_opening_quick_load();

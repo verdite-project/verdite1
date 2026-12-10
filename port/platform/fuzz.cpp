@@ -4,6 +4,7 @@
 #include "../ext/raw_layer.h"
 #include <kf/platform/automap.h>
 #include <kf/platform/host.h>
+#include <kf/platform/save_state.h>
 #include <kf/platform/saves.h>
 #include <kf/game/actor.h>
 #include <kf/game/collision.h>
@@ -12,6 +13,7 @@
 #include <kf/game/graphics.h>
 #include <kf/game/player.h>
 #include <kf/game/resources.h>
+#include <kf/game/save.h>
 #include <kf/lib/item.h>
 #include <kf/lib/map.h>
 #include <kf/lib/map_data.h>
@@ -109,6 +111,7 @@ struct Fuzz {
     std::optional<verdite::StateTrace> trace;
     std::optional<verdite::StateTrace> floor_trace;
     std::uint64_t handover_at = 0, floor_dump_at = 0;
+    std::uint64_t state_save_at = 0, state_load_at = 0;
 };
 Fuzz fuzz;
 
@@ -1204,19 +1207,53 @@ std::vector<verdite::TraceRegion> floor_trace_regions() {
     };
 }
 
-// Each region's bytes at one update, beside the floor trace, to find the fields where two runs part.
-void dump_floor_regions(const std::string &trace_path) {
+// Each region's bytes, as <prefix>.<region>, to find the fields where two runs part.
+void dump_regions(const std::string &prefix) {
     std::vector<std::byte> bytes;
     for (const auto &region : floor_trace_regions()) {
         bytes.clear();
         region.write(bytes);
-        const std::string path = trace_path + "." + std::to_string(fuzz.updates) + "." + region.name;
+        const std::string path = prefix + "." + region.name;
         if (std::FILE *file = std::fopen(path.c_str(), "wb")) {
             if (std::fwrite(bytes.data(), 1, bytes.size(), file) != bytes.size())
                 std::fprintf(stderr, "[KF1] floor dump: cannot write %s\n", path.c_str());
             std::fclose(file);
         }
     }
+}
+
+std::string floor_trace_path() {
+    return env("KF_FLOOR_TRACE") ? env("KF_FLOOR_TRACE") : "floor";
+}
+
+// The quick save as F2 makes it, then the floor regions as it was taken. False, to try again next
+// update, while the player is not in their normal update, where F2 refuses.
+bool save_state_now() {
+    if (player_state.update_state != KF_PLAYER_UPDATE_NORMAL)
+        return false;
+    map_world_state_persist();
+    if (!save_system_quick_write()) {
+        std::fprintf(stderr, "[KF1] state: the quick save failed\n");
+        finish(4);
+    }
+    std::fprintf(stderr, "[KF1] state saved at update %llu\n", static_cast<unsigned long long>(fuzz.updates));
+    dump_regions(floor_trace_path() + ".saved");
+    return true;
+}
+
+// The quick load as F4 makes it: the card, then the exact state over it.
+void load_state_now() {
+    if (!player_replace_game(save_system_quick_read)) {
+        std::fprintf(stderr, "[KF1] state: the quick save would not load\n");
+        finish(4);
+    }
+    const auto loaded = save_state_load_quick();
+    if (loaded != SaveStateLoad::Exact) {
+        std::fprintf(stderr, "[KF1] state: not laid over the card (%d)\n", static_cast<int>(loaded));
+        finish(4);
+    }
+    std::fprintf(stderr, "[KF1] state loaded at update %llu\n", static_cast<unsigned long long>(fuzz.updates));
+    dump_regions(floor_trace_path() + ".loaded");
 }
 
 // What a machine taking the floor does: the floor loaded from its record, then the live floor put
@@ -1357,6 +1394,8 @@ void fuzz_start() {
     }
     fuzz.handover_at = static_cast<std::uint64_t>(std::max(env_number("KF_FLOOR_HANDOVER", 0), 0L));
     fuzz.floor_dump_at = static_cast<std::uint64_t>(std::max(env_number("KF_FLOOR_DUMP", 0), 0L));
+    fuzz.state_save_at = static_cast<std::uint64_t>(std::max(env_number("KF_STATE_SAVE", 0), 0L));
+    fuzz.state_load_at = static_cast<std::uint64_t>(std::max(env_number("KF_STATE_LOAD", 0), 0L));
     if (const char *path = env("KF_TRACE")) {
         fuzz.trace = verdite::StateTrace::create(path, trace_regions());
         if (!fuzz.trace)
@@ -1435,9 +1474,17 @@ void fuzz_between_updates() {
     if (fuzz.floor_trace)
         fuzz.floor_trace->record(fuzz.updates, host_clock_tick());
     if (fuzz.floor_dump_at != 0 && fuzz.updates == fuzz.floor_dump_at)
-        dump_floor_regions(env("KF_FLOOR_TRACE") ? env("KF_FLOOR_TRACE") : "floor");
+        dump_regions(floor_trace_path() + "." + std::to_string(fuzz.updates));
     if (fuzz.handover_at != 0 && fuzz.updates == fuzz.handover_at)
         hand_floor_over();
+    if (fuzz.state_save_at != 0 && fuzz.updates == fuzz.state_save_at && !save_state_now()) {
+        // The load waits with the save.
+        if (fuzz.state_load_at == fuzz.state_save_at)
+            ++fuzz.state_load_at;
+        ++fuzz.state_save_at;
+    }
+    if (fuzz.state_load_at != 0 && fuzz.updates == fuzz.state_load_at)
+        load_state_now();
     if (!fuzz.active)
         return;
     static const bool hooks_installed = [] {

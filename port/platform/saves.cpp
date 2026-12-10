@@ -650,12 +650,244 @@ SaveFileResult save_content_write(SaveSlot slot, std::span<const u8> data) {
 }
 
 #ifndef __EMSCRIPTEN__
+static constexpr const char *state_name = "quick.kf1state";
+#endif
+
+SaveFileResult save_state_read(std::vector<u8> &data) {
+    data.clear();
+#ifdef __EMSCRIPTEN__
+    return SaveFileResult::Unavailable;
+#else
+    data.resize(save_state_capacity);
+    std::size_t size = 0;
+    const auto result = read_named(state_name, data.data(), data.size(), &size);
+    data.resize(result == SaveFileResult::Ok ? size : 0);
+    return result;
+#endif
+}
+
+SaveFileResult save_state_write(std::span<const u8> data) {
+    if (data.empty() || data.size() > save_state_capacity)
+        return SaveFileResult::Invalid;
+#ifdef __EMSCRIPTEN__
+    return SaveFileResult::Unavailable;
+#else
+    return write_named(state_name, data.data(), data.size(), Previous::Discard);
+#endif
+}
+
+#ifndef __EMSCRIPTEN__
 static std::string mod_list_name(SaveSlot slot) {
     std::string name = mods_name(slot);
     name.replace(name.find(".mods.json"), std::string_view(".mods.json").size(), ".modlist.json");
     return name;
 }
 #endif
+
+// ---- the quick saves' places ----
+
+#ifndef __EMSCRIPTEN__
+static constexpr const char *quick_folder = "quicksaves";
+static constexpr const char *quick_history_folder = "quicksaves/history";
+static constexpr const char *quick_info_name = "quick.info";
+
+// A quick save's files, as Current names them; a place's folder holds them by the same names.
+static std::vector<std::string> quick_file_names() {
+    std::vector<std::string> names = {card_name(SaveCard::Quick), state_name, mods_name(SaveSlot::Quick),
+                                      mod_list_name(SaveSlot::Quick), content_name(SaveSlot::Quick)};
+#if defined(_WIN32)
+    names.push_back(earlier_name(SaveSlot::Quick) + ".map");   // the automap's side file
+#endif
+    return names;
+}
+
+static std::string place_folder(QuickPlace place) {
+    switch (place.kind) {
+    case QuickPlace::Kind::Current:
+        return {};
+    case QuickPlace::Kind::Slot:
+        return std::string(quick_folder) + "/slot" + std::to_string(place.number);
+    case QuickPlace::Kind::History:
+        return std::string(quick_history_folder) + "/" + std::to_string(place.number);
+    }
+    return {};
+}
+
+static std::string place_file(QuickPlace place, std::string_view name) {
+    const std::string folder = place_folder(place);
+    return folder.empty() ? std::string(name) : folder + "/" + std::string(name);
+}
+
+// The folder and its parents, below the save directory.
+static SaveFileResult make_folder(const std::string &folder) {
+#if defined(_WIN32)
+    if (!save_directory)
+        return SaveFileResult::Unavailable;
+    std::error_code error;
+    std::filesystem::create_directories(*save_directory / folder, error);
+    return error ? SaveFileResult::IoError : SaveFileResult::Ok;
+#else
+    if (save_directory < 0)
+        return SaveFileResult::Unavailable;
+    for (std::size_t at = folder.find('/'); ; at = folder.find('/', at + 1)) {
+        const std::string part = folder.substr(0, at);
+        if (::mkdirat(save_directory, part.c_str(), S_IRWXU) != 0 && errno != EEXIST)
+            return io_error();
+        if (at == std::string::npos)
+            return SaveFileResult::Ok;
+    }
+#endif
+}
+
+static SaveFileResult remove_folder(const std::string &folder) {
+#if defined(_WIN32)
+    if (!save_directory)
+        return SaveFileResult::Unavailable;
+    std::error_code error;
+    std::filesystem::remove(*save_directory / folder, error);
+    return error ? SaveFileResult::IoError : SaveFileResult::Ok;
+#else
+    if (save_directory < 0)
+        return SaveFileResult::Unavailable;
+    if (::unlinkat(save_directory, folder.c_str(), AT_REMOVEDIR) != 0 && errno != ENOENT)
+        return io_error();
+    return SaveFileResult::Ok;
+#endif
+}
+
+// The files of a place but its description, removed.
+static SaveFileResult remove_quick_files(QuickPlace place) {
+    auto result = SaveFileResult::Ok;
+    for (const std::string &name : quick_file_names())
+        if (const auto removed = remove_named(place_file(place, name).c_str()); removed != SaveFileResult::Ok)
+            result = removed;
+    return result;
+}
+#endif
+
+SaveFileResult quick_place_copy(QuickPlace from, QuickPlace to) {
+#ifdef __EMSCRIPTEN__
+    (void)from; (void)to;
+    return SaveFileResult::Unavailable;
+#else
+    if (!quick_place_holds_save(from))
+        return SaveFileResult::Missing;
+    if (const std::string folder = place_folder(to); !folder.empty())
+        if (const auto made = make_folder(folder); made != SaveFileResult::Ok)
+            return made;
+    if (const auto removed = remove_quick_files(to); removed != SaveFileResult::Ok)
+        return removed;
+    std::vector<u8> data(std::max({save_state_capacity, save_mods_capacity, save_content_capacity}));
+    for (const std::string &name : quick_file_names()) {
+        std::size_t size = 0;
+        const auto read = read_named(place_file(from, name).c_str(), data.data(), data.size(), &size);
+        if (read == SaveFileResult::Missing)
+            continue;
+        if (read != SaveFileResult::Ok)
+            return read;
+        // The current quick save keeps a backup of the card it replaces, as F2 does.
+        const bool card_now = to.kind == QuickPlace::Kind::Current && name == card_name(SaveCard::Quick);
+        const auto written = write_named(place_file(to, name).c_str(), data.data(), size,
+                                         card_now ? Previous::Keep : Previous::Discard);
+        if (written != SaveFileResult::Ok)
+            return written;
+    }
+    return SaveFileResult::Ok;
+#endif
+}
+
+SaveFileResult quick_place_remove(QuickPlace place) {
+#ifdef __EMSCRIPTEN__
+    (void)place;
+    return SaveFileResult::Unavailable;
+#else
+    if (place.kind == QuickPlace::Kind::Current)
+        return SaveFileResult::Invalid;
+    auto result = remove_quick_files(place);
+    if (const auto removed = remove_named(place_file(place, quick_info_name).c_str()); removed != SaveFileResult::Ok)
+        result = removed;
+    if (const auto removed = remove_folder(place_folder(place)); removed != SaveFileResult::Ok)
+        result = removed;
+    return result;
+#endif
+}
+
+bool quick_place_holds_save(QuickPlace place) {
+#ifdef __EMSCRIPTEN__
+    (void)place;
+    return false;
+#else
+    std::array<u8, save_card_bytes> card{};
+    std::size_t size = 0;
+    return read_named(place_file(place, card_name(SaveCard::Quick)).c_str(), card.data(), card.size(), &size)
+            == SaveFileResult::Ok
+        && size == card.size();
+#endif
+}
+
+SaveFileResult quick_place_info_read(QuickPlace place, std::string &json) {
+    json.clear();
+#ifdef __EMSCRIPTEN__
+    (void)place;
+    return SaveFileResult::Unavailable;
+#else
+    std::vector<u8> data(quick_place_info_capacity);
+    std::size_t size = 0;
+    const auto result = read_named(place_file(place, quick_info_name).c_str(), data.data(), data.size(), &size);
+    if (result == SaveFileResult::Ok)
+        json.assign(reinterpret_cast<const char *>(data.data()), size);
+    return result;
+#endif
+}
+
+SaveFileResult quick_place_info_write(QuickPlace place, std::string_view json) {
+    if (place.kind == QuickPlace::Kind::Current || json.empty() || json.size() > quick_place_info_capacity)
+        return SaveFileResult::Invalid;
+#ifdef __EMSCRIPTEN__
+    return SaveFileResult::Unavailable;
+#else
+    return write_named(place_file(place, quick_info_name).c_str(), reinterpret_cast<const u8 *>(json.data()),
+                       json.size(), Previous::Discard);
+#endif
+}
+
+#ifndef __EMSCRIPTEN__
+// An entry's folder name as its number: digits only, from 1.
+static std::optional<unsigned> history_number(std::string_view name) {
+    if (name.empty() || name.size() > 9 || !std::all_of(name.begin(), name.end(), [](char c) { return c >= '0' && c <= '9'; }))
+        return std::nullopt;
+    const unsigned number = static_cast<unsigned>(std::stoul(std::string(name)));
+    return number > 0 ? std::optional(number) : std::nullopt;
+}
+#endif
+
+std::vector<unsigned> quick_history_numbers() {
+    std::vector<unsigned> numbers;
+#if defined(_WIN32)
+    if (!save_directory)
+        return numbers;
+    std::error_code error;
+    for (const auto &entry : std::filesystem::directory_iterator(*save_directory / quick_history_folder, error))
+        if (const auto number = history_number(entry.path().filename().string()); number && entry.is_directory(error))
+            numbers.push_back(*number);
+#elif !defined(__EMSCRIPTEN__)
+    if (save_directory < 0)
+        return numbers;
+    const int listing = ::openat(save_directory, quick_history_folder, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (listing < 0)
+        return numbers;
+    DIR *directory = ::fdopendir(listing);
+    if (!directory) {
+        ::close(listing);
+        return numbers;
+    }
+    while (const dirent *entry = ::readdir(directory))
+        if (const auto number = history_number(entry->d_name))
+            numbers.push_back(*number);
+    ::closedir(directory);
+#endif
+    return numbers;
+}
 
 SaveFileResult save_mod_list_read(SaveSlot slot, std::string &json) {
     json.clear();

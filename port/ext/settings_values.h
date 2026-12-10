@@ -78,6 +78,7 @@ struct Settings {
     TouchOptions touch;         // the on-screen controls' look speed, size and opacity
     bool auto_keys = true;          // interacting with a lock uses a carried key
     bool reload_on_death = true;    // a death reloads the last save, not a New Game
+    int quick_slot = 0;             // the quick save slot F2 and F4 use (kf/platform/quick_saves.h)
     bool enemy_turn_auto = true;    // the enemy turn follows how fast the last input to turn can turn
     bool fix_ceiling_fall = true;   // bug fix: enemies fall after hitting a ceiling mid-jump
     bool enemy_hit_flash = true;    // a struck enemy flushes red (King's Field III)

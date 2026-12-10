@@ -738,6 +738,106 @@ fastest counts, applied between updates, so keys and the mouse together do not f
 update. Checked headless 2026-10-26: the D-pad stays x1, `KF_TEST_SPIN` goes to x3 with tracking,
 and the two at once switch once. The x3 is not judged in play.
 
+## Save states
+
+The quick save (F2, F4; the touch Save and Load buttons; the F1 menu's Quick Save rows, "Quick saves"
+below) is exact: F4 puts the game back as it was
+at F2, monsters where they stood and in the middle of what they were doing, spells in flight, doors
+part-way open, the scripts' timers, the light's fades and the random stream, so play goes on from
+the very update it was taken at. Holyland's save states were the model (`../holyland`,
+`port/platform/savestate.c`: the safe point, a state tied to its build, the game's own save beside
+it, and the check that a loaded run steps as the saved one did).
+
+Not a copy of memory. Holyland copies the PS2's RAM and the game's globals as raw bytes, which works
+because the game lives in emulated RAM at a fixed address. Here the game's globals are C++ objects
+that own heap memory (the animation caches' vectors, the arena and the sound banks), so bytes copied
+back would point at freed memory. The state is every variable of the running game the save leaves
+out, pointers written as indices; what was loaded from the disc is loaded again, not copied.
+
+How. F2 writes the game's own save to the quick card (`BISLPS-00017KF.quick`) and, beside it,
+`quick.kf1state`: tagged chunks in libverdite's state file (`verdite/save_state.h`, a header naming
+the game, the format, a fingerprint of the structs' sizes and a hash of the card it goes with, then
+the chunks and a hash of them all). `port/ext/save_state.cpp` writes the chunks:
+
+| chunk | what |
+|---|---|
+| `PLYR` | `player_state` whole but its pointers (found again from the ids), the position snapshots |
+| `FLOR` | coop's floor snapshot (`coop_floor_capture`): actors, effects, events, objects, the occupants |
+| `ACTR`, `EFCT`, `EVNT` | the pools' cursors and the effects' sources, pointers as indices |
+| `GRID` | the five map grids, which doors and the floor's deformation change |
+| `RAND` | the random stream |
+| `LITE` | the colour and light matrices, the render state |
+
+F4 loads the card as before (`player_replace_game(save_system_quick_read)`: the floor, its files,
+the weapon, the automap, the mods' data), then lays the state over it. Everything is read and
+checked before any of it is used: the player's ids, floor and cell must be the card's, the cursors
+and grid values in range, and the floor goes through coop's checks of every index, which leave the
+game untouched when they refuse. A state of another layout, or one beside a save it was not taken
+with (an F2 whose state could not be written), is passed over: the card loads alone and says
+"Quick loaded, not exact: the state does not match"; a damaged one says "... the state was damaged".
+
+Left out, rebuilt or the card's: the animation caches (drawn afresh), the sound (the floor's music
+starts again), the mods' live Lua variables (their `save` tables come with the card, as in
+holyland, and `on_load_game` runs before the state is laid over), the online players' targets,
+notifications in progress, and the update in which F2 is refused (anything but the player's normal
+update, as before). Reload on death still loads the quick save's card alone.
+
+Checked 2026-12-07 with `scripts/save_state_check.py` (two seeds, floors 1-5, the save at update
+1500, the fuzzer playing): a save and load in the same update stepped as the plain run for
+1565-2329 updates after it, and another process loading the state held, region by region, what the
+first held when it saved (the floor trace's regions: random, player, actors, effects, events,
+objects, grids, items). A load of the card alone fails both on six regions. The fuzzer's hooks are
+`KF_STATE_SAVE` and `KF_STATE_LOAD` (`kf/platform/fuzz.h`).
+
+Checked wider 2026-12-10: seeds 3-5 and 7, floors 1-5, the save at updates 200, 900 and 2600, and
+seeds 8-13 with the full kit and max HP, 30 000 ticks a run; every round trip stayed equal (1 600 to
+7 000 updates after the load) and every fresh-process load held the state as saved. The check runs
+with reload on death off, since with a quick save on disk a death rightly reloads it where the plain
+run restarts. A seed whose fuzzing opens the settings panel hangs there, paused, as on `main`; it is
+the fuzzer's, not the save's. Damaged states (cut short, a chunk dropped, grown or overwritten, 2 MiB of
+noise, another game's, format or companion), and 260 forged ones with their hash made good, under ASan
+and UBSan: each was laid over and played on, or refused with the card loading alone; no report.
+
+## Quick saves
+
+As holyland's (`port/include/port/quicksave.h` and `quick_history.h` there): ten slots and a history,
+on the F1 menu's General page under Quick Save (`port/ext/options.cpp`, `quick_saves()`):
+
+| row | what |
+|---|---|
+| Quick save slot | Slot 0 to Slot 9, the one F2 and F4 use (`saves.quick_slot`); shown as "Slot 3: level 5, HP 30/40" or "Slot 3: empty" |
+| Quick save | saves to the slot when the menu closes, in play only |
+| Quick load | loads the slot when the menu closes, in play or on the title screen; dimmed for an empty slot |
+| Earlier save | the history, newest first, shown by age ("12 min ago"), with "Floor 2, Light's Shop. Level 5, HP 30/40." under it |
+| Load earlier save | loads that one when the menu closes; the slot stays as chosen |
+
+All are locked in Classic mode, which has no quick save. The messages say which: "Quick saved to
+slot 3", "Quick loaded slot 3", "Quick loaded the earlier save", "Slot 3 is empty".
+
+How (`kf/platform/quick_saves.h`, `port/ext/quick_saves.cpp`). F2 writes where it always did: the
+quick card and every file beside it (the exact state, the mods' data, the mod list, the mods'
+content, Windows' automap file). That set, the current quick save, is what F4 loads and reload on
+death reloads. After each quick save the set is copied to `quicksaves/slot<N>/` and to
+`quicksaves/history/<n>/`, each with a `quick.info` saying when, where (the floor and the Discord
+presence's place names, now `port/ext/place_names.cpp`), the level and HP. Before each quick load
+the chosen slot's, or the asked-for history entry's, set is copied back over the current one. A
+quick save from before the slots (no slot or history entry kept yet) becomes slot 0 the first time
+the slots are used; an F2 first replaces it, as F2 always did.
+
+The history is thinned after each save by holyland's rule, now libverdite's
+(`verdite/quick_history.h`, tested with holyland's cases): the newest 3, the newest of each of the
+last 6 ten-minute spans, and the last save on a floor before a save on another, for the last 4. KF1
+keeps no play time, so the spans are the computer's clock, not play time as in holyland.
+
+The menu asks the game through `host_request_quick`, as if F2 or F4 were pressed: in play the next
+update takes it; on the intro and title a load is F4 there; anywhere else it is refused with a
+message. The rows' values read as holyland's through libverdite's `OptionRow::describe`.
+
+Checked 2026-12-07 through the command channel (headless): slot 3 chosen, two saves from the menu a
+walk apart, then Quick load put the player back at the second, and Load earlier save (the older)
+at the first, both exact; the history held both with their notes; a saves folder with only an old
+quick save loaded it as slot 0.
+
 ## Reload on death
 
 Gameplay > *Reload on death* (`gameplay.reload_on_death`, on; off in Classic mode),
