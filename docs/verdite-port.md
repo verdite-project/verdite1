@@ -812,7 +812,8 @@ death reloads. After each quick save the set is copied to `quicksaves/slot<N>/` 
 `quicksaves/history/<n>/`, each with a `quick.info` saying when, where (the floor and the Discord
 presence's place names, now `port/ext/place_names.cpp`), the level and HP. Before each quick load
 the chosen slot's, or the asked-for history entry's, set is copied back over the current one. A
-quick save from before the slots becomes slot 0 the first time the slots are used.
+quick save from before the slots (no slot or history entry kept yet) becomes slot 0 the first time
+the slots are used; an F2 first replaces it, as F2 always did.
 
 The history is thinned after each save by holyland's rule, now libverdite's
 (`verdite/quick_history.h`, tested with holyland's cases): the newest 3, the newest of each of the

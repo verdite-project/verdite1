@@ -37,12 +37,22 @@ QuickPlace slot_place(int slot) { return {Kind::Slot, static_cast<unsigned>(slot
 QuickPlace history_place(unsigned number) { return {Kind::History, number}; }
 constexpr QuickPlace current_place{Kind::Current, 0};
 
-// The quick save from before the slots is slot 0's.
+bool any_kept() {
+    if (!quick_history_numbers().empty())
+        return true;
+    for (int slot = 0; slot < quick_slot_count; ++slot)
+        if (quick_place_holds_save(slot_place(slot)))
+            return true;
+    return false;
+}
+
+// The quick save from before the slots is slot 0's. Once any slot or history entry is kept, the
+// current quick save is a copy of one of them, not one from before.
 void settle() {
     if (quick.settled)
         return;
     quick.settled = true;
-    if (!quick_place_holds_save(slot_place(0)) && quick_place_holds_save(current_place))
+    if (!any_kept() && quick_place_holds_save(current_place))
         quick_place_copy(current_place, slot_place(0));
 }
 
@@ -159,7 +169,8 @@ std::string age_text(std::int64_t time_s) {
 // ---- the game's side
 
 void quick_saves_keep() {
-    settle();
+    // The current quick save was just written: it is this save, not one from before the slots.
+    quick.settled = true;
     const std::string info = info_json(info_now());
     const QuickPlace slot = slot_place(quick_slot());
     if (quick_place_copy(current_place, slot) != SaveFileResult::Ok || quick_place_info_write(slot, info) != SaveFileResult::Ok)
