@@ -148,20 +148,23 @@ void history_add(const std::string &info) {
 
 // "Just now", "12 min ago", "2 h ago", "2 h 5 min ago", "1 day ago", "3 days ago": holyland's.
 std::string age_text(std::int64_t time_s) {
+    constexpr long long minutes_per_hour = 60;
+    constexpr long long minutes_per_day = 24 * minutes_per_hour;
     if (time_s <= 0)
         return "Long ago";
     const long long minutes = std::max<long long>(0, (static_cast<long long>(std::time(nullptr)) - time_s) / 60);
     if (minutes < 1)
         return "Just now";
-    if (minutes < 60)
+    if (minutes < minutes_per_hour)
         return std::to_string(minutes) + " min ago";
-    if (minutes < 24 * 60 && minutes % 60 == 0)
-        return std::to_string(minutes / 60) + " h ago";
-    if (minutes < 24 * 60)
-        return std::to_string(minutes / 60) + " h " + std::to_string(minutes % 60) + " min ago";
-    if (minutes < 2 * 24 * 60)
+    if (minutes < minutes_per_day && minutes % minutes_per_hour == 0)
+        return std::to_string(minutes / minutes_per_hour) + " h ago";
+    if (minutes < minutes_per_day)
+        return std::to_string(minutes / minutes_per_hour) + " h " + std::to_string(minutes % minutes_per_hour)
+            + " min ago";
+    if (minutes < 2 * minutes_per_day)
         return "1 day ago";
-    return std::to_string(minutes / (24 * 60)) + " days ago";
+    return std::to_string(minutes / minutes_per_day) + " days ago";
 }
 
 } // namespace

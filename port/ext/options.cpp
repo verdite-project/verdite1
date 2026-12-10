@@ -853,6 +853,7 @@ OptionRow history_row() {
 
 OptionSection quick_saves() {
     std::vector<std::pair<int, std::string>> slots;
+    slots.reserve(quick_slot_count);
     for (int slot = 0; slot < quick_slot_count; ++slot)
         slots.emplace_back(slot, "Slot " + std::to_string(slot));
     OptionRow slot = choice("saves.quick_slot", "Quick save slot",

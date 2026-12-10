@@ -35,6 +35,7 @@ TEST_CASE("an empty history keeps nothing") {
 
 TEST_CASE("the quick save pressed ten times: the newest three stay, older spans' saves too") {
     std::vector<QuickHistoryEntry> entries;
+    entries.reserve(12);
     for (int i = 0; i < 10; ++i)
         entries.push_back({10 * span + 99 - i, 1});
     entries.push_back({9 * span + 300, 1});
@@ -48,6 +49,7 @@ TEST_CASE("the quick save pressed ten times: the newest three stay, older spans'
 
 TEST_CASE("one save in each of twenty spans: the newest spans") {
     std::vector<QuickHistoryEntry> entries;
+    entries.reserve(20);
     for (int i = 0; i < 20; ++i)
         entries.push_back({(20 - i) * span, 1});
     const auto keep = quick_history_keep(entries);
@@ -60,6 +62,7 @@ TEST_CASE("the last save on a map before one on another is kept") {
     const std::array<int, 8> maps = {2, 2, 2, 2, 1, 1, 3, 3};
     const std::array<bool, 8> want = {true, true, true, false, true, false, true, false};
     std::vector<QuickHistoryEntry> entries;
+    entries.reserve(maps.size());
     for (int i = 0; i < 8; ++i)
         entries.push_back({5 * span + 500 - i, maps[static_cast<std::size_t>(i)]});
     const auto keep = quick_history_keep(entries);
@@ -70,6 +73,7 @@ TEST_CASE("the last save on a map before one on another is kept") {
 
 TEST_CASE("many map changes in one span: the newest few of them") {
     std::vector<QuickHistoryEntry> entries;
+    entries.reserve(20);
     for (int i = 0; i < 20; ++i)
         entries.push_back({span + 500 - i, i % 2});
     const auto keep = quick_history_keep(entries);
@@ -79,7 +83,7 @@ TEST_CASE("many map changes in one span: the newest few of them") {
 TEST_CASE("three hours, a save each 30 s, then the quick save pressed 30 times") {
     std::vector<QuickHistoryEntry> list;
     std::int64_t t = 30;
-    for (; t <= 3 * 3600; t += 30) {
+    for (; t <= std::int64_t{3} * 3600; t += 30) {
         add_and_thin(list, {t, static_cast<int>(t / 300)});
         CHECK(list.size() <= quick_history_max);
         CHECK(list.front().time_s == t);
