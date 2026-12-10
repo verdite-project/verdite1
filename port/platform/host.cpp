@@ -10,6 +10,7 @@
 #include <kf/platform/enemy_turn.h>
 #include <kf/platform/menu_pointer.h>
 #include <kf/platform/touch.h>
+#include <kf/platform/update_phase.h>
 #include <kf/platform/controls.h>
 #include <kf/platform/bindings.h>
 #include <kf/game/system.h>
@@ -90,6 +91,8 @@ struct HostState {
     std::uint64_t speed_from_elapsed_ns = 0;
     std::uint64_t speed_from_clock_ns = 0;
     LookDelta look_consumed;   // by the game update being drawn
+    UpdatePhase update_phase;
+    std::uint64_t update_started_ns = 0;   // the game clock when the running update started; 0: none running
 };
 static HostState host;
 static HostOptions options;
@@ -622,7 +625,16 @@ std::uint64_t host_clock_tick() {
 static bool frontend_wants_frames();
 static Uint64 frontend_next_present_ns();
 
+// An update gives the thread back by waiting: it held it this long.
+static void end_update_hold() {
+    if (host.update_started_ns == 0)
+        return;
+    host.update_phase.update_took(host_clock_ns() - host.update_started_ns);
+    host.update_started_ns = 0;
+}
+
 static void wait_until_ns(std::uint64_t target) {
+    end_update_hold();
     if (options.turbo) {
         // Paused (overlay, unfocused): host_poll holds here, and the clock with it.
         host_poll();
@@ -646,16 +658,35 @@ static void wait_until_ns(std::uint64_t target) {
     }
 }
 
+// The game clock time at which a tick starts.
+static std::uint64_t tick_start_ns(std::uint64_t tick) {
+    return tick / clock_ticks_per_second * ns_per_second +
+           (tick % clock_ticks_per_second * ns_per_second + clock_ticks_per_second - 1) / clock_ticks_per_second;
+}
+
+// The game's update is about to run: a frame due while it runs is shown first,
+// when that keeps the update within this tick (update_phase.h).
+static void start_update() {
+    if (frontend_wants_frames()) {
+        const Uint64 now = host_clock_ns();
+        const Uint64 start = host.update_phase.start_ns(now, frontend_next_present_ns(), tick_start_ns(host_clock_tick() + 1));
+        if (start > now) {
+            wait_until_ns(start);
+            frontend_present(host_clock_ns());
+        }
+    }
+    host.update_started_ns = std::max<std::uint64_t>(host_clock_ns(), 1);
+}
+
 void host_wait_until_tick(std::uint64_t deadline) {
-    const auto target = deadline / clock_ticks_per_second * ns_per_second +
-                        (deadline % clock_ticks_per_second * ns_per_second + clock_ticks_per_second - 1) / clock_ticks_per_second;
-    wait_until_ns(target);
+    wait_until_ns(tick_start_ns(deadline));
+    start_update();
 }
 
 void host_wait_frame() {
     // Menus, dialogue and full-screen images wait here: in a room the world goes on meanwhile.
     game_world_update_while_held();
-    host_wait_until_tick(host_clock_tick() + 1);
+    wait_until_ns(tick_start_ns(host_clock_tick() + 1));
 }
 
 UpdatePacer host_begin_update_pacer(u32 steps_per_second) {
@@ -1038,7 +1069,8 @@ u16 host_light_set(const MATRIX &lights, const LightingEnvironment &environment,
 // frontend redraws the last update from a camera between the last two, as often
 // as the display allows, and does its own near clipping and light flicker
 // (port/renderer/frontend.cpp); the host hands it each finished update and asks
-// for frames between. Game logic and timing are untouched.
+// for frames between. Game logic and timing are untouched: an update may start
+// a few milliseconds into its tick, to show a frame first, never past it.
 namespace {
 // The camera of the world frame being built; none for a 2D frame.
 std::optional<CameraPose> frame_camera;
@@ -1105,9 +1137,9 @@ struct FrontendOutput {
 FrontendOutput frontend_output;
 
 // Smoothing only where the camera is the player's: not in menus or the map,
-// and not headless, where nothing is shown.
+// not headless, where nothing is shown, and not under turbo, which draws every update.
 bool smoothing_allowed() {
-    return !options.headless &&
+    return !options.headless && !options.turbo &&
            (host.input_context == InputContext::Gameplay || host.input_context == InputContext::Scripted);
 }
 
@@ -1216,7 +1248,11 @@ static void frontend_present(Uint64 now) {
 #if KF_EXT
     capture_picture_if_requested();
 #endif
-    frontend_output.next_present_ns = now + smooth_frame_period_ns();
+    // The next frame is due one period after this one was due, so a late frame does not push the rest back.
+    const Uint64 period = smooth_frame_period_ns();
+    frontend_output.next_present_ns += period;
+    if (frontend_output.next_present_ns <= now)
+        frontend_output.next_present_ns = now + period;
 }
 
 static void frontend_submit(const FaceList *faces) {
@@ -1238,7 +1274,10 @@ static void frontend_submit(const FaceList *faces) {
     if (camera)
         frontend_output.last_camera = camera;
     host.look_consumed = {0, 0};
-    frontend_present(now);
+    // With smoothing the update is shown by the frames due, once the renderer has batched it:
+    // drawing it here broke their rhythm.
+    if (!frontend_wants_frames())
+        frontend_present(host_clock_ns());
 }
 
 TextureStore &host_textures() { return renderer_textures(); }

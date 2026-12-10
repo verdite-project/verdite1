@@ -1,3 +1,4 @@
+#include "../renderer/batch_thread.h"
 #include "../renderer/frame_batch.h"
 #include "../renderer/light_sets.h"
 #include "../renderer/texture_layers.h"
@@ -18,6 +19,8 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <optional>
 #include <vector>
 
 using namespace kf;
@@ -233,6 +236,51 @@ TEST_CASE("batch: farthest first, later submissions first among equals") {
     CHECK(batch.vertices[6].color[0] == 26);
 }
 
+TEST_CASE("batch thread: the same batch as on the game thread, from a copy of the faces") {
+    std::vector<DrawFace> faces = {solid_face(10), textured_face(30, BlendMode::average, FaceTransparency::Opaque)};
+    TextureLayers layers;
+    const FrameBatch expected = batch_faces(faces, {}, layers);
+    BatchThread thread;
+    thread.start({faces, {}, {}, false});
+    faces.clear();   // the game builds the next update meanwhile
+    CHECK(thread.in_hand());
+    const std::optional<BatchResult> result = thread.finish();
+    REQUIRE(result);
+    CHECK_FALSE(thread.in_hand());
+    REQUIRE(result->batch.vertices.size() == expected.vertices.size());
+    for (std::size_t i = 0; i < expected.vertices.size(); ++i)
+        CHECK(std::memcmp(&result->batch.vertices[i], &expected.vertices[i], sizeof(GpuVertex)) == 0);
+    REQUIRE(result->batch.runs.size() == expected.runs.size());
+    REQUIRE(result->uploads.size() == 1);
+    CHECK(result->uploads[0].source.x == 0);
+}
+
+TEST_CASE("batch thread: nothing in hand gives nothing, a result is taken once") {
+    BatchThread thread;
+    CHECK_FALSE(thread.finish());
+    CHECK_FALSE(thread.take_if_done());
+    const std::vector<DrawFace> faces = {solid_face(0)};
+    thread.start({faces, {}, {}, false});
+    std::optional<BatchResult> result;
+    while (!result)
+        result = thread.take_if_done();
+    CHECK(result->batch.vertices.size() == 3);
+    CHECK_FALSE(thread.take_if_done());
+    CHECK_FALSE(thread.finish());
+}
+
+TEST_CASE("batch thread: a layer is uploaded once, and again when the layers are stale") {
+    const std::vector<DrawFace> faces = {textured_face(0, BlendMode::average, FaceTransparency::Opaque)};
+    BatchThread thread;
+    const auto uploads_of = [&](bool stale) {
+        thread.start({faces, {}, {}, stale});
+        return thread.finish()->uploads.size();
+    };
+    CHECK(uploads_of(false) == 1);
+    CHECK(uploads_of(false) == 0);
+    CHECK(uploads_of(true) == 1);
+}
+
 TEST_CASE("batch: quads are (0,1,2) and (1,3,2), one run") {
     TextureLayers layers;
     const std::vector<DrawFace> faces = {solid_face(0, 0, FaceShape::Quad)};
@@ -278,6 +326,27 @@ TEST_CASE("batch: dither and colour scale follow the PS1") {
     CHECK(batch.vertices[3].dither == 0);                               // flat solid
     CHECK(batch.vertices[3].color[0] == 255);
     CHECK(batch.vertices[6].dither == 1);                               // gouraud solid
+}
+
+TEST_CASE("batch: colours and occlusion round half up and clamp, NaN as 0") {
+    TextureLayers layers;
+    layers.begin_update();
+    DrawFace face = solid_face(0);
+    face.vertices[0].r = 0.6f / 255.0f;     // up
+    face.vertices[0].g = 254.49f / 255.0f;  // under half: down
+    face.vertices[0].b = 2.0f;              // past the top
+    face.vertices[0].a = -1.0f;             // under 0
+    face.vertices[1].r = std::nanf("");
+    face.vertices[1].occlusion = 0.5f;      // 32767.5: up
+    face.vertices[2].occlusion = 1.5f;
+    face.depth_cue_scale = 1.125f;          // 4.5 quarters: up
+    const FrameBatch batch = batch_faces({&face, 1}, {}, layers);
+    REQUIRE(batch.vertices.size() == 3);
+    CHECK(batch.vertices[0].color == std::array<u8, 4>{1, 254, 255, 0});
+    CHECK(batch.vertices[1].color[0] == 0);
+    CHECK(batch.vertices[1].occlusion == 32768);
+    CHECK(batch.vertices[2].occlusion == 65535);
+    CHECK(batch.vertices[0].cue_scale_quarters == 5);
 }
 
 TEST_CASE("batch: affine faces crossing the near plane are cut and re-projected") {

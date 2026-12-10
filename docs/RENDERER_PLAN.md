@@ -158,6 +158,32 @@ Not needed in the decomp, since its game logic runs once per update: the
 flipbook sprites stepping on every drawn frame, the item display's hold, tints
 and textures.
 
+### Frame pacing
+
+The frames shown between updates come on a fixed schedule: each is due one
+period after the last was due, not after it was drawn, so a late one does not
+push the rest back. Two things held the game thread long enough to make frames
+late, both growing with the draw distance:
+
+- **Batching an update** (`batch_faces`: sorting and packing its faces) took
+  about 1.5 ms at x1 and 4.4 ms at x3 (17,000 faces). It now runs on the
+  renderer's own thread (`batch_thread.h`), which also owns the texture layers;
+  the game thread copies the update (about 0.3 ms at x3), and the first frame
+  due after it is batched shows it. While it is batched, the view turns by the
+  look the update took, so mouse look does not step back. Without smoothing
+  (and for 2D frames and under turbo) the update is waited for, as before. The
+  packing itself got 25% cheaper by rounding inline instead of calling `lround`
+  about ten times a vertex.
+- **The game's own update** (transforming the cells it draws) holds the thread
+  about 4.7 ms at x3. Started just before a frame was due, it made that frame
+  late. A frame due while the update would run is now shown first
+  (`update_phase.h`), when that keeps the update inside its 60 Hz tick, so the
+  game's timing is unchanged (checked: 15 updates a game second at 15 a second).
+
+Measured 2026-12-10 at x3, 144 frames a second, a window turning: frames came
+0.5 to 13 ms apart, with three or more a second over 10 ms, before; 6.2 to 7.7
+ms after. At x1 they come 6.8 to 7.1 ms apart.
+
 ### The exact view rotation
 
 The game's view matrix is `matrix_set_rotation_xyz` in 12-bit fixed point: the

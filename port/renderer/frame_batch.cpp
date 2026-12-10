@@ -136,12 +136,23 @@ bool rejected_by_size(const Triangle &triangle) {
     return width > maximum_triangle_width || height > maximum_triangle_height;
 }
 
+// std::clamp(std::lround(value), 0, maximum), without the library call: about ten a vertex made
+// it most of the batch's time. The product stays a float as before; clamped first, it is 0 or more,
+// where truncating value + 0.5 in double rounds half away from zero as lround does; NaN gives 0.
+int round_within(double value, int maximum) {
+    if (!(value > 0))
+        return 0;
+    if (value >= maximum)
+        return maximum;
+    return static_cast<int>(value + 0.5);
+}
+
 u16 texel(float coordinate) {
-    return static_cast<u16>(std::clamp(std::lround(coordinate * texture_uv_scale), 0L, 0xffffL));
+    return static_cast<u16>(round_within(coordinate * texture_uv_scale, 0xffff));
 }
 
 u8 color_byte(float channel, float unity) {
-    return static_cast<u8>(std::clamp(std::lround(channel * unity), 0L, 255L));
+    return static_cast<u8>(round_within(channel * unity, 255));
 }
 
 // What every vertex of a face shares.
@@ -178,7 +189,7 @@ FaceAttributes face_attributes(const DrawFace &face, u8 layer, const BatchRules 
     out.dither = (textured ? modulated : face.shading == FaceShading::Gouraud) ? 1 : 0;
     out.casts_shadow = face.casts_shadow ? 1 : 0;
     out.part = face.part <= rules.part_count ? face.part : 0;
-    out.cue_scale_quarters = static_cast<u8>(std::clamp(std::lround(face.depth_cue_scale * 4), 0L, 255L));
+    out.cue_scale_quarters = static_cast<u8>(round_within(face.depth_cue_scale * 4, 255));
     out.light_set = face.light_set <= rules.light_set_count ? face.light_set : 0;
     out.tint = face.tint;
     out.keep = face.keep;
@@ -216,7 +227,7 @@ GpuVertex gpu_vertex(const Vertex &vertex, const FaceAttributes &face) {
     out.ny = vertex.ny;
     out.nz = vertex.nz;
     out.light_set = face.light_set;
-    out.occlusion = static_cast<u16>(std::clamp(std::lround(vertex.occlusion * 65535.0f), 0L, 65535L));
+    out.occlusion = static_cast<u16>(round_within(vertex.occlusion * 65535.0f, 65535));
     out.tint = face.tint;
     out.keep = face.keep;
     return out;
