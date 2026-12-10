@@ -29,7 +29,7 @@ once per build folder, and a phone joins rooms but does not host them ([COOP_PLA
 | `Verdite1-V-ios-arm64.ipa` | `scripts/package-ios.sh` | a Mac: Xcode, unsigned |
 
 - **The Mac and iOS packages are built on GitHub's Mac runners** (`macos-26`), which are free for a
-  public repository, so no one needs a Mac to release them; `ci.yml` builds both on every push and
+  public repository, so no one needs a Mac to release them; `ci.yml` builds both on every pull request and
   runs libverdite's and port/'s tests on the Mac. Neither is signed by an Apple Developer account.
   The Mac app is signed ad hoc and not notarized, so a player opens it the first time with
   right-click > Open. The `.ipa` is unsigned and goes on a phone through a sideloading tool
@@ -278,8 +278,9 @@ Sideloadly has no sources: its players install each `.ipa` by hand. The game its
 
 ## CI
 
-`ci.yml`, on every push: no disc data tracked, the game builds, the libraries' tests pass, and the
-build carries the version. It has no disc, so it boots nothing; that stays `scripts/check.sh`'s, before a
+`ci.yml`, on every pull request and every push to `main` or a tag (a branch's pushes run once, as its
+pull request): no disc data tracked, the game builds, the libraries' tests pass, and the build carries
+the version. It has no disc, so it boots nothing; that stays `scripts/check.sh`'s, before a
 push. `release.yml` also checks each package names the right version, and installs and uninstalls the
 setup on a real Windows runner.
 
@@ -295,5 +296,11 @@ on a fresh runner, so it keeps three things between runs:
   The repository is at the same path on every runner, so hits survive between runs; each build prints
   its hit rate after compiling.
 - **Android's OpenSSL**, keyed on `cmake/android_openssl.cmake` and the flake.
+
+`ci.yml`'s three builds keep ccache the same way (`.ccache`, at most 500 MB each), so a run compiles
+only what changed: before, each built everything again, 6 to 8.5 minutes of a 7 to 10 minute run
+(2026-12-10). A pull request starts from `main`'s cache. CMake's launchers come from the environment;
+the iOS build is Xcode's, which ignores them, so `KF_XCODE_CCACHE=1` has `package-ios.sh` hand Xcode
+`scripts/xcode-ccache-clang*.sh` as its compilers.
 
 What is left is the android nix shell's download (about three minutes) and Gradle.
