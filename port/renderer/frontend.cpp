@@ -1,13 +1,14 @@
 #include <kf/renderer/backend.h>
 #include <kf/renderer/frontend.h>
 
+#include "batch_thread.h"
 #include "frame_batch.h"
 #include "light_sets.h"
-#include "texture_layers.h"
 #include "view_smoothing.h"
 #include "world_to_picture.h"
 
 #include <cstdio>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -15,12 +16,24 @@ namespace kf {
 namespace {
 constexpr int maximum_scale = 16;
 
+// What an update brings besides its faces, kept while they are batched.
+struct UpdateExtras {
+    FrameStyle style;
+    std::optional<CameraPose> camera;
+    SVECTOR look_applied{0, 0, 0};
+    std::vector<GameLight> lights;
+    std::vector<LightSet> light_sets;
+    std::vector<PartMove> parts;
+};
+
 struct Frontend {
     std::unique_ptr<RenderBackend> backend;
     PictureOptions options;            // as the settings asked; drawn_options() is what draws
     TextureStore textures;
-    TextureLayers layers;
     std::uint64_t textures_seen = 0;   // TextureStore::generation the layers were decoded from
+    bool layers_lost = true;           // the backend holds no layers yet
+    BatchThread batching;
+    UpdateExtras batched_extras;       // of the update batching holds
     ViewSmoothing smoothing;
     std::vector<GameLight> lights;
     std::vector<LightSet> light_sets;
@@ -68,8 +81,8 @@ PictureCamera picture_camera_of(const ShownView &view) {
     return camera;
 }
 
-void upload_new_layers() {
-    for (const LayerUpload &upload : frontend.layers.take_uploads()) {
+void upload_new_layers(std::span<const LayerUpload> uploads) {
+    for (const LayerUpload &upload : uploads) {
         Image texels{};
         const auto &words = frontend.textures.words;
         if (!texture_decode(&texels, upload.source, words.data(), words.size())) {
@@ -79,18 +92,55 @@ void upload_new_layers() {
         frontend.backend->upload_layer(upload.layer, texels);
     }
 }
+
+// The batched update becomes the one every present draws, as received at at_ns.
+void show_update(const BatchResult &result, std::uint64_t at_ns) {
+    const UpdateExtras &extras = frontend.batched_extras;
+    upload_new_layers(result.uploads);
+    frontend.backend->upload_frame(result.batch.vertices, result.batch.runs, extras.style, depth_cue(extras.camera));
+    frontend.smoothing.take_update(extras.camera, extras.look_applied, extras.parts, at_ns);
+    frontend.lights = extras.lights;
+    frontend.light_sets = extras.light_sets;
+    frontend.light_set_parts = result.light_set_parts;
+}
+
+// Shows the batched update once it is ready: received now, as the frames shown keep their rhythm.
+void show_update_if_batched(std::uint64_t now_ns) {
+    if (std::optional<BatchResult> result = frontend.batching.take_if_done())
+        show_update(*result, now_ns);
+}
+
+// Waits for the update being batched, if any, and shows it as received at at_ns.
+void show_update_when_batched(std::uint64_t at_ns) {
+    if (std::optional<BatchResult> result = frontend.batching.finish())
+        show_update(*result, at_ns);
+}
+
+// While an update is batched, the one shown is the one before it: it turns by
+// the look the batched one took too, or the view would step back until it shows.
+SVECTOR look_beyond_shown(const SVECTOR &pending_look) {
+    if (!frontend.batching.in_hand())
+        return pending_look;
+    const SVECTOR &taken = frontend.batched_extras.look_applied;
+    return {static_cast<s16>(pending_look.vx + taken.vx), static_cast<s16>(pending_look.vy + taken.vy),
+            static_cast<s16>(pending_look.vz + taken.vz)};
+}
 } // namespace
 
 bool renderer_start(std::unique_ptr<RenderBackend> backend) {
     if (!backend)
         return false;
+    frontend.batching.finish();   // its layers were for the backend before
     frontend.backend = std::move(backend);
-    frontend.layers.invalidate();
+    frontend.layers_lost = true;
     frontend.backend->set_options(drawn_options());
     return frontend.backend->set_target(frontend.logical_width, frontend.scale);
 }
 
-void renderer_stop() { frontend.backend.reset(); }
+void renderer_stop() {
+    frontend.batching.finish();
+    frontend.backend.reset();
+}
 
 Tier renderer_tier() { return frontend.backend ? frontend.backend->tier() : Tier::Classic; }
 
@@ -127,10 +177,10 @@ void renderer_set_occluders(std::span<const u8> solid, int columns, int rows, fl
 void renderer_submit(const GameFrame &frame, std::uint64_t at_ns) {
     if (!frontend.backend)
         return;
-    if (frontend.textures.generation != frontend.textures_seen) {
-        frontend.layers.invalidate();
-        frontend.textures_seen = frontend.textures.generation;
-    }
+    show_update_when_batched(at_ns);   // the update before, if no present showed it yet
+    const bool layers_stale = frontend.layers_lost || frontend.textures.generation != frontend.textures_seen;
+    frontend.layers_lost = false;
+    frontend.textures_seen = frontend.textures.generation;
     const PictureOptions options = drawn_options();
     BatchRules rules;
     rules.initial_blend = frame.style.initial_blend;
@@ -140,19 +190,25 @@ void renderer_submit(const GameFrame &frame, std::uint64_t at_ns) {
     rules.subpixel = render_subpixel;
     rules.part_count = frame.parts.size();
     rules.light_set_count = options.pixel_lighting ? frame.light_sets.size() : 0;
-    frontend.layers.begin_update();
-    const FrameBatch batch = batch_faces(frame.faces, rules, frontend.layers);
-    upload_new_layers();
-    frontend.backend->upload_frame(batch.vertices, batch.runs, frame.style, depth_cue(frame.camera));
-    frontend.smoothing.take_update(frame.camera, frame.look_applied, frame.parts, at_ns);
-    frontend.lights.assign(frame.lights.begin(), frame.lights.end());
-    frontend.light_sets.assign(frame.light_sets.begin(), frame.light_sets.begin() + rules.light_set_count);
-    frontend.light_set_parts = light_set_parts(rules.light_set_count, frame.faces, frame.parts);
+    UpdateExtras &extras = frontend.batched_extras;
+    extras.style = frame.style;
+    extras.camera = frame.camera;
+    extras.look_applied = frame.look_applied;
+    extras.lights.assign(frame.lights.begin(), frame.lights.end());
+    extras.light_sets.assign(frame.light_sets.begin(), frame.light_sets.begin() + rules.light_set_count);
+    extras.parts.assign(frame.parts.begin(), frame.parts.end());
+    frontend.batching.start({frame.faces, frame.parts, rules, layers_stale});
+    // A smoothed world update is shown by the first present after it is batched;
+    // any other is the very next picture, so it is waited for.
+    if (!options.smoothing || !frame.camera)
+        show_update_when_batched(at_ns);
 }
 
 void renderer_begin_picture(std::uint64_t now_ns, const SVECTOR &pending_look) {
+    if (frontend.backend)
+        show_update_if_batched(now_ns);
     frontend.picture_ns = now_ns;
-    frontend.picture_look = pending_look;
+    frontend.picture_look = look_beyond_shown(pending_look);
 }
 
 std::optional<std::array<double, 2>> renderer_world_to_picture(const std::array<double, 3> &world) {
@@ -166,8 +222,9 @@ void renderer_present(std::uint64_t now_ns, const SVECTOR &pending_look, int win
                       const verdite::ui::Frame *ui) {
     if (!frontend.backend)
         return;
+    show_update_if_batched(now_ns);
     const PictureOptions options = drawn_options();
-    const ShownView shown = shown_view(options, now_ns, pending_look);
+    const ShownView shown = shown_view(options, now_ns, look_beyond_shown(pending_look));
     std::vector<RenderLight> lights;
     if (options.dynamic_lights)
         lights = shown_lights(frontend.lights, options.light_strength, shown.motions.front(), now_ns);

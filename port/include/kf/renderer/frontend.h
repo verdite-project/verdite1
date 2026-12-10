@@ -202,7 +202,10 @@ TextureStore &renderer_textures();
 void renderer_set_occluders(std::span<const u8> solid, int columns, int rows, float tile_size);
 
 // A finished game update, received at at_ns (host_clock_ns). Replaces the
-// frame every present draws. Faces that are not a triangle or quad are dropped.
+// frame every present draws: a smoothed world update from the first present
+// after it is batched, on the renderer's own thread, so the frames shown
+// meanwhile keep their rhythm; any other before this returns. Faces that are
+// not a triangle or quad are dropped.
 void renderer_submit(const GameFrame &frame, std::uint64_t at_ns);
 // Draws the last submitted frame as seen at now_ns, then the overlay layers,
 // and presents it to a window of the given size. When smoothing,
