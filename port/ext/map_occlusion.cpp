@@ -79,7 +79,7 @@ int floor_height(int col, int row) { return map_floor_height_grid.cells[row][col
 // The near mesh and turn a cell is drawn with, as the grids hold them; false for an empty cell.
 bool cell_mesh(int col, int row, u16 &mesh, int &orientation) {
     const u8 attribute = kf_enum_encode<u8>(map_cell_attribute_grid.cells[row][col]);
-    if (attribute == kf_enum_encode<u8>(KF_MAP_ATTRIBUTE_NONE) || attribute - 1 >= KF_MAP_MESHES_PER_BANK)
+    if (attribute == 0 || attribute > KF_MAP_MESHES_PER_BANK)   // NONE is 0xff; 0 names no mesh either
         return false;
     orientation = kf_enum_encode<u8>(map_cell_orientation_grid.cells[row][col]) - 1;
     mesh = static_cast<u16>(attribute - 1);
