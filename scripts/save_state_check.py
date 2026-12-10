@@ -27,6 +27,11 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def run(binary, home, seed, floor, ticks, extra):
     (home / "saves").mkdir(parents=True, exist_ok=True)
+    # A death with a quick save on disk reloads it, so a run that saved would part from the plain
+    # run at the first death (god mode does not stop a fall); without reload on death both restart.
+    user = home / "Verdite" / "Verdite1"
+    user.mkdir(parents=True, exist_ok=True)
+    (user / "settings.json").write_text(json.dumps({"gameplay": {"reload_on_death": False}}))
     env = dict(os.environ, XDG_DATA_HOME=str(home), KF_FUZZ=str(seed), KF_FUZZ_MACROS="0",
                KF_FUZZ_AREA=str(floor), KF_FUZZ_GODMODE="1", KF_FUZZ_TICKS=str(ticks),
                KF_FUZZ_COVERAGE="0", KF_FLOOR_TRACE=str(home / "floor.txt"),
@@ -65,21 +70,28 @@ def round_trip(binary, case, seed, floor, ticks, at):
         return False, f"after the load, {', '.join(differing)} differ from the save"
     compared = subprocess.run([binary, "--compare-traces", str(case / "plain/floor.txt"),
                                str(case / "round/floor.txt")], capture_output=True, text=True)
-    result = json.loads(compared.stdout.strip().splitlines()[-1])
+    lines = compared.stdout.strip().splitlines()
+    if not lines:
+        return False, f"--compare-traces printed nothing (exit {compared.returncode}): {compared.stderr.strip()[-200:]}"
+    result = json.loads(lines[-1])
     if not result.get("equal"):
         return False, f"parts at update {result.get('update')} in {result.get('region')}"
     return True, f"equal for {result['updates'] - at} updates after it"
 
 
-def fresh_process(binary, case, seed, floor, ticks):
+def fresh_process(binary, case, seed, floor):
     home = case / "fresh"
     shutil.rmtree(home, ignore_errors=True)
     shutil.copytree(case / "round" / "saves", home / "saves")
     for path in (case / "round").glob("floor.txt.saved.*"):
         shutil.copy(path, home / path.name)
-    code, notes = run(binary, home, seed + 1000, floor, ticks, {"KF_STATE_LOAD": "2"})
+    # Only the load is checked: a short run (starting takes thousands of ticks), so the fuzzer has
+    # little time to wander into a menu it never leaves.
+    code, notes = run(binary, home, seed + 1000, floor, 8000, {"KF_STATE_LOAD": "2"})
     if code != 0:
         return False, f"exit {code}: {' / '.join(notes)}"
+    if not any(note.startswith("state loaded") for note in notes):
+        return False, "no load (the run ended first)"
     differing = regions_differing(home)
     if differing:
         return False, f"{', '.join(differing)} differ from the save"
@@ -92,7 +104,7 @@ def check(binary, work, seed, floor, ticks, at):
     passed, line = round_trip(binary, case, seed, floor, ticks, at)
     results = [(passed, f"{name}, round trip: {line}")]
     if passed:
-        passed, line = fresh_process(binary, case, seed, floor, ticks)
+        passed, line = fresh_process(binary, case, seed, floor)
         results.append((passed, f"{name}, fresh process: {line}"))
     return results
 
