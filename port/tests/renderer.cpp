@@ -17,10 +17,12 @@
 #include <doctest/doctest.h>
 
 #include <array>
+#include <bit>
+#include <cstddef>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <optional>
+#include <utility>
 #include <vector>
 
 using namespace kf;
@@ -244,15 +246,19 @@ TEST_CASE("batch thread: the same batch as on the game thread, from a copy of th
     thread.start({faces, {}, {}, false});
     faces.clear();   // the game builds the next update meanwhile
     CHECK(thread.in_hand());
-    const std::optional<BatchResult> result = thread.finish();
-    REQUIRE(result);
+    std::optional<BatchResult> finished = thread.finish();
+    REQUIRE(finished.has_value());
+    if (!finished)
+        return;   // for the lint, which does not know REQUIRE stops the test
+    const BatchResult result = std::move(*finished);
     CHECK_FALSE(thread.in_hand());
-    REQUIRE(result->batch.vertices.size() == expected.vertices.size());
+    using VertexBytes = std::array<std::byte, sizeof(GpuVertex)>;
+    REQUIRE(result.batch.vertices.size() == expected.vertices.size());
     for (std::size_t i = 0; i < expected.vertices.size(); ++i)
-        CHECK(std::memcmp(&result->batch.vertices[i], &expected.vertices[i], sizeof(GpuVertex)) == 0);
-    REQUIRE(result->batch.runs.size() == expected.runs.size());
-    REQUIRE(result->uploads.size() == 1);
-    CHECK(result->uploads[0].source.x == 0);
+        CHECK(std::bit_cast<VertexBytes>(result.batch.vertices[i]) == std::bit_cast<VertexBytes>(expected.vertices[i]));
+    REQUIRE(result.batch.runs.size() == expected.runs.size());
+    REQUIRE(result.uploads.size() == 1);
+    CHECK(result.uploads[0].source.x == 0);
 }
 
 TEST_CASE("batch thread: nothing in hand gives nothing, a result is taken once") {

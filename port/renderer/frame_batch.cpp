@@ -137,14 +137,15 @@ bool rejected_by_size(const Triangle &triangle) {
 }
 
 // std::clamp(std::lround(value), 0, maximum), without the library call: about ten a vertex made
-// it most of the batch's time. The product stays a float as before; clamped first, it is 0 or more,
-// where truncating value + 0.5 in double rounds half away from zero as lround does; NaN gives 0.
+// it most of the batch's time. Clamped first, value is 0 or more, so halves round up as lround's
+// do; its fraction is exact in double. NaN gives 0.
 int round_within(double value, int maximum) {
     if (!(value > 0))
         return 0;
     if (value >= maximum)
         return maximum;
-    return static_cast<int>(value + 0.5);
+    const int whole = static_cast<int>(value);
+    return value - whole >= 0.5 ? whole + 1 : whole;
 }
 
 u16 texel(float coordinate) {
