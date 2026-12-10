@@ -106,19 +106,9 @@ jobs:
           fetch-depth: 0
           submodules: true
 
-      - name: Install the shader compiler and ccache
-        run: brew install glslang ccache
+      - name: Install the shader compiler
+        run: brew install glslang
 
-      - uses: actions/cache@v4
-        with:
-          path: .ccache
-          key: ccache-ci-ios-${{ github.sha }}
-          restore-keys: ccache-ci-ios-
-
-      # Xcode ignores CMake's launchers: KF_XCODE_CCACHE has package-ios.sh compile through ccache.
+      # Not cached: most of its time is CMake's Xcode configure (docs/PACKAGING.md, "CI").
       - name: Build
-        env:
-          KF_XCODE_CCACHE: 1
-        run: |
-          scripts/package-ios.sh
-          ccache --show-stats
+        run: scripts/package-ios.sh
