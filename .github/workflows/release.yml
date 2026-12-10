@@ -69,7 +69,7 @@ jobs:
           chmod +x "$app"
           got="$(APPIMAGE_EXTRACT_AND_RUN=1 "$app" --version)"
           echo "$got"
-          test "$got" = "Verdite1 ${{ needs.version.outputs.version }}"
+          test "$got" = "Verdite1 launcher ${{ needs.version.outputs.version }}"
       - uses: actions/upload-artifact@v4
         with:
           name: verdite1-linux
