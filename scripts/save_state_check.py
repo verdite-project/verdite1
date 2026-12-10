@@ -36,12 +36,18 @@ def run(binary, home, seed, floor, ticks, extra):
                KF_FUZZ_AREA=str(floor), KF_FUZZ_GODMODE="1", KF_FUZZ_TICKS=str(ticks),
                KF_FUZZ_COVERAGE="0", KF_FLOOR_TRACE=str(home / "floor.txt"),
                UBSAN_OPTIONS="halt_on_error=1:print_stacktrace=1", ASAN_OPTIONS="detect_leaks=0", **extra)
+    hung = False
     with open(home / "log.txt", "w") as log:
-        code = subprocess.run([binary, "--data", str(ROOT / "data/en"), "--saves", str(home / "saves"),
-                               "--skip-intro", "--headless", "--turbo"], cwd=home, env=env, stdout=log,
-                              stderr=subprocess.STDOUT, timeout=900).returncode
+        try:
+            code = subprocess.run([binary, "--data", str(ROOT / "data/en"), "--saves", str(home / "saves"),
+                                   "--skip-intro", "--headless", "--turbo"], cwd=home, env=env, stdout=log,
+                                  stderr=subprocess.STDOUT, timeout=900).returncode
+        except subprocess.TimeoutExpired:
+            code, hung = -1, True
     notes = [line.strip().removeprefix("[KF1] ") for line in open(home / "log.txt", errors="replace")
              if "[KF1] state" in line]
+    if hung:
+        notes.append("hung: killed after 900 s")
     return code, notes
 
 

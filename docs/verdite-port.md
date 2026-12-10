@@ -789,6 +789,15 @@ first held when it saved (the floor trace's regions: random, player, actors, eff
 objects, grids, items). A load of the card alone fails both on six regions. The fuzzer's hooks are
 `KF_STATE_SAVE` and `KF_STATE_LOAD` (`kf/platform/fuzz.h`).
 
+Checked wider 2026-12-10: seeds 3-5 and 7, floors 1-5, the save at updates 200, 900 and 2600, and
+seeds 8-13 with the full kit and max HP, 30 000 ticks a run; every round trip stayed equal (1 600 to
+7 000 updates after the load) and every fresh-process load held the state as saved. The check runs
+with reload on death off, since with a quick save on disk a death rightly reloads it where the plain
+run restarts. A seed whose fuzzing opens the settings panel hangs there, paused, as on `main`; it is
+the fuzzer's, not the save's. Damaged states (cut short, a chunk dropped, grown or overwritten, 2 MiB of
+noise, another game's, format or companion), and 260 forged ones with their hash made good, under ASan
+and UBSan: each was laid over and played on, or refused with the card loading alone; no report.
+
 ## Quick saves
 
 As holyland's (`port/include/port/quicksave.h` and `quick_history.h` there): ten slots and a history,
