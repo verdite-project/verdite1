@@ -514,6 +514,8 @@ int main(int argc, char **argv) {
         std::printf("%s %s\n", kf::product_name, KF_VERSION);
         return 0;
     }
+    if (argc == 4 && std::strcmp(argv[1], "--compare-traces") == 0)
+        return kf::fuzz_compare_traces(argv[2], argv[3]);
 #if !defined(__EMSCRIPTEN__)
     // Before the console takes stdout: these answer the launcher on it.
     if (const auto code = launcher_command_run(argc, argv))
@@ -535,8 +537,6 @@ int main(int argc, char **argv) {
     bool language_selected = false;
     kf::Language language = kf::Language::English;
     const char *dropped = nullptr;
-    if (argc == 4 && std::strcmp(argv[1], "--compare-traces") == 0)
-        return kf::fuzz_compare_traces(argv[2], argv[3]);
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--data") == 0 && i + 1 < argc)
             data = argv[++i];
