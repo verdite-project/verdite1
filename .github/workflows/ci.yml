@@ -1,10 +1,25 @@
-# Every push: that the game builds with no disc anywhere, that its libraries' tests pass, and that
-# the version has one source. Boot and sanitizer runs need a disc; they are scripts/check.sh's.
+# Every push to main or a tag, and every pull request: that the game builds with no disc anywhere,
+# that its libraries' tests pass, and that the version has one source. Boot and sanitizer runs need a
+# disc; they are scripts/check.sh's. A branch's pushes run once, as its pull request.
 name: ci
 
 on:
   push:
+    branches: [main]
+    tags: ['*']
   pull_request:
+
+# ccache, kept between runs by actions/cache (docs/PACKAGING.md, "CI"). A pull request starts from
+# main's cache; CMake takes the launchers from the environment.
+env:
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 500M
+  # The decomp's copies (decomp_src, hook_src) are written again by each configure.
+  CCACHE_SLOPPINESS: include_file_ctime,include_file_mtime
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+  CMAKE_OBJC_COMPILER_LAUNCHER: ccache
+  CMAKE_OBJCXX_COMPILER_LAUNCHER: ccache
 
 jobs:
   no-disc-build:
@@ -18,6 +33,12 @@ jobs:
 
       - uses: cachix/install-nix-action@v31
 
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-ci-linux-${{ github.sha }}
+          restore-keys: ccache-ci-linux-
+
       - name: Assert no disc data in the repository
         run: |
           test ! -e data || { echo "data/ exists in CI"; exit 1; }
@@ -28,6 +49,7 @@ jobs:
         run: |
           nix develop -c cmake --preset linux
           nix develop -c cmake --build --preset linux
+          nix develop -c ccache --show-stats
 
       - name: Test
         run: nix develop -c ctest --preset linux --output-on-failure
@@ -51,12 +73,19 @@ jobs:
           submodules: true
 
       - name: Install the libraries
-        run: brew install ninja sdl3 vulkan-headers vulkan-volk glslang molten-vk doctest
+        run: brew install ninja sdl3 vulkan-headers vulkan-volk glslang molten-vk doctest ccache
+
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-ci-macos-${{ github.sha }}
+          restore-keys: ccache-ci-macos-
 
       - name: Build
         run: |
           cmake --preset macos
           cmake --build --preset macos
+          ccache --show-stats
 
       - name: Test
         run: ctest --preset macos
@@ -80,5 +109,6 @@ jobs:
       - name: Install the shader compiler
         run: brew install glslang
 
+      # Not cached: most of its time is CMake's Xcode configure (docs/PACKAGING.md, "CI").
       - name: Build
         run: scripts/package-ios.sh

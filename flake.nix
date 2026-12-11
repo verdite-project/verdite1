@@ -87,6 +87,7 @@
           vulkan-headers vulkan-memory-allocator vulkan-volk vk-bootstrap glslang vulkan-validation-layers
           libarchive # bsdtar opens the English patch's .rar
           gitleaks # secret scanning: scripts/check.sh and scripts/hooks/pre-commit
+          ccache # CI's compiler cache (.github/workflows/ci.yml)
           openssl ]; # DTLS and wss:// for online/client
         KF_ENGLISH_PATCH = "${englishDelta}";
         KF_LIBDATACHANNEL_SOURCE = "${libdatachannelSource}";
