@@ -297,11 +297,14 @@ on a fresh runner, so it keeps three things between runs:
   its hit rate after compiling.
 - **Android's OpenSSL**, keyed on `cmake/android_openssl.cmake` and the flake.
 
-`ci.yml`'s Linux and Mac builds keep ccache the same way (`.ccache`, at most 500 MB each), so a run
-compiles only what changed: before, each built everything again, 6 to 7.7 minutes of a 7 to 9 minute
-run (2026-12-10). A pull request starts from `main`'s cache. CMake's launchers come from the
-environment. The iOS build is not cached: of its 8.5 minutes, 5.6 were CMake's configure, where the
-Xcode generator runs each of SDL's feature checks as an Xcode build of its own, and Xcode ignores
-CMake's launchers anyway.
+`ci.yml`'s three builds keep ccache the same way (`.ccache`, at most 500 MB each), so a run compiles
+only what changed: before, each built everything again, 6 to 8.5 minutes of a 7 to 10 minute run
+(2026-12-10). A pull request starts from `main`'s cache. CMake's launchers come from the environment.
+
+CI builds iOS with Ninja (the `ios-ci` preset), not Xcode as `package-ios.sh` does: 5.6 of the Xcode
+build's 8.5 minutes were CMake's configure, where the Xcode generator runs each of SDL's feature
+checks as an Xcode build of its own, and Xcode ignores CMake's launchers. The Ninja build compiles and
+links the same code for the same device; it has no icons (Xcode's asset catalog) and is not packaged,
+so the Xcode project itself is checked only by `release.yml`.
 
 What is left is the android nix shell's download (about three minutes) and Gradle.

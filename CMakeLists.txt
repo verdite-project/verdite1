@@ -297,9 +297,9 @@ file(GLOB_RECURSE KF_RAW_HEADERS CONFIGURE_DEPENDS ${KF_SRC}/include/kf/*.h)
 find_program(KF_HOST_CLANG NAMES clang++ REQUIRED)
 set(KF_RAW_OUT ${CMAKE_BINARY_DIR}/generated)
 set(KF_RAW_COMMANDS ${CMAKE_BINARY_DIR}/compile_commands.json)
-if(KF_IOS AND CMAKE_GENERATOR STREQUAL "Xcode")
-  # Xcode has no compilation database. The generator only needs the host parser's
-  # include paths for the patched game headers, independent of the target SDK.
+if(KF_IOS)
+  # Xcode has no compilation database, and the generator parses with the host's clang: it only
+  # needs the patched game headers' include paths, independent of the target SDK.
   set(KF_RAW_COMMANDS ${CMAKE_BINARY_DIR}/raw_compile_commands.json)
   file(GENERATE OUTPUT ${KF_RAW_COMMANDS} CONTENT
     "[{\"directory\":\"${CMAKE_SOURCE_DIR}\",\"file\":\"${CMAKE_SOURCE_DIR}/port/ext/mods.cpp\",\"arguments\":[\"${KF_HOST_CLANG}\",\"-std=c++20\",\"-I\",\"${CMAKE_SOURCE_DIR}/port/include\",\"-I\",\"${KF_SRC}/include\",\"-I\",\"${CMAKE_SOURCE_DIR}/libverdite/include\"]}]")
@@ -584,8 +584,11 @@ target_link_libraries(verdite1 PRIVATE kf_host)
 target_compile_definitions(verdite1 PRIVATE KF_VERSION="${PROJECT_VERSION}")
 target_compile_options(verdite1 PRIVATE -Wall -Wextra)
 if(KF_IOS)
-  target_sources(verdite1 PRIVATE ios/Assets.xcassets)
-  set_source_files_properties(ios/Assets.xcassets PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+  if(CMAKE_GENERATOR STREQUAL "Xcode")
+    # The icons, compiled by Xcode's actool; the ios-ci preset's Ninja build goes without.
+    target_sources(verdite1 PRIVATE ios/Assets.xcassets)
+    set_source_files_properties(ios/Assets.xcassets PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+  endif()
   set_target_properties(verdite1 PROPERTIES
     MACOSX_BUNDLE TRUE OUTPUT_NAME Verdite1
     MACOSX_BUNDLE_INFO_PLIST "${CMAKE_SOURCE_DIR}/ios/Info.plist.in"

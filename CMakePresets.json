@@ -89,6 +89,13 @@
         "CMAKE_CONFIGURATION_TYPES": "Release",
         "CMAKE_BUILD_TYPE": "Release"
       }
+    },
+    {
+      "name": "ios-ci",
+      "displayName": "iOS device, built by Ninja (CI's check; packages are Xcode's)",
+      "inherits": "ios-device",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/ios-ci"
     }
   ],
   "buildPresets": [
@@ -119,6 +126,10 @@
     {
       "name": "macos",
       "configurePreset": "macos"
+    },
+    {
+      "name": "ios-ci",
+      "configurePreset": "ios-ci"
     }
   ],
   "testPresets": [

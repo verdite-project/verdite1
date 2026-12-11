@@ -106,9 +106,18 @@ jobs:
           fetch-depth: 0
           submodules: true
 
-      - name: Install the shader compiler
-        run: brew install glslang
+      - name: Install the build tools
+        run: brew install ninja glslang ccache
 
-      # Not cached: most of its time is CMake's Xcode configure (docs/PACKAGING.md, "CI").
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-ci-ios-${{ github.sha }}
+          restore-keys: ccache-ci-ios-
+
+      # Built by Ninja, not Xcode (docs/PACKAGING.md, "CI"): release.yml makes the .ipa with Xcode.
       - name: Build
-        run: scripts/package-ios.sh
+        run: |
+          cmake --preset ios-ci -DKF_RELEASE=ON -DKF_ENGLISH_PATCH=/nonexistent
+          cmake --build --preset ios-ci
+          ccache --show-stats
