@@ -81,6 +81,7 @@ struct DepthCue {
     float slope = 0;                     // render_fog_slope
     float projection_distance = 200;     // H
     std::array<float, 3> far_color{};    // in the vertex colours' units
+    float reach = 1;                     // Projection::reach: the fog starts this many times as far
 };
 
 // The fixed-function state a run of triangles shares (one pipeline in Vulkan).

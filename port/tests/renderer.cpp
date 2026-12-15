@@ -861,3 +861,48 @@ TEST_CASE("place model: a 32-bit offset matches the 16-bit one and goes past it"
     CHECK(wide.t[2] == (std::int64_t(3547) * 72000 >> 12) + 12);
     CHECK(wide.t[0] == (std::int64_t(-2048) * 72000 >> 12) + 5);
 }
+
+namespace {
+constexpr MATRIX unturned_at(s32 x, s32 y, s32 z) {
+    return {{{{4096, 0, 0}, {0, 4096, 0}, {0, 0, 4096}}}, {x, y, z}};
+}
+
+Projection reaching(float reach) {
+    Projection projection;
+    projection.reach = reach;
+    return projection;
+}
+} // namespace
+
+TEST_CASE("project: a longer reach changes nothing within the console's range but the fog") {
+    const Projection original = reaching(1), longer = reaching(3);
+    for (const s32 z : {-500, 0, 40, 2000, 24000, 32767, 65535}) {
+        const MATRIX model = unturned_at(-9000, 1200, z);
+        const ProjectedPoint a = render_project_point(model, original, {0, 0, 0, 0});
+        const ProjectedPoint b = render_project_point(model, longer, {0, 0, 0, 0});
+        CHECK(a.x == b.x);
+        CHECK(a.y == b.y);
+        CHECK(a.depth == b.depth);
+        CHECK(a.fx == b.fx);
+    }
+}
+
+TEST_CASE("project: with a longer reach far points keep their depth order and their place") {
+    const Projection projection = reaching(3);
+    s32 nearer = 0;
+    for (const s32 z : {30000, 34000, 64000, 66000, 70000, 74000}) {
+        // 45 degrees to the side: past 16 bits sideways as well as ahead.
+        const ProjectedPoint point = render_project_point(unturned_at(z, 0, z), projection, {0, 0, 0, 0});
+        CHECK(point.depth == z);
+        CHECK(point.depth > nearer);
+        CHECK(std::abs(point.x - (projection.center_x + projection.distance)) <= 1);
+        CHECK(point.fx == doctest::Approx(projection.center_x + projection.distance));
+        nearer = point.depth;
+    }
+}
+
+TEST_CASE("project: the original reach holds depth and offsets to 16 bits") {
+    const ProjectedPoint point = render_project_point(unturned_at(70000, 0, 70000), reaching(1), {0, 0, 0, 0});
+    CHECK(point.depth == 65535);
+    CHECK(point.x == 160 + 99);   // 32767 x 200 / 65535, rounded down as the console does
+}

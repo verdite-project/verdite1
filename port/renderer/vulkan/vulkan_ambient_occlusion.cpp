@@ -21,8 +21,9 @@ struct OcclusionConstants {
     float projection_distance;
     float strength;
     uint32_t samples;
+    float max_depth;
 };
-static_assert(sizeof(OcclusionConstants) == 36);
+static_assert(sizeof(OcclusionConstants) == 40);
 
 // Occlusion pixels per game pixel on a side, never finer than the target.
 int pixels_per_game_pixel(OcclusionQuality quality, int scale) {
@@ -33,6 +34,9 @@ int pixels_per_game_pixel(OcclusionQuality quality, int scale) {
     }
     return 1;
 }
+
+// The camera depth the game's fog has the picture by, at the original draw distance.
+constexpr float original_max_depth = 24000;
 
 uint32_t samples_for(OcclusionQuality quality) { return quality == OcclusionQuality::Low ? 8 : 16; }
 
@@ -216,7 +220,7 @@ void AmbientOcclusion::draw_pass(VkCommandBuffer commands, VkPipeline pipeline, 
                VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 }
 
-void AmbientOcclusion::record(VkCommandBuffer commands, const DrawConstants &constants, float strength) {
+void AmbientOcclusion::record(VkCommandBuffer commands, const DrawConstants &constants, float strength, float reach) {
     if (!blurred_)
         return;
     const ImageShape &shape = occlusion_.shape();
@@ -227,6 +231,7 @@ void AmbientOcclusion::record(VkCommandBuffer commands, const DrawConstants &con
     occlusion.projection_distance = constants.projection_distance;
     occlusion.strength = judged_strength * std::clamp(strength, 0.0f, 2.0f);
     occlusion.samples = samples_for(quality_);
+    occlusion.max_depth = original_max_depth * reach;
     draw_pass(commands, occlusion_pipeline_, occlusion_inputs_, occlusion_, occlusion_framebuffer_,
               VK_IMAGE_LAYOUT_UNDEFINED, std::as_bytes(std::span(&occlusion, 1)));
     draw_pass(commands, blur_pipeline_, blur_inputs_, blurred_, blurred_framebuffer_,

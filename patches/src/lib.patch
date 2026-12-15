@@ -1,3 +1,25 @@
+diff --git a/src/lib/floor_item.cpp b/src/lib/floor_item.cpp
+index 239d6f23391ce03218698c6c2af63fb871758792..9570ca87ce5ec288e805195f090728b5cf2fc0f4 100644
+--- a/src/lib/floor_item.cpp
++++ b/src/lib/floor_item.cpp
+@@ -65,7 +65,7 @@ void item_load_floor_placements(KfFloorItemStorage storage, const KfMapGrid &hei
+ void render_floor_item(const KfRenderState &view, std::span<KfSpriteQuad> sprites,
+     KfSpriteEnqueue enqueue_sprite, KfFloorItem *item, const MATRIX *lights)
+ {
+-    SVECTOR screen;
++    VECTOR screen; // PC fix: 32 bits, as the draw distance passes 16 and far flames showed elsewhere
+     MATRIX model;
+     KfFloorItemFacing facing;
+     s16 depth_bias;
+@@ -73,7 +73,7 @@ void render_floor_item(const KfRenderState &view, std::span<KfSpriteQuad> sprite
+     screen = VECTOR{
+         item->position_x - view.view_position.vx,
+         item->position_y - view.view_position.vy,
+-        item->position_z - view.view_position.vz}.narrowed();
++        item->position_z - view.view_position.vz};
+     kf::render_place_model(model, view.view_matrix, screen);
+     facing = item->facing;
+     if (facing != KF_FLOOR_ITEM_FACING_BILLBOARD) {
 diff --git a/src/lib/random.cpp b/src/lib/random.cpp
 index a611fa86e9e996156a45042722cec3a61331a22d..999f657bb9ae84fa9239970d3516984d1eb20df6 100644
 --- a/src/lib/random.cpp

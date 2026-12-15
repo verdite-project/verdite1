@@ -688,7 +688,7 @@ DrawConstants VulkanBackend::draw_constants(const FrameView &view) const {
 void VulkanBackend::measure_occlusion(VkCommandBuffer commands, const DrawConstants &constants, const FrameSlot &slot) {
     const SurfaceFrame frame{vertices_ ? vertices_.buffer() : VK_NULL_HANDLE, runs_, slot.descriptors, constants};
     surfaces_->record(commands, frame);
-    occlusion_->record(commands, constants, options_.ambient_occlusion);
+    occlusion_->record(commands, constants, options_.ambient_occlusion, cue_.reach);
 }
 
 void VulkanBackend::draw_world(VkCommandBuffer commands, const FrameView &view, const FrameSlot &slot) {

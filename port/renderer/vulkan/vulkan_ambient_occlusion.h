@@ -50,8 +50,9 @@ public:
     [[nodiscard]] bool fit(const GpuImage &surfaces, int logical_width, int scale, OcclusionQuality quality);
     // Records both passes, outside any rendering, after the surfaces were
     // drawn. constants: as the world pass draws; strength: 0..2, 1 is Verdite's
-    // judged look.
-    void record(VkCommandBuffer commands, const DrawConstants &constants, float strength);
+    // judged look. reach: how many times the original's distance to measure
+    // out to (DepthCue::reach).
+    void record(VkCommandBuffer commands, const DrawConstants &constants, float strength, float reach);
 
 private:
     [[nodiscard]] GpuImage make_unoccluded_image(uint32_t width, uint32_t height) const;

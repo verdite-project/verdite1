@@ -12,13 +12,13 @@ layout(push_constant) uniform OcclusionConstants {
     float projection_distance;
     float strength;             // how dark full occlusion goes
     uint samples;
+    float max_depth;            // the game's fog has the picture by here
 } constants;
 
 layout(location = 0) out vec2 out_occlusion;   // light left, camera depth
 
 const float radius = 512.0;        // world units: a quarter of a floor tile
 const float bias = 0.08;           // a cosine: samples this near the surface's plane are the surface
-const float max_depth = 24000.0;   // the game's fog has the picture by here
 const float golden_angle = 2.39996323;
 const float turn = 6.28318531;
 
@@ -36,7 +36,7 @@ void main() {
     vec2 uv = gl_FragCoord.xy / constants.size;
     vec4 surface = surface_at(uv);
     float z = surface.w;
-    if (z <= 0.0 || z > max_depth || dot(surface.xyz, surface.xyz) < 0.25) {
+    if (z <= 0.0 || z > constants.max_depth || dot(surface.xyz, surface.xyz) < 0.25) {
         out_occlusion = vec2(1.0, z);
         return;
     }

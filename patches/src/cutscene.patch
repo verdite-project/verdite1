@@ -283,13 +283,15 @@ index 0bbeb961b5c6ce038cfd3612d63e1dce776040dd..4c5721caa5977c21754878cedd528898
  
      transition_position = {
 diff --git a/src/cutscene/render.cpp b/src/cutscene/render.cpp
-index 9fd3331f75a261bfdede047ae7677ef281315b44..b2c435ed951247543e94c24cf16dfe773e03f7ab 100644
+index 9fd3331f75a261bfdede047ae7677ef281315b44..051bf75c521121f05a4e7ff6e5cc964fff715f96 100644
 --- a/src/cutscene/render.cpp
 +++ b/src/cutscene/render.cpp
-@@ -17,6 +17,12 @@ void cutscene_tmd_project_vertices(s32 count, const MATRIX *model, const kf::Pro
+@@ -16,7 +16,13 @@ void cutscene_tmd_project_vertices(s32 count, const MATRIX *model, const kf::Pro
+         const auto point = kf::render_project_point(*model, projection, *vertex);
          projected->position = {point.x, point.y};
          projected->p2 = point.fog << open_graphics_runtime.tmd_projection_shift;
-         projected->sz = point.depth;
+-        projected->sz = point.depth;
++        projected->sz = static_cast<s16>(point.depth); // PC fix: the width the opening was made for
 +        projected->fx = point.fx;
 +        projected->fy = point.fy;
 +        projected->w = point.w;
@@ -299,10 +301,12 @@ index 9fd3331f75a261bfdede047ae7677ef281315b44..b2c435ed951247543e94c24cf16dfe77
          projected++;
          vertex++;
      }
-@@ -34,6 +40,12 @@ void tmd_project_vertices_perspective_right(s32 count, const MATRIX *model, cons
+@@ -33,7 +39,13 @@ void tmd_project_vertices_perspective_right(s32 count, const MATRIX *model, cons
+         const auto point = kf::render_project_point(*model, projection, *vertex);
          out->position = {point.x, point.y};
          out->p2 = point.fog >> open_graphics_runtime.tmd_projection_shift;
-         out->sz = point.depth;
+-        out->sz = point.depth;
++        out->sz = static_cast<s16>(point.depth); // PC fix: the width the opening was made for
 +        out->fx = point.fx;
 +        out->fy = point.fy;
 +        out->w = point.w;

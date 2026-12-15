@@ -55,6 +55,7 @@ DepthCue depth_cue(const std::optional<CameraPose> &camera) {
     cue.world = true;
     cue.slope = static_cast<float>(render_fog_slope(camera->projection));
     cue.projection_distance = static_cast<float>(camera->projection.distance);
+    cue.reach = camera->projection.reach;
     const LightColor &fog = camera->fog_color;
     cue.far_color = {static_cast<float>(fog.r), static_cast<float>(fog.g), static_cast<float>(fog.b)};
     return cue;

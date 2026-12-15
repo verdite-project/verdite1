@@ -13,6 +13,9 @@ constexpr unsigned projection_fraction_bits = 16;
 constexpr unsigned depth_cue_fraction_bits = 12;
 constexpr s32 depth_cue_unity = 4096;
 constexpr s32 depth_max = 65535;
+// With a longer reach: past the farthest cell drawn (36 cells, 72000), and short of the end of the
+// world's ordering table (KF_WORLD_ORDERING_TABLE_LENGTH, 131072) by more than any depth bias.
+constexpr s32 far_depth_max = 120000;
 constexpr s32 camera_component_min = -32768;
 constexpr s32 camera_component_max = 32767;
 constexpr s32 screen_coordinate_min = -1024;
@@ -29,8 +32,12 @@ constexpr u32 projection_rounding_q16 = 0x8000;
 constexpr u32 fog_distance_coefficient = 320u;
 }
 
-static u32 projection_scale_q16(u16 distance, u16 depth)
+static u32 projection_scale_q16(u16 distance, u32 far_depth)
 {
+    // Past the console's depths there is no original reciprocal to match.
+    if (far_depth > u32(depth_max))
+        return ((u32(distance) << projection_fraction_bits) + far_depth / 2) / far_depth;
+    const u16 depth = static_cast<u16>(far_depth);
     constexpr u32 maximum_scale = 0x1ffff;
     if (u32(distance) >= u32(depth) * 2)
         return maximum_scale;
@@ -98,22 +105,24 @@ s32 render_fog_slope(const Projection &projection)
     // coefficient; the caller applies the same Q16 scale used for screen X/Y.
     const s32 fog_numerator = static_cast<s32>(static_cast<u32>(projection.fog_near) * (0u - fog_distance_coefficient));
     const s16 slope = static_cast<s16>(fog_numerator / Projection::fog_reference_distance);
-    if (projection.fog_reach == 1.0f)
+    if (projection.reach == 1.0f)
         return slope;
     // The cue reaches a level at a depth in proportion to the slope; a longer reach passes 16 bits.
-    return static_cast<s32>(std::lround(slope * static_cast<double>(projection.fog_reach)));
+    return static_cast<s32>(std::lround(slope * static_cast<double>(projection.reach)));
 }
 
 ProjectedPoint render_project_point(const MATRIX &model, const Projection &projection,
     const SVECTOR &point)
 {
     const VECTOR camera = render_transform_point(model, point);
-    const u16 depth = static_cast<u16>(std::clamp(camera.vz, 0, depth_max));
-    const u32 scale = projection_scale_q16(projection.distance, depth);
-    const auto screen = [scale](s32 value, s32 center) {
+    const bool far = projection.reach > 1.0f;
+    const s32 depth = std::clamp(camera.vz, 0, far ? far_depth_max : depth_max);
+    const u32 scale = projection_scale_q16(projection.distance, static_cast<u32>(depth));
+    const s32 offset_min = far ? -far_depth_max : camera_component_min, offset_max = far ? far_depth_max : camera_component_max;
+    const auto screen = [scale, offset_min, offset_max](s32 value, s32 center) {
         const s32 offset_q16 = static_cast<s32>(static_cast<u32>(center) << projection_fraction_bits);
         const std::int64_t position_q16 =
-            std::int64_t(std::clamp(value, camera_component_min, camera_component_max)) * scale + offset_q16;
+            std::int64_t(std::clamp(value, offset_min, offset_max)) * scale + offset_q16;
         return static_cast<s16>(std::clamp<std::int64_t>(position_q16 >> projection_fraction_bits, screen_coordinate_min, screen_coordinate_max));
     };
     const std::int64_t fog_q12 = (std::int64_t(scale) * render_fog_slope(projection) + depth_cue_bias) >> depth_cue_fraction_bits;
