@@ -322,13 +322,31 @@ index 409f754f70e62a872b0541ff3bf4e6f1dac63f9d..ad18685d1019e0124d6d090f277f4649
  inline void render_face_rectangle(kf::DrawFace *face, s16 x, s16 y, s16 right, s16 bottom)
  {
      face->shape = kf::FaceShape::Quad;
+diff --git a/include/kf/lib/render_types.h b/include/kf/lib/render_types.h
+index bf0afc4d8d81d41c01c0986a212c78ce8c5eae30..73cacfcd9f4d4f8537e8bbce81c9f5b6cefc974d 100644
+--- a/include/kf/lib/render_types.h
++++ b/include/kf/lib/render_types.h
+@@ -43,6 +43,10 @@ enum {
+     KF_DISPLAY_BUFFER_COUNT = 2,
+     KF_ORDERING_TABLE_LENGTH = 0x4000,
+     KF_ORDERING_TABLE_INDEX_MASK = KF_ORDERING_TABLE_LENGTH - 1,
++    // PC extension (draw distance): the game's world sorts in a table twice as long. The
++    // original's ends 32 cells away, where far faces were dropped or wrapped round to the front.
++    KF_WORLD_ORDERING_TABLE_LENGTH = 2 * KF_ORDERING_TABLE_LENGTH,
++    KF_WORLD_ORDERING_TABLE_INDEX_MASK = KF_WORLD_ORDERING_TABLE_LENGTH - 1,
+     KF_SCENE_MIN_OT_DEPTH = 5,
+     KF_MAP_OT_DEPTH_BIAS = 200,
+     KF_GTE_DEPTH_TO_OT_SHIFT = 2,
 diff --git a/include/kf/lib/tmd.h b/include/kf/lib/tmd.h
-index cabe113c09e6e3b922e70e05907b445c9c9cf2ae..0c9c81ce7275bdd6732f2add984efffc00e3c17f 100644
+index cabe113c09e6e3b922e70e05907b445c9c9cf2ae..8ea9aa46312791bb5fb08c0380e7480f358c03c0 100644
 --- a/include/kf/lib/tmd.h
 +++ b/include/kf/lib/tmd.h
-@@ -126,6 +126,16 @@ typedef struct KfScreenVertex {
+@@ -124,8 +124,18 @@ inline u32 tmd_read_word(const u8 *bytes)
+ 
+ typedef struct KfScreenVertex {
      DVECTOR position;
-     s16 sz;
+-    s16 sz;
++    s32 sz; // PC fix: 32 bits, as the draw distance passes 16 and far faces sorted as the nearest
      s16 p2;
 +    // PC extension (see kf::ProjectedPoint): sub-pixel position and camera depth.
 +    // w = 0 marks orthographic vertices, which are drawn without perspective.

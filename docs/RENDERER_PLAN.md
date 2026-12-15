@@ -120,8 +120,31 @@ work is rendering, not reverse engineering.
 | per-pixel lighting, distance fog | port the game's own lighting and depth-cue routines, named in the decomp, into the shader with the game's parameters: the original look, evaluated per pixel. Both done on Vulkan (2026-10-24), below |
 | AO with geometry normals | done on Vulkan (2026-10-23), below |
 | mipmaps, anisotropic, mip sharing | decode each texture page and palette to RGBA textures; watch textures the game rewrites in video memory (animated textures, palette changes), which need invalidating |
-| render distance with fade, widened cull | the cell loop and stencils as parameters; keep **render reach separate from logic reach**, so enemy activation and events do not move Draw distance done (2026-12-07, issue #22): Graphics > Distance > *Draw distance*, x1 to x3 (`display.draw_distance`, 1 by default and in Classic mode). The fog starts that many times as far (`Projection::fog_reach`, scaling `render_fog_slope`, which then passes 16 bits) and `render_widen_cell_window` draws the distant mesh of every cell within that many times the windows' reach (12 cells), on the side the yaw window looks to, a circle cut at the camera; cells behind stay the windows' own. The fog at the edge of what is drawn stays what it was (68%). Only the game's frame sets the reach, so the opening keeps its fog. Only drawing reaches farther: actors wake as before. Cost measured headless in turbo on one busy core: about 1.2 ms an update at x1, 3.7 at x2, 6 at x3. How it looks is the user's call |
+| render distance with fade, widened cull | the cell loop and stencils as parameters; keep **render reach separate from logic reach**, so enemy activation and events do not move Draw distance done (2026-12-07, issue #22): Graphics > Distance > *Draw distance*, x1 to x3 (`display.draw_distance`, 1 by default and in Classic mode). The fog starts that many times as far (`Projection::reach`, scaling `render_fog_slope`, which then passes 16 bits) and `render_widen_cell_window` draws the distant mesh of every cell within that many times the windows' reach (12 cells), on the side the yaw window looks to, a circle cut at the camera; cells behind stay the windows' own. The fog at the edge of what is drawn stays what it was (68%). Only the game's frame sets the reach, so the opening keeps its fog. Only drawing reaches farther: actors wake as before. Cost measured headless in turbo on one busy core: about 1.2 ms an update at x1, 3.7 at x2, 6 at x3. How it looks is the user's call |
 | widescreen HUD, menus, tints | laid out at the source, not stretched afterwards |
+
+### Drawing past the console's range
+
+The original draws 12 cells (24,000 units) and keeps depths, offsets and the sort in 16 bits or less.
+A longer draw distance passes each of those limits, and each showed (issue #38, 2026-12-15):
+
+| limit | passed at | what showed | now |
+|---|---|---|---|
+| a corner's sort depth, `s16` | 16 cells | far faces sorted as the nearest, over walls; far models lost faces | `KfScreenVertex::sz` is 32 bits |
+| a billboard's offset from the view, `s16` | 16 cells | far flames drawn somewhere else | `render_floor_item` (and the other players) place with a `VECTOR` |
+| the projection's depth, 65535 | 32 cells | all depths past it equal | `Projection::reach` past 1 lifts it, and the offsets' 16 bits |
+| the ordering table, 0x4000 | 32 cells | map cells dropped, models and billboards wrapped to the front | the game's world sorts in `KF_WORLD_ORDERING_TABLE_LENGTH`, twice as long |
+| ambient occlusion's end, 24,000 | 12 cells | a line past which corners lost their shade | moves with the reach (`DepthCue::reach`) |
+| the square some creatures are drawn in | 12 cells | they appeared late | past it, drawn where their cell is |
+
+The opening keeps the console's widths. Something new that places or sorts a thing in the world must hold
+about 74,000 units: no `narrowed()` on an offset from the view, and the world's table, not the original's.
+
+Checked offscreen by drawing the same update with the depth buffer off and on, which agree except where
+the order is wrong: 76 spots over the five floors, at x1, x2 and x3. Pixels that differ, mean and worst
+spot: 0.16% and 2.0% at x1 (the original's own ordering; the worst is inside a creature); at x3 0.75%
+and 5.4% before, 0.17% and 2.0% after. With *Polygon wiggle* on, faces carry no depth to compare with.
+At x1 and in the opening the pictures are the same, byte for byte, as before the change.
 
 ### Smoothing: what is carried between updates
 
