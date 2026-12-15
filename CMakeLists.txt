@@ -556,7 +556,7 @@ target_link_libraries(kf_vulkan PUBLIC kf_vulkan_libraries kf_frontend SDL3::SDL
 target_compile_options(kf_vulkan PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
 add_library(kf_host STATIC port/platform/host.cpp port/platform/agent.cpp port/platform/fuzz.cpp port/platform/saves.cpp port/platform/language_runtime.cpp
-  port/platform/automap.cpp port/platform/screen.cpp port/platform/analog.cpp port/platform/enemy_turn.cpp port/platform/update_phase.cpp port/platform/menu_pointer.cpp port/platform/touch.cpp ${KF_SRC}/src/audio/sound.cpp port/renderer/frontend.cpp port/renderer/null_backend.cpp)
+  port/platform/automap.cpp port/platform/screen.cpp port/platform/analog.cpp port/platform/enemy_turn.cpp port/platform/update_phase.cpp port/platform/frame_schedule.cpp port/platform/menu_pointer.cpp port/platform/touch.cpp ${KF_SRC}/src/audio/sound.cpp port/renderer/frontend.cpp port/renderer/null_backend.cpp)
 target_sources(kf_host PRIVATE port/platform/crash.cpp port/platform/logcat.cpp)
 target_include_directories(kf_host PUBLIC ${KF_INCLUDES} PRIVATE "${CMAKE_BINARY_DIR}/generated")
 target_link_libraries(kf_host PUBLIC kf_support kf_frontend kf_vulkan SDL3::SDL3 kf_ext verdite)
@@ -725,7 +725,7 @@ endif()
 
 # port/'s tests: the parts that run without a window or GPU.
 if(doctest_FOUND)
-  add_executable(kf_port_tests port/tests/main.cpp port/tests/controls.cpp port/tests/bindings.cpp port/tests/renderer.cpp port/tests/enemy_turn.cpp port/platform/enemy_turn.cpp port/tests/update_phase.cpp port/platform/update_phase.cpp port/tests/death_reload.cpp port/ext/death_reload_rule.cpp
+  add_executable(kf_port_tests port/tests/main.cpp port/tests/controls.cpp port/tests/bindings.cpp port/tests/renderer.cpp port/tests/enemy_turn.cpp port/platform/enemy_turn.cpp port/tests/update_phase.cpp port/platform/update_phase.cpp port/tests/frame_schedule.cpp port/platform/frame_schedule.cpp port/tests/death_reload.cpp port/ext/death_reload_rule.cpp
     port/tests/creature_feedback.cpp port/ext/creature_feedback_rule.cpp
     port/tests/corner_occlusion.cpp port/ext/corner_occlusion.cpp
     port/tests/setting_rows.cpp port/ext/setting_rows.cpp
