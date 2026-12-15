@@ -185,7 +185,11 @@ and textures.
 
 The frames shown between updates come on a fixed schedule: each is due one
 period after the last was due, not after it was drawn, so a late one does not
-push the rest back. Two things held the game thread long enough to make frames
+push the rest back (`frame_schedule.h`). A frame shown before it is due leaves
+the schedule alone: while a mod or the overlay holds the game its clock stops,
+and each frame drawn then once put the next one a period further off, so after
+the full map closed nothing was shown for about as long as it had been open
+(issue #39). Two things held the game thread long enough to make frames
 late, both growing with the draw distance:
 
 - **Batching an update** (`batch_faces`: sorting and packing its faces) took

@@ -10,6 +10,7 @@
 #include <kf/platform/enemy_turn.h>
 #include <kf/platform/menu_pointer.h>
 #include <kf/platform/touch.h>
+#include <kf/platform/frame_schedule.h>
 #include <kf/platform/update_phase.h>
 #include <kf/platform/controls.h>
 #include <kf/platform/bindings.h>
@@ -1131,7 +1132,7 @@ struct FrontendOutput {
     bool smoothing_applied = false;    // requested, and the input context allows it
     std::optional<CameraPose> last_camera;
     bool world_frame = false;          // the last update had a camera
-    Uint64 next_present_ns = 0;
+    FrameSchedule schedule;
     std::vector<GameLight> lights;
 };
 FrontendOutput frontend_output;
@@ -1233,7 +1234,7 @@ static bool frontend_wants_frames() {
     return frontend_output.world_frame && frontend_output.smoothing_applied && !host.paused;
 }
 
-static Uint64 frontend_next_present_ns() { return frontend_output.next_present_ns; }
+static Uint64 frontend_next_present_ns() { return frontend_output.schedule.due_ns(); }
 
 static void frontend_present(Uint64 now) {
     int width = 0, height = 0;
@@ -1248,11 +1249,7 @@ static void frontend_present(Uint64 now) {
 #if KF_EXT
     capture_picture_if_requested();
 #endif
-    // The next frame is due one period after this one was due, so a late frame does not push the rest back.
-    const Uint64 period = smooth_frame_period_ns();
-    frontend_output.next_present_ns += period;
-    if (frontend_output.next_present_ns <= now)
-        frontend_output.next_present_ns = now + period;
+    frontend_output.schedule.frame_shown(now, smooth_frame_period_ns());
 }
 
 static void frontend_submit(const FaceList *faces) {
