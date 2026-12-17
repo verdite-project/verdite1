@@ -273,3 +273,11 @@ TEST_CASE("a rule outside its choices, or an unknown reason, is not a message") 
     away.back() = 2;
     CHECK_FALSE(coop_message_decode(away).has_value());
 }
+
+TEST_CASE("a story is sent as it is, and one naming a flag there is not is not a message") {
+    const CoopStory story = coop_story_with(coop_story_with({}, CoopStoryFlag::FairyArrived), CoopStoryFlag::BossDefeated);
+    CHECK(round_trip(CoopStoryHeld{story}).story == story);
+    auto held = encoded(CoopStoryHeld{story});
+    held.back() = 0x80;   // the high byte: a flag past CoopStoryFlag::Count
+    CHECK_FALSE(coop_message_decode(held).has_value());
+}

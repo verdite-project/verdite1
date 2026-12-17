@@ -815,11 +815,12 @@ bool from_before_wipe(CoopPlayerId from) {
     return life != coop.lives.end() && life->second < coop.life;
 }
 
-// Whether a message is about who runs which floor (coop_floor_play.h), from any player.
+// Whether a message is about who runs which floor or the story (coop_floor_play.h), from any player.
 bool floor_message(const CoopMessage &message) {
     return std::holds_alternative<CoopFloorAt>(message) || std::holds_alternative<CoopFloorOrders>(message)
         || std::holds_alternative<CoopFloorRecord>(message) || std::holds_alternative<CoopFloorSnapshot>(message)
-        || std::holds_alternative<CoopFloorTaken>(message) || std::holds_alternative<CoopFloorWrites>(message);
+        || std::holds_alternative<CoopFloorTaken>(message) || std::holds_alternative<CoopFloorWrites>(message)
+        || std::holds_alternative<CoopStoryHeld>(message);
 }
 
 // What the others in the room wear: the host's party, or a guest's last word from the host.

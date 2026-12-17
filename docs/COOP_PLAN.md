@@ -189,8 +189,9 @@ a floor that ignores them. So authority is split by what causes a thing, not by 
   ends, and the last save, a copy of the whole coop world (every character and the world) taken
   when anyone saves at a save point. A wipe loads the last save; nothing else does.
 - **The coop save is the host's, and only the host's.** The floor's owner is the only writer of
-  that floor's world records and script flags; a triggering player's world changes reach them
-  through it. Every write, and every guest's character, goes to the host, and is kept when the
+  that floor's world records; a triggering player's world changes reach them through it. The
+  story flags are the exception: any floor may raise one, so they go through the host on their own
+  (The story is the world's). Every write, and every guest's character, goes to the host, and is kept when the
   host acknowledges it. A guest is sent what it needs (its slot, the records of the floor it
   loads) and keeps nothing but an export of its character. When the host drops, the room ends
   and the guests lose only what the host had not yet acknowledged, a second or so; there is
@@ -783,6 +784,35 @@ Not yet:
   file static in `effect_update.cpp`), a boss fight's scripted loops, and a floor held by a menu or
   dialogue. Not driven in a room: a boss fight, the floor-4 transform, floor 5's variants.
 
+## The story is the world's
+
+A story flag is often raised on one floor and read on another: the fairy freed on floor 2 sets
+floor 5's `character_arrived`, which floor 5 reads as it loads; the Moonlight Sword's
+`weapon_transformed` is raised on floor 5 and unseals doors on floors 1 to 3; `revival_enabled`
+is read by a death on any floor, `boss_defeat` by the ending on floors 1 and 5. A floor's record
+carries only its own floor's flags, so before 2026-12-16 a flag raised on another floor never
+left the machine that raised it, and a floor-5 record taken before the fairy was freed put her flag
+back down on whoever loaded it: she never came to floor 5 in a room that had been there first.
+
+- **One channel for the story** (`port/ext/coop_story.h`, `coop_floor_story`,
+  `coop_floor_raise_story`): every flag of floors 1 and 5 is a bit of one set, raised only. Between
+  updates each machine compares the set its world holds with what it has told; a guest tells the
+  host, the host tells everyone the whole set whenever it grows (`CoopStoryHeld`). A machine
+  hearing one raises what it lacks, with what loading the floor would apply for it when the floor
+  it changes is loaded: floor 1's passage and woken actor, the fairy waiting, the doors unsealed,
+  the boss's encounter. A record or a write never lowers a flag either: what it brings is the
+  union with the world's.
+- **A new flag is a row:** a flag one floor raises and another reads is a `CoopStoryFlag` and a
+  row in `coop_floor.cpp`'s `story_rows` (where the world keeps it, what raising it does to a
+  loaded floor). Floor 3's map-piece count is not one: each machine counts what its own objects
+  reveal, and it is read only on floor 3.
+- **A lost fairy is mended:** only her transfer disables floor 2's reveal event, so a world whose
+  floor-2 record has it disabled counts her as arrived, which mends coop worlds saved before this.
+- **Checked** (`scripts/coop_story.py`, 10 checks, three headless instances on a local service):
+  the party on floor 5 before she is freed, a guest frees her on floor 2, and she waits at once on
+  the host's floor 5 with no reload, for the guest coming back, and after the host walks off; a
+  world with her gone from floor 2 and her flag down has her waiting on floor 5.
+
 ## Hits across machines
 
 Order's sixth step, done 2026-10-27 (`port/ext/coop_hits.h`, the messages in `coop_message.h`).
@@ -1204,3 +1234,4 @@ walls are fixed (Death, Multiplayer settings). So are the host's crown, the comp
 - 2026-11-04: messages on the ground are on for everyone in a coop room, so all have the Message Stone (Multiplayer settings).
 - 2026-11-04: the feed moved below the HUD, in smaller lettering, at most 3 lines for 3 seconds each (Not yet judged by eye).
 - 2026-11-04: the feed's lines are a queue: they leave one at a time, and a new line in a full queue replaces the oldest at once.
+- 2026-12-16: story flags raised on one floor and read on another never left the machine that raised them, so the fairy freed after the party had been to floor 5 never came; they are the world's now, through the host, raised only (The story is the world's).
