@@ -64,6 +64,7 @@ struct Floors {
     std::uint64_t record_sent_ms = 0;
     bool world_changed = false;
     bool reloading = false;
+    CoopStoryTold story_told;
     bool forge_snapshots = false;   // for tests: what this machine gives is damaged
 };
 Floors floors;
@@ -287,6 +288,35 @@ void put_in_held() {
     }
 }
 
+// ---- the story ----
+
+// The host takes a guest's story into its world, to tell everyone; a guest takes the host's.
+void hear_story(CoopPlayerId from, CoopStory story) {
+    if (from == floors.self || (!is_host() && from != floors.host))
+        return;
+    if (!is_host())
+        floors.story_told.known(story);
+    coop_floor_raise_story(story);
+}
+
+// Whatever floor a flag was raised on, every player's world gets it, through the host.
+void tell_story() {
+    if (!is_host() && floors.host == 0)
+        return;
+    const CoopStory held = coop_floor_story();
+    coop_floor_raise_story(held);   // the fairy, mended into a world that lost her
+    const auto told = floors.story_told.tell(held);
+    if (!told)
+        return;
+    if (!is_host()) {
+        send_to(floors.host, CoopStoryHeld{*told});
+        return;
+    }
+    floors.world_changed = true;
+    if (const auto bytes = coop_message_encode(CoopStoryHeld{*told}))
+        online_broadcast_control(*bytes);
+}
+
 void act_on_message(CoopPlayerId from, const CoopMessage &message) {
     if (is_host() && (std::holds_alternative<CoopFloorAt>(message) || std::holds_alternative<CoopFloorTaken>(message)
                       || std::holds_alternative<CoopFloorRecord>(message))) {
@@ -304,6 +334,8 @@ void act_on_message(CoopPlayerId from, const CoopMessage &message) {
     } else if (const auto *snapshot = std::get_if<CoopFloorSnapshot>(&message)) {
         if (from != floors.self)
             floors.held[from] = *snapshot;
+    } else if (const auto *held = std::get_if<CoopStoryHeld>(&message)) {
+        hear_story(from, held->story);
     } else if (const auto *writes = std::get_if<CoopFloorWrites>(&message)) {
         if (from == floors.self || writes->floor != floors.floor)
             return;
@@ -419,6 +451,7 @@ void coop_floors_between_updates() {
         }
     }
     put_in_held();   // one that came before this machine was on its floor
+    tell_story();
     send_record();
 }
 

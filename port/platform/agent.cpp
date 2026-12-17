@@ -12,6 +12,7 @@
 #include <kf/game/magic.h>
 #include <kf/lib/map_types.h>
 #include <kf/game/player.h>
+#include <kf/game/state.h>
 #include <kf/lib/item.h>
 #include <kf/lib/map.h>
 #include <kf/lib/map_data.h>
@@ -27,6 +28,7 @@
 #include <cstdlib>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace kf {
 namespace {
@@ -43,6 +45,8 @@ std::optional<int> warp_request;                // a floor, applied between upda
 std::optional<int> hurt_request;                // hp lost between updates, as poison takes it
 std::optional<std::size_t> take_request;        // an object slot emptied between updates, as a pickup does
 std::optional<std::size_t> hit_request;         // an actor slot struck between updates, as the sword does
+enum class FairyRequest { Free, Lost };
+std::optional<FairyRequest> fairy_request;      // floor 2's fairy gone between updates, freed or as an older build lost her
 bool cast_request = false;                      // a spell launched between updates, as the magic button does
 KfEffectKind cast_kind = KfEffectKind::KF_MAGIC_FIRE_BALL;
 
@@ -152,6 +156,40 @@ std::string do_object(verdite::AgentArgs args) {
         take_request = static_cast<std::size_t>(index);
     const auto id = kf_enum_encode<u8>(map_object_state.objects[static_cast<std::size_t>(index)].object_id);
     return verdite::json_ok("object", ",\"id\":" + std::to_string(id));
+}
+
+// The world's story flags (map.h's KfMapSavedWorld), and whether floor 5's fairy waits on the loaded floor.
+std::string do_story(verdite::AgentArgs args) {
+    if (!args.empty())
+        return verdite::json_error("story");
+    const auto &world = map_runtime_state.world_state;
+    const std::array<std::pair<const char *, bool>, 8> flags = {{
+        {"floor1_objects_removed", world.floor1.object_removal_stage == KF_MAP_TRIGGER_COMPLETE},
+        {"floor1_actor_woken", world.floor1.actor_activation_stage == KF_MAP_TRIGGER_COMPLETE},
+        {"floor1_passage_opened", world.floor1.passage_opened == KF_MAP_SCRIPT_SET},
+        {"floor1_revival_enabled", world.floor1.revival_enabled == KF_MAP_SCRIPT_SET},
+        {"fairy_arrived", world.floor5.character_arrived == KF_MAP_SCRIPT_SET},
+        {"weapon_transformed", world.floor5.weapon_transformed == KF_MAP_SCRIPT_SET},
+        {"boss_encounter_started", world.floor5.boss_encounter_started == KF_MAP_SCRIPT_SET},
+        {"boss_defeated", world.floor5.boss_defeat == KF_MAP_SCRIPT_SET}}};
+    std::string held;
+    for (const auto &[name, set] : flags)
+        if (set)
+            held += std::string(held.empty() ? "" : ",") + "\"" + name + "\"";
+    const bool waiting = player_state.progress_state.current_floor == KF_FLOOR_5
+        && map_runtime_state.events[KF_FLOOR5_WEAPON_TRANSFORM_EVENT].state == KF_MAP_EVENT_ACTIVE;
+    return verdite::json_ok("story", ",\"flags\":[" + held + "],\"fairyWaiting\":" + (waiting ? "true" : "false"));
+}
+
+// Floor 2's fairy gone at the next update: freed, as her transfer does, or lost, her flag never
+// raised, as a coop world from before the story was the room's may hold her.
+std::string do_fairy(verdite::AgentArgs args) {
+    if (args.size() != 1 || (args[0] != "free" && args[0] != "lost"))
+        return verdite::json_error("fairy free|lost");
+    if (player_state.progress_state.current_floor != KF_FLOOR_2)
+        return verdite::json_error("fairy: not on floor 2");
+    fairy_request = args[0] == "free" ? FairyRequest::Free : FairyRequest::Lost;
+    return verdite::json_ok("fairy");
 }
 
 // Strikes an actor slot at the next update as the player's sword does, at full charge; or aims a
@@ -415,6 +453,8 @@ void agent_start() {
         {"players", "players - the other players in the room on this floor, as drawn", do_players},
         {"warp", "warp <floor> - change floor as a warp does, onto the first open cell, at the next update", do_warp},
         {"object", "object <slot> [take] - an object slot's id on this floor (255 none); take empties it as a pickup does", do_object},
+        {"story", "story - the world's story flags, and whether floor 5's fairy waits on the loaded floor", do_story},
+        {"fairy", "fairy free|lost - on floor 2, the fairy gone at the next update: freed as her transfer does, or lost without her flag as an older coop world may hold her", do_fairy},
         {"hit", "hit <slot> [aim] - strike an actor at the next update as the sword does at full charge, or aim a spell at it", do_hit},
         {"give", "give <item> <count> - change the pack (item 255: the purse) at the next update, as a pickup or use would", do_give},
         {"hurt", "hurt <hp> - lose hp at the next update as poison takes it, dying at 0", do_hurt},
@@ -463,6 +503,12 @@ void agent_between_updates() {
             player_adjust_hp(-*hurt_request);
         hurt_request.reset();
     }
+    if (fairy_request && player_state.progress_state.current_floor == KF_FLOOR_2) {
+        map_runtime_state.events[KF_FLOOR2_REVEAL_EVENT].state = KF_MAP_EVENT_DISABLED;
+        if (*fairy_request == FairyRequest::Free)
+            map_runtime_state.world_state.floor5.character_arrived = KF_MAP_SCRIPT_SET;
+    }
+    fairy_request.reset();
     if (take_request) {
         map_object_state.objects[*take_request].object_id = KF_OBJECT_NONE;
         take_request.reset();

@@ -5,6 +5,7 @@
 #include "coop_floor_owners.h"
 #include "coop_party.h"
 #include "coop_profile.h"
+#include "coop_story.h"
 
 #include <array>
 #include <cstdint>
@@ -124,6 +125,11 @@ struct CoopFloorWrites {
     std::vector<std::uint8_t> writes;
 };
 
+// A guest to the host, and the host to everyone, when the story it holds grows (coop_story.h).
+struct CoopStoryHeld {
+    CoopStory story;
+};
+
 inline constexpr std::size_t coop_actor_slots = 128;   // KF_ACTOR_CAPACITY
 
 // A player on a floor another machine runs, to its owner: a hit as it landed on this player's
@@ -205,7 +211,7 @@ struct CoopTurnedAway {
 using CoopMessage = std::variant<CoopHello, CoopWelcome, CoopCharacterUpdate, CoopAcknowledged, CoopPackRequest,
     CoopWearRequest, CoopPack, CoopFeedLine, CoopSaveRequest, CoopRoster, CoopFloorAt, CoopFloorOrders,
     CoopFloorRecord, CoopFloorSnapshot, CoopFloorTaken, CoopFloorWrites, CoopActorHit, CoopActorAim, CoopKill, CoopSwing, CoopPlayerHit,
-    CoopWipe, CoopWiped, CoopRules, CoopTurnedAway>;
+    CoopWipe, CoopWiped, CoopRules, CoopTurnedAway, CoopStoryHeld>;
 
 inline constexpr std::size_t coop_message_most = 65536;   // VO_CONTROL_BYTES
 
@@ -213,7 +219,7 @@ inline constexpr std::size_t coop_message_most = 65536;   // VO_CONTROL_BYTES
 std::optional<std::vector<std::uint8_t>> coop_message_encode(const CoopMessage &message);
 // Nothing when the bytes are not a message: the wrong version or kind, a length past the end or
 // bytes left over, an item, stack, floor or cell out of range, a name outside the font, a wipe's
-// life of 0, a rule outside its choices, a kill's experience that would take experience away.
+// life of 0, a rule outside its choices, a kill's experience that would take experience away, a story flag there is not.
 std::optional<CoopMessage> coop_message_decode(std::span<const std::uint8_t> bytes);
 
 }

@@ -10,6 +10,8 @@
 // record, the changes a player makes to its lasting state (writes), and the owner's awake actors,
 // which the others draw as puppets. Every function here is for between two world updates unless
 // it says otherwise.
+#include "coop_story.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -55,6 +57,14 @@ std::vector<std::uint8_t> coop_floor_writes();
 // a story flag (a passage opened, the boss's encounter); not sent again by coop_floor_writes.
 // False, and nothing changed, for bytes that are not writes for this layout.
 bool coop_floor_apply_writes(std::span<const std::uint8_t> writes);
+
+// The story this machine's world holds (coop_story.h). The fairy counts as arrived once floor 2's
+// record has her freed, which mends a world that lost her flag before the story was the room's.
+CoopStory coop_floor_story();
+// Raises in this machine's world each flag of `story` it does not hold, with what loading the
+// floor would apply for it when the floor it changes is the one loaded: a passage opened, doors
+// unsealed, the fairy waiting, the boss's encounter. Never lowers one.
+void coop_floor_raise_story(CoopStory story);
 
 // The floor was unloaded: the writes start afresh on the next floor.
 void coop_floor_forget();

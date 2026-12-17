@@ -390,6 +390,120 @@ bool flags_valid(const KfMapSavedWorld &world) {
         && flag_valid(f5.boss_defeat);
 }
 
+// ---- the story ----
+
+void start_boss_encounter() {
+    auto &animations = actor_state.definitions.entries[KF_FLOOR5_BOSS_DEFINITION].action_animations;
+    animations[KF_ACTOR_ANIM_SLOT_MELEE] = KF_ANIMATION_CLIP_THIRD;
+    animations[KF_ACTOR_ANIM_SLOT_EFFECT0] = KF_ANIMATION_CLIP_FOURTH;
+    animations[KF_ACTOR_ANIM_SLOT_EFFECT1] = KF_ANIMATION_CLIP_FOURTH;
+    animations[KF_ACTOR_ANIM_SLOT_EFFECT2] = KF_ANIMATION_CLIP_FOURTH;
+    animations[KF_ACTOR_ANIM_SLOT_MULTI_HIT_ATTACK] = KF_ANIMATION_CLIP_SECOND;
+    map_apply_copy_region(KF_MAP_COPY_FLOOR5_BOSS_ENCOUNTER);
+}
+
+void wake_floor1_trigger_actor() {
+    const s32 index = actor_pool_find_at_tile(KF_FLOOR1_TRIGGER_ACTOR_TILE_X, KF_FLOOR1_TRIGGER_ACTOR_TILE_Z);
+    if (index == -1 || actor_state.actors[static_cast<std::size_t>(index)].lifecycle == KF_ACTOR_LIFECYCLE_ACTIVE)
+        return;
+    actor_state.actors[static_cast<std::size_t>(index)].lifecycle = KF_ACTOR_LIFECYCLE_DORMANT;
+    actor_initialize_slot(static_cast<u16>(index));
+}
+
+// Each story flag: where the world keeps it, and what raising it does to the loaded floor, as
+// map_load.cpp does for it when the floor loads (or the script that raises it, where loading does
+// nothing). A flag a script on one floor raises and another floor reads is a row here, or a
+// player on that other floor never sees it raised.
+struct StoryRow {
+    CoopStoryFlag flag;
+    bool (*held)(const KfMapSavedWorld &);
+    void (*raise)(KfMapSavedWorld &);
+    void (*on_floor)(int floor);
+};
+
+void nothing_on_floor(int) {}
+
+constexpr std::array<StoryRow, static_cast<std::size_t>(CoopStoryFlag::Count)> story_rows = {{
+    {CoopStoryFlag::Floor1ObjectsRemoved,
+        [](const KfMapSavedWorld &w) { return w.floor1.object_removal_stage == KF_MAP_TRIGGER_COMPLETE; },
+        [](KfMapSavedWorld &w) { w.floor1.object_removal_stage = KF_MAP_TRIGGER_COMPLETE; }, nothing_on_floor},
+    {CoopStoryFlag::Floor1ActorWoken,
+        [](const KfMapSavedWorld &w) { return w.floor1.actor_activation_stage == KF_MAP_TRIGGER_COMPLETE; },
+        [](KfMapSavedWorld &w) { w.floor1.actor_activation_stage = KF_MAP_TRIGGER_COMPLETE; },
+        [](int floor) {
+            if (floor == 1)
+                wake_floor1_trigger_actor();
+        }},
+    {CoopStoryFlag::Floor1PassageOpened,
+        [](const KfMapSavedWorld &w) { return w.floor1.passage_opened == KF_MAP_SCRIPT_SET; },
+        [](KfMapSavedWorld &w) { w.floor1.passage_opened = KF_MAP_SCRIPT_SET; },
+        [](int floor) {
+            if (floor == 1)
+                map_apply_copy_region(KF_MAP_COPY_FLOOR1_PASSAGE);
+        }},
+    {CoopStoryFlag::Floor1RevivalEnabled,
+        [](const KfMapSavedWorld &w) { return w.floor1.revival_enabled == KF_MAP_SCRIPT_SET; },
+        [](KfMapSavedWorld &w) { w.floor1.revival_enabled = KF_MAP_SCRIPT_SET; }, nothing_on_floor},
+    {CoopStoryFlag::FairyArrived,
+        [](const KfMapSavedWorld &w) { return w.floor5.character_arrived == KF_MAP_SCRIPT_SET; },
+        [](KfMapSavedWorld &w) { w.floor5.character_arrived = KF_MAP_SCRIPT_SET; },
+        [](int floor) {
+            if (floor == 5)
+                map_runtime_state.events[KF_FLOOR5_WEAPON_TRANSFORM_EVENT].state = KF_MAP_EVENT_ACTIVE;
+        }},
+    {CoopStoryFlag::WeaponTransformed,
+        [](const KfMapSavedWorld &w) { return w.floor5.weapon_transformed == KF_MAP_SCRIPT_SET; },
+        [](KfMapSavedWorld &w) { w.floor5.weapon_transformed = KF_MAP_SCRIPT_SET; },
+        [](int floor) {
+            if (floor >= 1 && floor <= 3)
+                map_object_pool_clear_link(KF_MAP_LINK_WEAPON_TRANSFORM_DOORS);
+            else if (floor == 5)
+                map_object_pool_clear_link(KF_MAP_LINK_FLOOR5_SWORD_DOOR);
+        }},
+    {CoopStoryFlag::BossEncounterStarted,
+        [](const KfMapSavedWorld &w) { return w.floor5.boss_encounter_started == KF_MAP_SCRIPT_SET; },
+        [](KfMapSavedWorld &w) { w.floor5.boss_encounter_started = KF_MAP_SCRIPT_SET; },
+        [](int floor) {
+            if (floor == 5)
+                start_boss_encounter();
+        }},
+    {CoopStoryFlag::BossDefeated,
+        [](const KfMapSavedWorld &w) { return w.floor5.boss_defeat == KF_MAP_SCRIPT_SET; },
+        [](KfMapSavedWorld &w) { w.floor5.boss_defeat = KF_MAP_SCRIPT_SET; }, nothing_on_floor},
+}};
+
+constexpr bool rows_in_order() {
+    for (std::size_t i = 0; i < story_rows.size(); ++i)
+        if (static_cast<std::size_t>(story_rows[i].flag) != i)
+            return false;
+    return true;
+}
+static_assert(rows_in_order(), "one row for each CoopStoryFlag, in its order");
+
+CoopStory story_of(const KfMapSavedWorld &world) {
+    CoopStory story;
+    for (const StoryRow &row : story_rows)
+        if (row.held(world))
+            story = coop_story_with(story, row.flag);
+    return story;
+}
+
+// The world with every flag of `story` raised in it, and nothing done to a floor.
+void raise_in(KfMapSavedWorld &world, CoopStory story) {
+    for (const StoryRow &row : story_rows)
+        if (coop_story_has(story, row.flag) && !row.held(world))
+            row.raise(world);
+}
+
+// Whether floor 2's record has the fairy freed: only her transfer disables her event
+// (map_floor2_event_transfer_fade), and it raises FairyArrived as it does.
+constexpr std::size_t saved_event_bytes = 7;   // state, stage limit, stage, page, last page, delay, unknown_0d
+bool fairy_freed(const KfMapSavedWorld &world) {
+    const auto &records = world.floors[1].records;
+    const std::size_t state_at = 1 + (KF_FLOOR2_REVEAL_EVENT * saved_event_bytes);
+    return records[0] == 1 && kf_enum_decode<KfMapEventState>(records[state_at]) == KF_MAP_EVENT_DISABLED;
+}
+
 // A record as it came: its floor, its records and its flags, put into a copy of this world.
 struct Record {
     int floor = 0;
@@ -412,6 +526,8 @@ std::optional<Record> record_read(std::span<const std::uint8_t> bytes, const KfM
     std::ranges::copy(body.subspan(floor.records.size()), flags.begin());
     if (!save_system_floor_record_valid(floor, definitions) || !flags_valid(record.world))
         return std::nullopt;
+    // A record's flags only raise: one taken before a flag went up must not take it down again.
+    raise_in(record.world, story_of(map_runtime_state.world_state));
     // Floor 1's two-step triggers are each player's until complete.
     const auto &own = map_runtime_state.world_state.floor1;
     auto &kept = record.world.floor1;
@@ -608,65 +724,15 @@ void apply_event(std::span<const std::uint8_t> write) {
     }
 }
 
-void start_boss_encounter() {
-    auto &animations = actor_state.definitions.entries[KF_FLOOR5_BOSS_DEFINITION].action_animations;
-    animations[KF_ACTOR_ANIM_SLOT_MELEE] = KF_ANIMATION_CLIP_THIRD;
-    animations[KF_ACTOR_ANIM_SLOT_EFFECT0] = KF_ANIMATION_CLIP_FOURTH;
-    animations[KF_ACTOR_ANIM_SLOT_EFFECT1] = KF_ANIMATION_CLIP_FOURTH;
-    animations[KF_ACTOR_ANIM_SLOT_EFFECT2] = KF_ANIMATION_CLIP_FOURTH;
-    animations[KF_ACTOR_ANIM_SLOT_MULTI_HIT_ATTACK] = KF_ANIMATION_CLIP_SECOND;
-    map_apply_copy_region(KF_MAP_COPY_FLOOR5_BOSS_ENCOUNTER);
-}
-
-void wake_floor1_trigger_actor() {
-    const s32 index = actor_pool_find_at_tile(KF_FLOOR1_TRIGGER_ACTOR_TILE_X, KF_FLOOR1_TRIGGER_ACTOR_TILE_Z);
-    if (index == -1 || actor_state.actors[static_cast<std::size_t>(index)].lifecycle == KF_ACTOR_LIFECYCLE_ACTIVE)
-        return;
-    actor_state.actors[static_cast<std::size_t>(index)].lifecycle = KF_ACTOR_LIFECYCLE_DORMANT;
-    actor_initialize_slot(static_cast<u16>(index));
-}
-
-// What raised flags change on the loaded floor, as the scripts that raise them do.
+// What a write's flags raise on the loaded floor, as the scripts that raise them do.
 void apply_flags(std::span<const std::uint8_t> bytes) {
     KfMapSavedWorld sent = map_runtime_state.world_state;
     const auto into = floor_flags(sent, current_floor());
     if (bytes.size() != into.size())
         return;
     std::ranges::copy(bytes, into.begin());
-    if (!flags_valid(sent))
-        return;
-    auto &world = map_runtime_state.world_state;
-    auto raise_flag = [](KfMapScriptFlag &flag, KfMapScriptFlag to) {
-        const bool raised = flag == KF_MAP_SCRIPT_UNSET && to == KF_MAP_SCRIPT_SET;
-        if (raised)
-            flag = to;
-        return raised;
-    };
-    auto complete = [](KfMapAreaTriggerStage &stage, KfMapAreaTriggerStage to) {
-        const bool completed = stage != KF_MAP_TRIGGER_COMPLETE && to == KF_MAP_TRIGGER_COMPLETE;
-        if (completed)
-            stage = to;
-        return completed;
-    };
-    switch (current_floor()) {
-    case 1:
-        complete(world.floor1.object_removal_stage, sent.floor1.object_removal_stage);
-        if (complete(world.floor1.actor_activation_stage, sent.floor1.actor_activation_stage))
-            wake_floor1_trigger_actor();
-        if (raise_flag(world.floor1.passage_opened, sent.floor1.passage_opened))
-            map_apply_copy_region(KF_MAP_COPY_FLOOR1_PASSAGE);
-        raise_flag(world.floor1.revival_enabled, sent.floor1.revival_enabled);
-        break;
-    case 5:
-        raise_flag(world.floor5.character_arrived, sent.floor5.character_arrived);
-        raise_flag(world.floor5.weapon_transformed, sent.floor5.weapon_transformed);
-        if (raise_flag(world.floor5.boss_encounter_started, sent.floor5.boss_encounter_started))
-            start_boss_encounter();
-        raise_flag(world.floor5.boss_defeat, sent.floor5.boss_defeat);
-        break;
-    default:
-        break;
-    }
+    if (flags_valid(sent))
+        coop_floor_raise_story(story_of(sent));
 }
 
 } // namespace
@@ -755,6 +821,23 @@ bool coop_floor_apply_writes(std::span<const std::uint8_t> bytes) {
         baseline.flags = shared_flags();
     }
     return true;
+}
+
+CoopStory coop_floor_story() {
+    const KfMapSavedWorld &world = map_runtime_state.world_state;
+    const CoopStory story = story_of(world);
+    return fairy_freed(world) ? coop_story_with(story, CoopStoryFlag::FairyArrived) : story;
+}
+
+void coop_floor_raise_story(CoopStory story) {
+    auto &world = map_runtime_state.world_state;
+    const int floor = current_floor();
+    for (const StoryRow &row : story_rows) {
+        if (!coop_story_has(story, row.flag) || row.held(world))
+            continue;
+        row.raise(world);
+        row.on_floor(floor);
+    }
 }
 
 void coop_floor_forget() {

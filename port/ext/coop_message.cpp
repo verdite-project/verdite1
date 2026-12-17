@@ -11,7 +11,7 @@
 namespace kf::ext {
 namespace {
 
-constexpr std::uint8_t message_version = 3;
+constexpr std::uint8_t message_version = 4;
 constexpr std::uint8_t cause_count = 4;
 constexpr std::size_t players_most = 64;
 
@@ -492,6 +492,15 @@ bool read(CoopByteReader &in, CoopTurnedAway &away) {
     return in.ok() && why <= static_cast<std::uint8_t>(CoopTurnedAwayWhy::SentAway);
 }
 
+void write(CoopByteWriter &out, const CoopStoryHeld &held) {
+    out.u16(held.story.bits);
+}
+
+bool read(CoopByteReader &in, CoopStoryHeld &held) {
+    held.story.bits = in.u16();
+    return in.ok() && coop_story_valid(held.story.bits);
+}
+
 template <typename Message>
 std::optional<CoopMessage> read_as(CoopByteReader &in) {
     Message message{};
@@ -501,13 +510,13 @@ std::optional<CoopMessage> read_as(CoopByteReader &in) {
 }
 
 using Reader = std::optional<CoopMessage> (*)(CoopByteReader &);
-constexpr std::array<Reader, 25> readers = {&read_as<CoopHello>, &read_as<CoopWelcome>, &read_as<CoopCharacterUpdate>,
+constexpr std::array<Reader, 26> readers = {&read_as<CoopHello>, &read_as<CoopWelcome>, &read_as<CoopCharacterUpdate>,
     &read_as<CoopAcknowledged>, &read_as<CoopPackRequest>, &read_as<CoopWearRequest>, &read_as<CoopPack>,
     &read_as<CoopFeedLine>, &read_as<CoopSaveRequest>, &read_as<CoopRoster>, &read_as<CoopFloorAt>,
     &read_as<CoopFloorOrders>, &read_as<CoopFloorRecord>, &read_as<CoopFloorSnapshot>, &read_as<CoopFloorTaken>,
     &read_as<CoopFloorWrites>, &read_as<CoopActorHit>, &read_as<CoopActorAim>, &read_as<CoopKill>,
     &read_as<CoopSwing>, &read_as<CoopPlayerHit>, &read_as<CoopWipe>, &read_as<CoopWiped>,
-    &read_as<CoopRules>, &read_as<CoopTurnedAway>};
+    &read_as<CoopRules>, &read_as<CoopTurnedAway>, &read_as<CoopStoryHeld>};
 static_assert(readers.size() == std::variant_size_v<CoopMessage>);
 
 } // namespace
