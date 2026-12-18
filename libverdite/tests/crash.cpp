@@ -233,6 +233,18 @@ void hang_then_come_back() {
 }
 
 #ifndef CRASH_TEST_ASAN
+TEST_CASE("the game's state as text holds the events and the sections, and writes no report") {
+    const fs::path directory = fresh_directory("state");
+    REQUIRE(crash_install(config_in(directory, {{"player", write_player}})));
+    crash_event("the state's own event");
+    const std::string text = crash_state_text();
+    INFO(text);
+    CHECK(text.starts_with("== events (oldest first)\n"));
+    CHECK(text.find("the state's own event\n") != std::string::npos);
+    CHECK(text.find("== player\nhp: 12\nposition: 1, -2, 3\n") != std::string::npos);
+    CHECK(fs::is_empty(directory));
+}
+
 TEST_CASE("a game thread that stops beating gets a hang report from its own stack") {
     const fs::path directory = fresh_directory("hang");
     const fs::path folder = hang_report_of(directory, spin_on_a_hung_door, "spin_on_a_hung_door");

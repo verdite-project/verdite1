@@ -1546,6 +1546,30 @@ void crash_hang_resume() {
     hang_watch.pauses.fetch_sub(1);
 }
 
+std::string crash_state_text() {
+    std::string out = "== events (oldest first)\n";
+    const std::uint64_t added = state.events_added.load(std::memory_order_acquire);
+    const std::uint64_t first = added > event_limit ? added - event_limit : 0;
+    for (std::uint64_t at = first; at < added; ++at) {
+        const Event &event = state.events[at % event_limit];
+        out.append(event.text.data(), std::min(event.length, event.text.size()));
+        out += '\n';
+    }
+    if (added == 0)
+        out += "(none)\n";
+    // Its own buffer: the handler's stays for a crash that comes while this is written.
+    std::vector<char> buffer(section_buffer.size());
+    for (const CrashSection &section : state.config.sections) {
+        CrashWriter section_text(buffer);
+        section.write(section_text);
+        out += "== ";
+        out += section.title;
+        out += '\n';
+        out += section_text.written();
+    }
+    return out;
+}
+
 std::optional<std::string> crash_report_soft(std::string_view what) {
     if (!state.installed || state.soft_reports >= soft_report_limit)
         return std::nullopt;
