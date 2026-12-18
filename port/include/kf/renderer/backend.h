@@ -169,6 +169,8 @@ public:
     virtual ~RenderBackend() = default;
     virtual Tier tier() const = 0;
     virtual const char *name() const = 0;
+    // The GPU it draws with and its driver, one line, for a problem report.
+    virtual std::string gpu() const = 0;
     // What it draws of the options wanted: those within its tier, and any above
     // it the backend already has.
     virtual PictureOptions drawable(const PictureOptions &wanted) const = 0;

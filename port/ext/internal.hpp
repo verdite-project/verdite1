@@ -136,6 +136,17 @@ void update_notice_frame();
 std::string update_notice_badge_rml();     // the F1 menu's badge; empty when there is no release
 std::string update_notice_setting_note();  // what the setting's row says; empty when there is no release
 
+// ---- problem reports (problem_report.cpp, docs/PROBLEM_REPORTS.md) ----
+// The F1 menu's Report page: takes what needs the game now (its state, its picture, the PC's and the
+// run's facts), then on a thread of its own writes <user dir>/reports/verdite1-report-<time>.zip and
+// opens the repository's issue form, filled in, and the folder that holds the zip. Nothing while one
+// is being made. KF_REPORT_NO_OPEN=1 opens nothing and writes the link beside the zip instead.
+void problem_report_start();
+// What the last report did, for the page: "" before the first.
+std::string problem_report_status();
+// On every host poll: KF_TEST_REPORT=<gameplay polls> makes one report then, for tests.
+void problem_report_poll();
+
 // ---- messages on the ground (messages_board.cpp, docs/MESSAGES_PLAN.md) ----
 void messages_poll();            // on every host poll: the floor's board, entered and left
 // The message stone (extra_items.cpp's row): offered while a floor is entered, and its menu, which

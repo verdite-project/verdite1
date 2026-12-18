@@ -120,6 +120,9 @@ class MenuTabs final : public verdite::MenuRows {
 public:
     explicit MenuTabs(verdite::OptionMenu &options) : options_(options) {
         pages_.push_back(make_online_page());
+#if !defined(__ANDROID__) && !defined(KF_IOS)
+        pages_.push_back(make_report_page());
+#endif
         arrange();
     }
 

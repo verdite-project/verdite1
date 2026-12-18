@@ -163,6 +163,7 @@ phones have their own first start.
 ## Not done
 
 - Delta updates, as holyland's (a few MB instead of the whole file): the packages are small enough without.
-- A "Report the problem" button on the stopped page, as holyland's makes a zip and opens the issue form: Verdite1
-  has no issue form or report bundle yet, so the page points at the report's folder.
+- A "Report the problem" button on the stopped page, as holyland's makes a zip and opens the issue form: the game's
+  own Report page has both now (`PROBLEM_REPORTS.md`), and the launcher could build the same from the crash report's
+  folder; until then the page points at the report's folder.
 - A run on Windows: the launcher is built for it by the package's cross-compile only.

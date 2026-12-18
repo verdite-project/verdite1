@@ -1,6 +1,6 @@
 #ifndef KF_UI_MENU_PAGE_H
 #define KF_UI_MENU_PAGE_H
-// A tab of the F1 menu beside the option table's pages: Online. One titled as
+// A tab of the F1 menu beside the option table's pages: Online, Report. One titled as
 // an option page takes that page's tab and has its rows beneath its own
 // (Online, over the Online settings; menu.cpp). It has rows for the menu model (its buttons, so a pad
 // reaches them), and a part of the page written once when the tab is shown,
@@ -46,6 +46,9 @@ std::string menu_row_rml(const verdite::MenuModel &model, int index, std::string
                          std::string_view value_rml, std::string_view kind_class);
 
 std::unique_ptr<MenuPage> make_online_page();
+// Report: a problem report (internal.hpp's problem_report_start). Not on a phone, where the player
+// cannot reach the zip's folder.
+std::unique_ptr<MenuPage> make_report_page();
 
 } // namespace kf::ext
 

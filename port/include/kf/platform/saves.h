@@ -4,6 +4,7 @@
 #include <kf/lib/types.h>
 
 #include <cstddef>
+#include <filesystem>
 #include <span>
 #include <string>
 #include <string_view>
@@ -90,6 +91,16 @@ SaveFileResult quick_place_info_read(QuickPlace place, std::string &json);
 SaveFileResult quick_place_info_write(QuickPlace place, std::string_view json);
 // The history's entries by number, in no order; empty where files cannot be listed.
 std::vector<unsigned> quick_history_numbers();
+
+// A file of the player's saves, for a problem report (port/ext/problem_report.cpp).
+struct SaveFileForReport {
+    std::string name;              // as it is under the save folder, '/' between folders
+    std::filesystem::path path;
+};
+// Every file of the player's saves: the cards and what is kept beside them, their backups, the
+// earlier builds' slots, coop worlds, and the quick saves' slots and history. Nothing else of the
+// folder (settings, the log, the message key, the coop id). Empty without a save folder.
+std::vector<SaveFileForReport> save_files_for_report();
 
 // PC extension data kept beside a slot (e.g. "slot1.kfs.map"). Desktop Windows only.
 SaveFileResult save_side_read(SaveSlot slot, const char *suffix, u8 *data, std::size_t capacity, std::size_t *size);

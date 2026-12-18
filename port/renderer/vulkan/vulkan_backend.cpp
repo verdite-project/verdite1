@@ -95,6 +95,7 @@ public:
 
     Tier tier() const override { return Tier::Balanced; }
     const char *name() const override { return "Vulkan"; }
+    std::string gpu() const override { return device_->description(); }
     PictureOptions drawable(const PictureOptions &wanted) const override {
         PictureOptions out = within_tier(wanted, Tier::Balanced);
         out.ambient_occlusion = wanted.ambient_occlusion;

@@ -203,6 +203,14 @@ static void keep_saves_in_crash_reports(const char *directory) {
 }
 #endif
 
+#ifndef __EMSCRIPTEN__
+// The folder save_storage_start opened, for save_files_for_report.
+static std::filesystem::path &save_folder_path() {
+    static std::filesystem::path path;
+    return path;
+}
+#endif
+
 static void note_save(const char *what, const char *name) {
     verdite::crash_event(std::string(what) + " save file " + name);
 }
@@ -219,6 +227,7 @@ bool save_storage_start(const char *directory) {
     std::error_code error;
     if (path && std::filesystem::is_directory(std::filesystem::path(reinterpret_cast<const char8_t *>(path)), error)) {
         save_directory = new std::filesystem::path(std::filesystem::path(reinterpret_cast<const char8_t *>(path)));
+        save_folder_path() = *save_directory;
         keep_saves_in_crash_reports(path);
     }
     if (!save_directory)
@@ -230,8 +239,10 @@ bool save_storage_start(const char *directory) {
     const char *path = directory ? directory : default_path;
     if (path)
         save_directory = ::open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-    if (save_directory >= 0)
+    if (save_directory >= 0) {
+        save_folder_path() = std::filesystem::path(reinterpret_cast<const char8_t *>(path));
         keep_saves_in_crash_reports(path);
+    }
     // SDL may have created several preference directories. Publish their parent
     // entries before claiming that a first save in the leaf can be durable.
     if (!directory && save_directory >= 0 && !sync_directory_path(save_directory)) {
@@ -941,5 +952,47 @@ SaveFileResult save_mods_write(SaveSlot slot, std::string_view json) {
     return write_named(mods_name(slot).c_str(), reinterpret_cast<const u8 *>(json.data()), json.size(),
                        Previous::Discard);
 #endif
+}
+
+#ifndef __EMSCRIPTEN__
+// A file in the save folder's top that is a save or kept beside one: not settings, the log, keys.
+static bool save_file_name(std::string_view name) {
+    constexpr std::string_view backup = ".bak";
+    if (name.ends_with(backup))
+        name.remove_suffix(backup.size());
+    constexpr std::array<std::string_view, 3> slot_starts{"slot", "quick.", "aside."};
+    constexpr std::array<std::string_view, 4> beside_ends{".mods.json", ".modlist.json", ".content", ".kf1state"};
+    const auto starts = [&](std::string_view part) { return name.starts_with(part); };
+    const auto ends = [&](std::string_view part) { return name.ends_with(part); };
+    if (name.starts_with("BISLPS-00017KF") || ends(".kfs") || ends(".kfs.map") || ends(".kfcoop"))
+        return true;
+    return std::any_of(slot_starts.begin(), slot_starts.end(), starts) &&
+           std::any_of(beside_ends.begin(), beside_ends.end(), ends);
+}
+#endif
+
+std::vector<SaveFileForReport> save_files_for_report() {
+    std::vector<SaveFileForReport> files;
+#ifndef __EMSCRIPTEN__
+    const std::filesystem::path &folder = save_folder_path();
+    if (folder.empty())
+        return files;
+    std::error_code error;
+    for (const auto &entry : std::filesystem::directory_iterator(folder, error)) {
+        const std::u8string name = entry.path().filename().u8string();
+        const std::string text(name.begin(), name.end());
+        if (entry.is_regular_file(error) && save_file_name(text))
+            files.push_back({text, entry.path()});
+    }
+    const std::filesystem::path quick = folder / quick_folder;
+    for (auto entry = std::filesystem::recursive_directory_iterator(quick, error);
+         !error && entry != std::filesystem::recursive_directory_iterator(); entry.increment(error)) {
+        if (!entry->is_regular_file(error))
+            continue;
+        const std::u8string name = entry->path().lexically_relative(folder).generic_u8string();
+        files.push_back({std::string(name.begin(), name.end()), entry->path()});
+    }
+#endif
+    return files;
 }
 }
