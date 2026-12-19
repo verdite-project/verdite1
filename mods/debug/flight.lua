@@ -129,9 +129,10 @@ local function turn_view(dt)
   kf.player.pitch = look.pitch_written
 end
 
--- Units a second wanted from the input, along the view and across it.
+-- Units a second wanted from the input, along the view and across it. Move speed scales flight
+-- as it scales walking, since flight moves the player itself and kf.play.move_speed never sees it.
 local function wanted_velocity(input)
-  local speed = config.fly_speed
+  local speed = config.fly_speed * config.move_speed
   if input.fast then speed = speed * config.fly_fast end
   local h = radians(kf.player.yaw)
   local v = radians(kf.player.pitch)
@@ -302,7 +303,7 @@ function flight.draw(w)
   if not config.fly then return end
   w:heading("Flight")
   w:stepper("Fly speed", config.fly_speed, {250, 1000}, function(v) number("fly_speed", v) end, 20, 8000)
-  w:help("World units a second. Hold Run to multiply it by Fast.")
+  w:help("World units a second, times Move speed. Hold Run to multiply it by Fast.")
   w:stepper("Fast", config.fly_fast, {0.5, 1}, function(v) number("fly_fast", v) end, 1, 10)
   cinematic_controls(w)
   w:line()
