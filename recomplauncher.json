@@ -1,0 +1,191 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Verdite1",
+  "repo": "verdite-project/verdite1",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your King's Field disc: the Japanese release (SLPS-00017), as a .chd, .bin or .iso image.",
+      "help": "The original disc, or one with the English patch v1.0 already applied. A cue sheet with its one track beside it works too.",
+      "formats": [{ "type": "file", "extensions": ["chd", "bin", "iso", "cue"] }],
+      "check": { "ids": ["SLPS-00017"] },
+      "dumps": [{ "name": "Japan", "size": 30378432, "crc32": "54c8f64a" }]
+    },
+    {
+      "id": "patch",
+      "role": "other",
+      "optional": true,
+      "label": "The English translation patch (.rar or .ppf), if you have it",
+      "help": "John Osborne's v1.0 patch. Without it, setup downloads it from the Internet Archive (about 6 MB). A disc that is already in English doesn't need it.",
+      "formats": [{ "type": "file", "extensions": ["rar", "ppf", "zip", "7z"] }]
+    }
+  ],
+  "start": {
+    "program": ["verdite1-launcher.exe", "Verdite1.app", "Verdite1-x86_64.AppImage"]
+  },
+  "prepare": {
+    "program": ["verdite1-launcher.exe", "Verdite1.app", "Verdite1-x86_64.AppImage"],
+    "args": ["--prepare", "--disc={input:game}", "--english-patch={input:patch}"],
+    "label": "Copying the game files from your disc and adding English",
+    "done": ["{data}/data/ready"],
+    "keeps_copy": true
+  },
+  "saves": [
+    "{data}/BISLPS-00017KF*",
+    "{data}/quicksaves",
+    "{data}/quick.*",
+    "{data}/slot*",
+    "{data}/aside.*",
+    "{data}/coop-*",
+    "{data}/coop.*",
+    "{data}/message_key*",
+    "{data}/settings.json"
+  ],
+  "folders": {
+    "game": [{ "path": "{data}/data" }],
+    "saves": [{ "path": "{data}" }],
+    "logs": [{ "path": "{data}" }],
+    "crashes": [{ "path": "{data}/crashes" }],
+    "mods": [{ "path": "{data}/mods" }]
+  },
+  "actions": [
+    { "id": "mods", "label": "Open Mods Folder", "help": "Add mods here, then turn them on in the game: F1 > Mods.", "open": "mods" },
+    { "id": "saves", "label": "Open Saves Folder", "help": "Saves, settings and the log.", "open": "saves" },
+    { "id": "crashes", "label": "Open Crash Reports", "open": "crashes" }
+  ],
+  "config": [
+    { "id": "main", "format": "json", "file": [{ "path": "{data}/settings.json" }] }
+  ],
+  "settings": [
+    {
+      "id": "fullscreen", "label": "Fullscreen", "group": "Display",
+      "help": "F11 also switches it. Big Picture mode always starts full screen.",
+      "choices": [
+        { "label": "Off", "set": { "display/fullscreen": "false" } },
+        { "label": "On", "set": { "display/fullscreen": "true" } }
+      ],
+      "defaults": { "display/fullscreen": "false" }
+    },
+    {
+      "id": "frame_rate", "label": "Frame Rate", "group": "Display",
+      "help": "Extra frames are drawn between the game's own updates; its speed stays the same.",
+      "choices": [
+        { "label": "Original", "set": { "display/frame_rate": "20" } },
+        { "label": "60", "set": { "display/frame_rate": "60" } },
+        { "label": "120", "set": { "display/frame_rate": "120" } },
+        { "label": "144", "set": { "display/frame_rate": "144" } },
+        { "label": "165", "set": { "display/frame_rate": "165" } },
+        { "label": "240", "set": { "display/frame_rate": "240" } },
+        { "label": "Refresh Rate", "set": { "display/frame_rate": "0" } },
+        { "label": "Unlimited", "set": { "display/frame_rate": "-1" } }
+      ],
+      "defaults": { "display/frame_rate": "0" }
+    },
+    {
+      "id": "vsync", "label": "Vertical Sync", "group": "Display",
+      "help": "Stops tearing. The Unlimited frame rate turns it off.",
+      "choices": [
+        { "label": "Off", "set": { "display/vsync": "false" } },
+        { "label": "On", "set": { "display/vsync": "true" } }
+      ],
+      "defaults": { "display/vsync": "false" }
+    },
+    {
+      "id": "aspect", "label": "Aspect Ratio", "group": "Display",
+      "help": "Wider shapes show more of the world at the sides. Menus stay in the centre.",
+      "choices": [
+        { "label": "4:3", "set": { "display/aspect": "\"4:3\"" } },
+        { "label": "16:9", "set": { "display/aspect": "\"16:9\"" } },
+        { "label": "16:10", "set": { "display/aspect": "\"16:10\"" } },
+        { "label": "21:9", "set": { "display/aspect": "\"21:9\"" } },
+        { "label": "Match Window", "set": { "display/aspect": "\"window\"" } }
+      ],
+      "defaults": { "display/aspect": "\"4:3\"" }
+    },
+    {
+      "id": "resolution", "label": "Resolution", "group": "Display",
+      "help": "How sharply the 3D world is drawn. 1x is the PlayStation's 320x240.",
+      "choices": [
+        { "label": "Native", "set": { "display/resolution": "0" } },
+        { "label": "1x", "set": { "display/resolution": "1" } },
+        { "label": "2x", "set": { "display/resolution": "2" } },
+        { "label": "3x", "set": { "display/resolution": "3" } },
+        { "label": "4x", "set": { "display/resolution": "4" } },
+        { "label": "5x", "set": { "display/resolution": "5" } },
+        { "label": "6x", "set": { "display/resolution": "6" } },
+        { "label": "7x", "set": { "display/resolution": "7" } },
+        { "label": "8x", "set": { "display/resolution": "8" } }
+      ],
+      "defaults": { "display/resolution": "0" }
+    },
+    {
+      "id": "antialiasing", "label": "Anti-Aliasing", "group": "Graphics",
+      "help": "FXAA is fast. SSAA looks cleanest but is demanding.",
+      "choices": [
+        { "label": "Off", "set": { "display/antialiasing": "0" } },
+        { "label": "FXAA", "set": { "display/antialiasing": "1" } },
+        { "label": "4x SSAA", "set": { "display/antialiasing": "2" } },
+        { "label": "9x SSAA", "set": { "display/antialiasing": "3" } }
+      ],
+      "defaults": { "display/antialiasing": "1" }
+    },
+    {
+      "id": "texture_filter", "label": "Texture Filter", "group": "Graphics",
+      "help": "Sharp keeps textures blocky, with every pixel the same size.",
+      "choices": [
+        { "label": "Nearest", "set": { "display/texture_filter": "0" } },
+        { "label": "Bilinear", "set": { "display/texture_filter": "1" } },
+        { "label": "3-Point", "set": { "display/texture_filter": "2" } },
+        { "label": "Sharp", "set": { "display/texture_filter": "3" } }
+      ],
+      "defaults": { "display/texture_filter": "3" }
+    },
+    {
+      "id": "shadows", "label": "Shadows", "group": "Graphics",
+      "choices": [
+        { "label": "Off", "set": { "display/shadows": "false" } },
+        { "label": "On", "set": { "display/shadows": "true" } }
+      ],
+      "defaults": { "display/shadows": "true" }
+    },
+    {
+      "id": "ambient_occlusion", "label": "Ambient Occlusion", "group": "Graphics",
+      "help": "Soft shade where walls, floors and models meet.",
+      "choices": [
+        { "label": "Off", "set": { "display/ambient_occlusion": "false" } },
+        { "label": "On", "set": { "display/ambient_occlusion": "true" } }
+      ],
+      "defaults": { "display/ambient_occlusion": "true" }
+    },
+    {
+      "id": "language", "label": "Language", "group": "Game",
+      "help": "Used when the game has both. Saves work in either.",
+      "choices": [
+        { "label": "English", "set": { "gameplay/language": "\"en\"" } },
+        { "label": "Japanese", "set": { "gameplay/language": "\"ja\"" } }
+      ],
+      "defaults": { "gameplay/language": "\"en\"" }
+    },
+    {
+      "id": "classic", "label": "Classic Mode", "group": "Game",
+      "help": "Plays as on the PlayStation. It overrides the enhancements and keeps your choices for when it's off.",
+      "choices": [
+        { "label": "Off", "set": { "gameplay/classic_mode": "false" } },
+        { "label": "On", "set": { "gameplay/classic_mode": "true" } }
+      ],
+      "defaults": { "gameplay/classic_mode": "false" }
+    },
+    {
+      "id": "volume", "label": "Volume", "group": "Game",
+      "slider": { "key": "audio/volume", "min": 0, "max": 100, "step": 5, "format": "%.0f" },
+      "defaults": { "audio/volume": "100" }
+    }
+  ],
+  "system": {
+    "windows": { "version": "10", "graphics": { "vulkan": "1.1" } },
+    "linux": { "glibc": "2.35", "graphics": { "vulkan": "1.1" } },
+    "macos": { "version": "26" }
+  }
+}

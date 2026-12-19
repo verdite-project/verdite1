@@ -8,6 +8,7 @@
 #include <kf/platform/language.h>
 #include <kf/platform/language_runtime.h>
 #include <kf/platform/quick_saves.h>
+#include <kf/platform/user_folder.h>
 #include <verdite/quick_history.h>
 #include <kf/renderer/frontend.h>
 #include <kf/renderer/renderer.h>
@@ -218,7 +219,9 @@ void apply_tick_rate() {
 OptionSection display_window() {
     Settings &s = settings();
     return {"Window", {
-        needs(toggle("display.fullscreen", "Fullscreen", "Alt+Enter or F11 also switches it.", s.fullscreen, apply_display_settings),
+        needs(combined_toggle("display.fullscreen", "Fullscreen", "Alt+Enter or F11 also switches it.",
+                              [](const Settings &) { return display_fullscreen(); },
+                              [](Settings &, bool on) { display_set_fullscreen(on); }, apply_display_settings),
               PlatformFeature::Window),
         needs(enabled_if(toggle("display.vsync", "VSync", "Unlimited frame rate turns it off.", s.vsync,
                                 apply_display_settings),
@@ -759,6 +762,8 @@ OptionSection interface_overlay() {
 }
 
 OptionSection interface_updates() {
+    if (recomplauncher().started)
+        return {"Updates", {note("overlay.recomplauncher", "RecompLauncher keeps Verdite1 up to date.")}};
     OptionRow check = toggle("overlay.update_check", "Check for updates",
                              "Looks for a new version at launch, once a day at most. Nothing is downloaded.",
                              settings().update_check, store_only);

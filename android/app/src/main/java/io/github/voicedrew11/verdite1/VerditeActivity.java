@@ -46,19 +46,26 @@ public class VerditeActivity extends SDLActivity {
     // The command line and environment, for agents and tests:
     // adb shell am start -n io.github.voicedrew11.verdite1/.VerditeActivity -e args "--skip-intro" -e env "KF_SHELL=1"
     // SDL asks for the arguments on the game's thread just before main, so the environment is set by then.
+    // RecompLauncher says it started the game with an extra, where a desktop gets an environment variable.
     @Override
     protected String[] getArguments() {
+        if ("1".equals(getIntent().getStringExtra("RECOMPLAUNCHER")))
+            setEnvironment("RECOMPLAUNCHER", "1");
         for (String entry : words(getIntent().getStringExtra("env"))) {
             int equals = entry.indexOf('=');
             if (equals <= 0)
                 continue;
-            try {
-                Os.setenv(entry.substring(0, equals), entry.substring(equals + 1), true);
-            } catch (ErrnoException e) {
-                Log.w("Verdite1", "cannot set " + entry + ": " + e);
-            }
+            setEnvironment(entry.substring(0, equals), entry.substring(equals + 1));
         }
         return words(getIntent().getStringExtra("args"));
+    }
+
+    private static void setEnvironment(String name, String value) {
+        try {
+            Os.setenv(name, value, true);
+        } catch (ErrnoException e) {
+            Log.w("Verdite1", "cannot set " + name + ": " + e);
+        }
     }
 
     // From the game thread (port/platform/crash.cpp): the last run crashed or hung. A phone has no

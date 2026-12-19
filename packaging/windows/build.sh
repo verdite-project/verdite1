@@ -24,7 +24,7 @@ ccache --show-stats
 rm -rf "$stage"
 mkdir -p "$stage/licenses"
 cp "$build/verdite1.exe" "$build/verdite1-launcher.exe" /opt/win-deps/bin/SDL3.dll "$stage/"
-cp "$repo/docs/release/README.txt" "$repo/docs/MODDING.md" "$stage/"
+cp "$repo/recomplauncher.json" "$repo/docs/release/README.txt" "$repo/docs/MODDING.md" "$stage/"
 cp -r "$repo/mods" "$stage/mods"
 cp "$repo/LICENSE" "$stage/licenses/Verdite1-MIT.txt"
 cp "$repo/third_party/rmlui/LICENSE.txt" "$stage/licenses/RmlUi.txt"

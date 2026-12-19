@@ -11,6 +11,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <verdite/recomplauncher.h>
 #include <verdite/release_update.h>
 
 #include <cstdio>
@@ -137,6 +138,8 @@ int play(const LaunchOptions &options, const FoundInstallation &found, const std
 // (port/ext/update_notice.cpp), through the C environment the game's is made from (game_process.cpp). Before any
 // thread starts.
 FoundInstallation prepare_updates() {
+    if (verdite::recomplauncher_read([](const char *name) { return SDL_getenv(name); }).started)
+        return {nullptr, "RecompLauncher installs the updates"};
     FoundInstallation found = this_installation();
     if (!found.installation)
         return found;

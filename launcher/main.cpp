@@ -2,12 +2,14 @@
 // then plays the game beside it.
 //
 //   verdite1-launcher [--launcher] [--disc PATH | PATH] [-- game options...]
+//   verdite1-launcher --prepare [--disc=PATH] [--english-patch=PATH]
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
 #include <cstdio>
 #include <cstring>
 
+#include "game_process.h"
 #include "session.h"
 
 namespace {
@@ -16,6 +18,8 @@ void usage() {
     std::printf("verdite1-launcher [--launcher] [--disc PATH | PATH] [-- game options...]\n"
                 "  --launcher    show the launcher (English, the player's folder) instead of starting the game\n"
                 "  --disc PATH   the disc image to set the game files up from, when there are none yet\n"
+                "  --prepare     set the game files up with no window (RecompLauncher's setup step); it takes\n"
+                "                --disc=PATH and --english-patch=PATH\n"
                 "  --version     print the version\n"
                 "  -- ...        everything after is passed to the game (verdite1 --help lists it)\n");
 }
@@ -25,6 +29,9 @@ void usage() {
 int main(int argc, char **argv) {
     launcher::LaunchOptions options;
     options.launcher_args.assign(argv + 1, argv + argc);
+    // The game's own command, its lines on this program's stdout: RecompLauncher starts only the launcher.
+    if (argc > 1 && std::strcmp(argv[1], "--prepare") == 0)
+        return launcher::play_game(options.launcher_args);
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--") == 0) {
             options.game_args.assign(argv + i + 1, argv + argc);

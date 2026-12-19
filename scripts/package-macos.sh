@@ -13,6 +13,12 @@ cmake --build "$build" --target verdite1
 python3 scripts/package_macos.py --build "$build" --output dist/Verdite1.app
 zip="dist/Verdite1-$VERDITE_VERSION-macos-arm64.zip"
 rm -f "$zip"
+# RecompLauncher reads its file beside the app, at the top of the zip.
+top="$build/zip"
+rm -rf "$top"
+mkdir -p "$top"
+ditto dist/Verdite1.app "$top/Verdite1.app"
+cp recomplauncher.json "$top/"
 # ditto keeps the bundle's symlinks and signature, which zip would not.
-ditto -c -k --keepParent dist/Verdite1.app "$zip"
+ditto -c -k "$top" "$zip"
 echo "$zip"

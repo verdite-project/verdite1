@@ -2,6 +2,8 @@
 
 ***
 
+<a href="https://recomplauncher.com/game/verdite1-2"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 [![Discord](https://img.shields.io/discord/1553561882843947149?label=Discord&logo=discord&logoColor=white&color=5865F2)](https://discord.gg/R4EKCs8RWH)
 [![Release](https://img.shields.io/github/v/release/Voicedrew11/verdite1)](https://github.com/Voicedrew11/verdite1/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Voicedrew11/verdite1/total)](https://github.com/Voicedrew11/verdite1/releases)

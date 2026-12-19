@@ -150,7 +150,7 @@ bool process_event(const SDL_Event &event) {
     if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
         const bool alt_enter = event.key.key == SDLK_RETURN && (event.key.mod & SDL_KMOD_ALT);
         if (event.key.key == SDLK_F11 || alt_enter) {
-            settings().fullscreen = !settings().fullscreen;
+            display_set_fullscreen(!display_fullscreen());
             apply_display_settings();
             settings_mark_dirty();
             return true;
