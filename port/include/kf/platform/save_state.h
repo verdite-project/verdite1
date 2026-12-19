@@ -8,12 +8,21 @@
 // build's, or one left behind by a save it does not match, is passed over and the save alone
 // loads. Kept by port/ext/save_state.cpp. Both between updates, from the quick save and load.
 #include <kf/lib/types.h>
+#include <kf/platform/saves.h>
+
+#include <cstddef>
+#include <span>
+#include <vector>
 
 namespace kf {
 
 // Just after the quick save's card was written: the state beside it. False when it could not be
 // written; the card stands and loads alone.
 bool save_state_write_quick();
+
+// The state as save_state_write_quick would write it beside `card`, as the file's bytes: a problem
+// report's own quick save (port/ext/problem_report.cpp), with no file touched.
+std::vector<std::byte> save_state_take(std::span<const u8, save_card_bytes> card);
 
 enum class SaveStateLoad : u8 {
     Exact,        // the state was laid over the card's game

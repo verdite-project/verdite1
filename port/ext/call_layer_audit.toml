@@ -134,6 +134,7 @@ loads = [
     "resource_file_load_item_model",
     "resource_file_open",
     "resource_file_try_load_allocated",
+    "save_system_quick_card",
     "tmd_release_last_allocation",
 ]
 

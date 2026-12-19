@@ -9,7 +9,8 @@ Code: the game-agnostic parts are libverdite's (`verdite/problem_report.h`: reda
 `verdite/zip_archive.h`: the zip and the PNG, on the vendored miniz with its deflate built; `verdite/pc_facts.h`: the
 machine), KF1's are `port/ext/problem_report.cpp` (the flow) and `port/ext/report_facts.cpp` (SDL's, the renderer's
 and the game's facts), the page `port/ui/report_page.cpp`, the saves `save_files_for_report` (`kf/platform/saves.h`),
-the game's state `verdite::crash_state_text` (the crash report's own sections), and the form
+the game's state `verdite::crash_state_text` (the crash report's own sections), the quick save where the player
+stands (`save_system_quick_card`, a patch, and `save_state_take`), and the form
 `.github/ISSUE_TEMPLATE/report.yml` (GitHub reads it from the default branch only; until then the link's plain body
 carries the same text).
 
@@ -18,7 +19,8 @@ Not on Android or iOS: a phone's player cannot reach the zip's folder. The crash
 ## What happens
 
 1. On the game's thread, when the row is chosen: the game's picture as last drawn (`host_capture_frame`: the game's,
-   not the menu over it), the game's state, the facts, the settings file and the list of saves are taken. The menu
+   not the menu over it), the game's state, the quick save where the player stands, the facts, the settings file and
+   the list of saves are taken. The menu
    stays open; its page says "Making a report: a few seconds...".
 2. On a thread of its own: everything is read, redacted and zipped into
    `<user folder>/reports/verdite1-report-<time>.zip` (written beside and put in place), and the link is made.
@@ -50,6 +52,7 @@ when the link would pass 8000 bytes, then Details, Where and What.
 | `logs/kf.log` | this run's log: its first 300 lines and last 3 MB |
 | `crash/` | the newest crash or hang report, when from the last day (`report.txt`, and its copy of the log of the run it ended: 1 MB of its end) |
 | `screenshot.png` | the game's picture at the render target's size |
+| `saves/at-report/` | a quick save taken where the player stood, as F2 would write it but kept in memory (`BISLPS-00017KF.quick` and `quick.kf1state`, its exact state): put both in a save folder and F4 loads that very moment. Only in play, where F2 would save, and not in a coop world; the player's own quick save is not touched |
 | `saves/` | the save cards and what is kept beside them (mods' data, the exact state, the automap), their backups, the earlier builds' slots, coop worlds, and `quicksaves/` (the slots and the history); 8 MB a file, 32 MB in all |
 
 Left out of `saves/`: everything else of the user folder, above all `message_key` (the messages' signing key) and
@@ -77,5 +80,3 @@ page says the saves go in as they are.
 - The launcher's "Report the problem" on its stopped page (`LAUNCHER.md`): the crash report's folder holds what it
   needs.
 - Phones.
-- A quick save where the player stands, as holyland's takes: KF1's quick save would replace the player's own, so the
-  report takes the saves as they are.

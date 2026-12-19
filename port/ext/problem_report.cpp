@@ -4,9 +4,14 @@
 #include "internal.hpp"
 #include "report_facts.h"
 
+#include <kf/game/player.h>
+#include <kf/game/save.h>
+#include <kf/lib/map.h>
 #include <kf/platform/assets.h>
+#include <kf/platform/coop.h>
 #include <kf/platform/host.h>
 #include <kf/platform/input.h>
+#include <kf/platform/save_state.h>
 #include <kf/platform/saves.h>
 #include <kf/platform/user_folder.h>
 
@@ -17,6 +22,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -53,8 +59,16 @@ constexpr const char *readme =
     "logs/kf.log      this run's log (its start and its end)\n"
     "crash/           the newest crash or hang report of the last day, and the log of the run it ended\n"
     "screenshot.png   the game's last picture, without the menu\n"
-    "saves/           the save slots, the quick saves and their history, coop worlds\n\n"
+    "saves/           the save slots, the quick saves and their history, coop worlds\n"
+    "saves/at-report/ a quick save taken where the player stood when the report was made (in play\n"
+    "                 only): put both files in a save folder to load it with F4\n\n"
     "The home folder, the user's and the computer's names and e-mail addresses are taken out of the texts.\n";
+
+// A quick save as F2 would write it where the player stands: its card and its exact state.
+struct QuickSaveHere {
+    std::vector<std::uint8_t> card;
+    std::vector<std::uint8_t> state;
+};
 
 // What the game's thread took, for the report's thread.
 struct Taken {
@@ -66,6 +80,7 @@ struct Taken {
     std::optional<fs::path> crash;   // the newest crash report's folder, if from the last day
     std::vector<SaveFileForReport> saves;
     std::optional<Image> picture;
+    std::optional<QuickSaveHere> here;
     std::vector<verdite::Redaction> words;
 };
 
@@ -124,6 +139,21 @@ std::optional<Image> game_picture() {
     return picture;
 }
 
+// The quick save F2 would make now, kept in memory so the player's own stays as it is; only where
+// F2 would take one, and not in a coop world, whose saves are the party's.
+std::optional<QuickSaveHere> quick_save_here() {
+    if (host_input_context() != InputContext::Gameplay || player_state.update_state != KF_PLAYER_UPDATE_NORMAL ||
+        coop_world_in_play())
+        return std::nullopt;
+    map_world_state_persist();
+    std::array<u8, save_card_bytes> card{};
+    if (!save_system_quick_card(card))
+        return std::nullopt;
+    const std::vector<std::byte> state = save_state_take(card);
+    const auto *first = reinterpret_cast<const std::uint8_t *>(state.data());
+    return QuickSaveHere{{card.begin(), card.end()}, {first, first + state.size()}};
+}
+
 Taken take() {
     Taken taken;
     taken.stamp = verdite::report_timestamp();
@@ -138,6 +168,7 @@ Taken take() {
     taken.crash = recent_crash_report();
     taken.saves = save_files_for_report();
     taken.picture = game_picture();
+    taken.here = quick_save_here();
     taken.words = verdite::private_words();
     return taken;
 }
@@ -174,6 +205,9 @@ verdite::ReportBundle gather(const Taken &taken) {
         bundle.add_picture("screenshot.png", taken.picture->rgba, taken.picture->width, taken.picture->height);
     else
         missing += "A screenshot: the renderer gave no picture\n";
+    if (taken.here && !(bundle.add_save("saves/at-report/BISLPS-00017KF.quick", taken.here->card) &&
+                        bundle.add_save("saves/at-report/quick.kf1state", taken.here->state)))
+        missing += "The quick save where you stood: too big for the report\n";
     for (const SaveFileForReport &save : taken.saves)
         if (!bundle.add_save("saves/" + save.name, save.path))
             missing += "A save: " + save.name + " (unreadable, or past the saves' 32 MB)\n";

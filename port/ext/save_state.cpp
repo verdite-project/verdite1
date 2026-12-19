@@ -408,6 +408,10 @@ bool save_state_write_quick() {
     return true;
 }
 
+std::vector<std::byte> save_state_take(std::span<const u8, save_card_bytes> card) {
+    return encode(verdite::trace_hash(std::as_bytes(card)));
+}
+
 SaveStateLoad save_state_load_quick() {
     std::vector<u8> file;
     if (save_state_read(file) != SaveFileResult::Ok)

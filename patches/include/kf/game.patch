@@ -500,7 +500,7 @@ index 7719295a3510f44a36c1d9ee37d043c141e41e4a..aefb01f134a43506e546918ff1acc8f0
  kf::Language game_text_language();
  void game_update_language_comparison();
 diff --git a/include/kf/game/save.h b/include/kf/game/save.h
-index 35636457c6d504dfede73c5568fb25701f4a9a9d..3b2fe92223a4ccfcb468174a2cbd3f1cc317699f 100644
+index 35636457c6d504dfede73c5568fb25701f4a9a9d..6155dd29fc403861f844b9214ca4ff828b84bc1d 100644
 --- a/include/kf/game/save.h
 +++ b/include/kf/game/save.h
 @@ -3,10 +3,14 @@
@@ -518,12 +518,14 @@ index 35636457c6d504dfede73c5568fb25701f4a9a9d..3b2fe92223a4ccfcb468174a2cbd3f1c
  
  enum class KfSaveResult : s32 {
      KF_SAVE_RESULT_FAILED = 0,
-@@ -28,5 +32,25 @@ struct KfSaveSlotSummary {
+@@ -28,5 +32,27 @@ struct KfSaveSlotSummary {
  KfSaveResult save_system_read_catalog(std::array<KfSaveSlotSummary, KF_SAVE_SLOT_COUNT> &summaries);
  KfSaveResult save_system_read_slot(kf::SaveSlot slot);
  KfSaveResult save_system_write_slot(kf::SaveSlot slot);
 +bool save_system_quick_write(void);
 +bool save_system_quick_read(void);
++// PC extension (problem reports): the quick save as F2 would write it, into `card`, no file touched.
++bool save_system_quick_card(std::span<u8, kf::save_card_bytes> card);
 +// PC extension (coop, port/ext/coop.cpp): the live game's character (the player and the magic
 +// they learned) and world (floors, story flags, the shops' banks), as bytes; and both put back
 +// with the party's pack and purse, validated whole before any live state is touched. The caller
