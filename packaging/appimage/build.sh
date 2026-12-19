@@ -31,6 +31,7 @@ cp -r "$repo/mods" "$appdir/usr/bin/mods"
 cp "$repo/packaging/appimage/AppRun" "$appdir/AppRun"
 { cat "$repo/packaging/appimage/verdite1.desktop"; echo "X-AppImage-Version=$version"; } > "$appdir/verdite1.desktop"
 cp "$repo/packaging/appimage/verdite1.svg" "$appdir/"
+cp "$repo/recomplauncher.json" "$appdir/"
 doc="$appdir/usr/share/doc/verdite1"
 cp "$repo/docs/release/README.txt" "$repo/docs/MODDING.md" "$doc/"
 cp "$repo/LICENSE" "$doc/licenses/Verdite1-MIT.txt"
@@ -57,5 +58,6 @@ for program in verdite1 verdite1-launcher; do
   fi
 done
 
-appimagetool --no-appstream --runtime-file /opt/appimage-runtime "$appdir" "/out/$name"
+# -no-xattrs: SELinux labels from a Fedora host make symlink inodes RecompLauncher cannot unpack.
+appimagetool --no-appstream --mksquashfs-opt -no-xattrs --runtime-file /opt/appimage-runtime "$appdir" "/out/$name"
 echo "Created $name"
