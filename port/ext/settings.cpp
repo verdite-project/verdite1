@@ -35,6 +35,7 @@ namespace {
 Settings current;
 cJSON *document;
 bool dirty;
+bool fullscreen_chosen = false;   // the player set it in this run
 Uint64 dirty_since;
 
 std::filesystem::path settings_path() { return user_dir() / "settings.json"; }
@@ -584,9 +585,16 @@ PictureOptions picture_options(const Settings &e) {
 
 RenderTarget applied_render_target() { return applied_target; }
 
+bool display_fullscreen() { return current.fullscreen || (recomplauncher().big_picture && !fullscreen_chosen); }
+
+void display_set_fullscreen(bool on) {
+    fullscreen_chosen = true;
+    current.fullscreen = on;
+}
+
 void apply_display_settings() {
     if (SDL_Window *handle = window())
-        SDL_SetWindowFullscreen(handle, current.fullscreen);
+        SDL_SetWindowFullscreen(handle, display_fullscreen());
     host_set_picture_options(picture_options(effective_settings()));
 }
 

@@ -2,12 +2,26 @@
 
 #include <SDL3/SDL.h>
 
+#include <verdite/recomplauncher.h>
+
 #include <string>
 #include <system_error>
 
 namespace kf {
 namespace {
 std::string note;
+
+// RecompLauncher's folder for the game, made if missing; empty when it named none.
+std::filesystem::path launcher_folder() {
+    const std::string &told = recomplauncher().data_folder;
+    const std::filesystem::path folder(std::u8string(told.begin(), told.end()));
+    std::error_code error;
+    if (!folder.empty())
+        std::filesystem::create_directories(folder, error);
+    if (error)
+        note = "Cannot make RecompLauncher's folder " + told + ": " + error.message();
+    return folder;
+}
 
 std::filesystem::path pref_path() {
 #ifdef KF_IOS
@@ -48,9 +62,17 @@ void copy_earlier_folder(const std::filesystem::path &folder) {
 
 } // namespace
 
+const verdite::RecompLauncher &recomplauncher() {
+    static const verdite::RecompLauncher told =
+        verdite::recomplauncher_read([](const char *name) { return SDL_getenv(name); });
+    return told;
+}
+
 const std::filesystem::path &user_folder() {
     // The first call is on the main thread at startup, before any other thread runs.
     static const std::filesystem::path folder = [] {
+        if (auto given = launcher_folder(); !given.empty())
+            return given;
         auto path = pref_path();
         if (!path.empty())
             copy_earlier_folder(path);

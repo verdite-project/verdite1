@@ -199,6 +199,8 @@ void show_install(verdite::ui::Document &page) {
 } // namespace
 
 void update_notice_start() {
+    if (recomplauncher().started)
+        return;   // it installs the releases itself
     const char *env = std::getenv("KF_UPDATE_CHECK");
     if (env && std::strcmp(env, "0") == 0)
         return;

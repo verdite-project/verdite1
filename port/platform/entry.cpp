@@ -17,6 +17,7 @@
 #include <kf/platform/ios.h>
 #endif
 #include <verdite/crash.h>
+#include <verdite/recomplauncher.h>
 #include <verdite/report_lines.h>
 #if KF_EXT
 #include <kf/ext/ext.h>
@@ -253,16 +254,22 @@ std::filesystem::path appimage_library() {
 }
 #endif
 
-// "data" beside the game, or in the user folder for an AppImage or when the
-// game's folder cannot be written (Program Files).
-std::filesystem::path release_library() {
-#ifdef __APPLE__
-    // Keep disc data outside the signed app bundle, across rebuilds and app updates.
+std::filesystem::path user_library() {
     auto library = kf::user_folder() / "data";
     std::error_code error;
     std::filesystem::create_directories(library, error);
     return library;
+}
+
+// "data" beside the game, or in the user folder for an AppImage, under RecompLauncher (which
+// replaces what is beside the game) or when the game's folder cannot be written (Program Files).
+std::filesystem::path release_library() {
+#ifdef __APPLE__
+    // Keep disc data outside the signed app bundle, across rebuilds and app updates.
+    return user_library();
 #else
+    if (!kf::recomplauncher().data_folder.empty())
+        return user_library();
     if (std::getenv("APPIMAGE"))
         return appimage_library();
     auto beside = release_directory() / "data";
@@ -273,9 +280,7 @@ std::filesystem::path release_library() {
     std::filesystem::remove(probe, error);
     if (writable)
         return beside;
-    auto user = native_path(user_folder().c_str()) / "data";
-    std::filesystem::create_directories(user, error);
-    return user;
+    return user_library();
 #endif
 }
 
@@ -459,6 +464,92 @@ int report_add_english(const char *source) {
     return 0;
 }
 
+// What RecompLauncher's setup step was given (recomplauncher.json, "prepare"); empty for none.
+struct SetupStepFiles {
+    std::string disc;
+    std::string english_patch;
+};
+
+// The ids of those inputs in recomplauncher.json.
+constexpr const char *disc_input = "game";
+constexpr const char *english_patch_input = "patch";
+
+void setup_step_progress(float done, std::string_view doing) {
+    std::fputs(verdite::recomplauncher_progress_line(done, doing).c_str(), stdout);
+    std::fflush(stdout);
+}
+
+int setup_step_refuse(const char *input, std::string_view why) {
+    std::fputs(verdite::recomplauncher_wrong_input_line(input, why).c_str(), stdout);
+    return 1;
+}
+
+// English from the player's patch file, or as --import-disc adds it. Only a file the player gave
+// fails the step: without English the game plays in Japanese and offers it again.
+int setup_step_english(const std::string &patch) {
+    if (!kf::language_folder(kf::Language::English).empty())
+        return 0;
+    setup_step_progress(0.6f, "Adding the English translation");
+    if (!patch.empty()) {
+        const Outcome outcome = make_english(patch);
+        return outcome.ok ? 0 : setup_step_refuse(english_patch_input, outcome.message);
+    }
+    std::string message;
+    const bool added = kf::languages_add_english(&message);
+    std::printf("%s%s\n", added ? "" : "Playing in Japanese for now: ", message.c_str());
+    return 0;
+}
+
+// RecompLauncher's setup step: the game files, with no window. It runs again after every update, so
+// game files already there are kept and the disc is not needed for them. "ready" in the library
+// says the last run finished (recomplauncher.json, "done").
+int run_setup_step(const SetupStepFiles &files) {
+    const auto library = open_library();
+    const auto ready = library / "ready";
+    const bool japanese = !kf::language_folder(kf::Language::Japanese).empty();
+    const bool english = !kf::language_folder(kf::Language::English).empty();
+    if (!japanese && !english && files.disc.empty())
+        return setup_step_refuse(disc_input, "Choose your King's Field (Japan) disc image.");
+    std::error_code error;
+    std::filesystem::remove(ready, error);
+    if (!files.disc.empty() && !(japanese && english)) {
+        setup_step_progress(0.1f, "Copying the game files from the disc");
+        kf::Language added = kf::Language::Japanese;
+        std::string message;
+        const bool copied = kf::languages_add_disc(files.disc.c_str(), &added, &message);
+        std::printf("%s\n", message.c_str());
+        if (!copied && !japanese && !english)
+            return setup_step_refuse(disc_input, message);
+    }
+    if (const int failed = setup_step_english(files.english_patch))
+        return failed;
+    if (!(std::ofstream(ready) << "ready\n").flush()) {
+        std::printf("The game files could not be written to %s.\n", utf8(library).c_str());
+        return 1;
+    }
+    setup_step_progress(1.0f, english ? "Already built" : "Ready");
+    return 0;
+}
+
+// --prepare [--disc=PATH] [--english-patch=PATH]: each file is one argument, which RecompLauncher
+// leaves out when the player gave none.
+int report_setup_step(int argc, char **argv) {
+    constexpr std::string_view disc_option = "--disc=", patch_option = "--english-patch=";
+    SetupStepFiles files;
+    for (int i = 2; i < argc; ++i) {
+        const std::string_view given = argv[i];
+        if (given.starts_with(disc_option)) {
+            files.disc = given.substr(disc_option.size());
+        } else if (given.starts_with(patch_option)) {
+            files.english_patch = given.substr(patch_option.size());
+        } else {
+            std::fprintf(stderr, "Usage: verdite1 --prepare [--disc=IMAGE] [--english-patch=FILE]\n");
+            return 1;
+        }
+    }
+    return run_setup_step(files);
+}
+
 // After the game has ended: the crash or hang report no one was told about,
 // for the launcher to tell, and the log of the run.
 int report_take_crash() {
@@ -504,6 +595,8 @@ std::optional<int> launcher_command_run(int argc, char **argv) {
         return report_import_disc(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--add-english") == 0)
         return report_add_english(argv[2]);
+    if (argc >= 2 && std::strcmp(argv[1], "--prepare") == 0)
+        return report_setup_step(argc, argv);
     if (argc == 2 && std::strcmp(argv[1], "--take-crash-report") == 0)
         return report_take_crash();
 #if KF_EXT
@@ -609,6 +702,7 @@ int main(int argc, char **argv) {
             std::fprintf(stderr, "Usage: verdite1 [--version] [--data DIRECTORY] [--data-ja DIRECTORY] [--data-en DIRECTORY] "
                                  "[--language ja|en] [--english-patch FILE|download] "
                                  "[--disc IMAGE [--extract-to NEW_DIRECTORY] [--extract-only]] [--saves DIRECTORY] [--skip-intro] [--online-room ROOM] [--headless] [--turbo]\n"
+                                 "       verdite1 --prepare [--disc=IMAGE] [--english-patch=FILE]\n"
                                  "       verdite1 --compare-traces TRACE TRACE\n");
             return 1;
         }
@@ -655,7 +749,8 @@ int main(int argc, char **argv) {
 #ifdef __APPLE__
         kf::languages_configure(utf8(release_library()));
 #else
-        kf::languages_configure(utf8(std::getenv("APPIMAGE") ? appimage_library() : release_directory() / "data"));
+        const bool beside = !std::getenv("APPIMAGE") && kf::recomplauncher().data_folder.empty();
+        kf::languages_configure(utf8(beside ? release_directory() / "data" : release_library()));
 #endif
     }
 #else

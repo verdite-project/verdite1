@@ -44,6 +44,10 @@ void settings_save();
 // mods.<id> object in settings.json, created on demand. Owned by the settings document.
 cJSON *settings_mod_entry(const std::string &id);
 void apply_display_settings();
+// Whether the window is full screen: the setting, or a start from RecompLauncher's Big Picture mode,
+// which holds for the run and is not saved, until the player sets it. Applied by apply_display_settings.
+bool display_fullscreen();
+void display_set_fullscreen(bool on);
 void apply_audio_settings();
 void apply_control_settings();
 void apply_render_settings();   // also on window resize

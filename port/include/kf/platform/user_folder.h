@@ -1,6 +1,8 @@
 #ifndef KF_PLATFORM_USER_FOLDER_H
 #define KF_PLATFORM_USER_FOLDER_H
 
+#include <verdite/recomplauncher.h>
+
 #include <filesystem>
 #include <string>
 
@@ -8,11 +10,16 @@ namespace kf {
 // The name players see: window title, dialogs, the release's files.
 inline constexpr const char *product_name = "Verdite1";
 
+// What RecompLauncher told this run; nothing set when it did not start it.
+const verdite::RecompLauncher &recomplauncher();
+
 // The player's folder (SDL's pref path for Verdite/Verdite1): settings, saves, mods, the log,
 // crash reports, and the game files when the game's own folder cannot be written. Created if
 // missing. The first time it is empty, the folder of the builds named King's Field Enhanced
 // (KingsField/SLPS00017 beside it) is copied in, and left as it was. Empty when the platform
 // has no such folder.
+// Started by RecompLauncher: the folder it gives the game instead, with nothing copied in, and the
+// game files in it too.
 const std::filesystem::path &user_folder();
 
 // What the first user_folder() call copied, or why it could not, for the log once it is open
