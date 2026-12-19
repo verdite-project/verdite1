@@ -267,10 +267,14 @@ bool ReportBundle::add_save(std::string name, const fs::path &path) {
     if (error || size > save_file_bytes_most || size > save_bytes_most - save_bytes_)
         return false;
     const std::optional<std::string> bytes = file_bytes(path);
-    if (!bytes || bytes->size() > save_bytes_most - save_bytes_)
+    return bytes && add_save(std::move(name), bytes_of(*bytes));
+}
+
+bool ReportBundle::add_save(std::string name, std::span<const std::uint8_t> bytes) {
+    if (bytes.size() > save_file_bytes_most || bytes.size() > save_bytes_most - save_bytes_)
         return false;
-    save_bytes_ += bytes->size();
-    entries_.push_back({std::move(name), bytes_of(*bytes)});
+    save_bytes_ += bytes.size();
+    entries_.push_back({std::move(name), {bytes.begin(), bytes.end()}});
     return true;
 }
 

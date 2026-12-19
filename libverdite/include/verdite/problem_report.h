@@ -63,6 +63,8 @@ public:
                      std::uint32_t height);
     // A save as it is; false when unreadable or past the budget.
     bool add_save(std::string name, const std::filesystem::path &path);
+    // A save made in memory, as it is (a quick save taken for the report); false past the budget.
+    bool add_save(std::string name, std::span<const std::uint8_t> bytes);
 
     // The zip, written whole as <folder>/<stem>.zip (written beside and put in place; the folder
     // made): its path, or nothing.

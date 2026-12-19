@@ -133,17 +133,22 @@ TEST_CASE("a bundle redacts its texts, keeps saves within their budget and write
     CHECK_FALSE(bundle.add_log("logs/none.log", folder / "none.log", 10, 100));
     CHECK(bundle.add_save("saves/a.kfs", folder / "a.kfs"));
     CHECK_FALSE(bundle.add_save("saves/big.kfs", folder / "big.kfs"));
+    const std::vector<std::uint8_t> made = {1, 2, 3};
+    CHECK(bundle.add_save("saves/made.card", made));
+    CHECK_FALSE(bundle.add_save("saves/too_big.card", std::vector<std::uint8_t>(std::size_t{9} << 20U, 0)));
     bundle.add_picture("screenshot.png", std::vector<std::uint8_t>(16, 255), 2, 2);
     const auto zip = bundle.write(folder / "out", "r");
     REQUIRE(zip.has_value());
     CHECK(fs::exists(zip.value_or(fs::path{})));
     CHECK_FALSE(fs::exists(folder / "out" / "r.zip.tmp"));
     const auto entries = zip_entries(read_all(zip.value_or(fs::path{}))).value_or(std::vector<ZipEntry>{});
-    REQUIRE(entries.size() == 4);
+    REQUIRE(entries.size() == 5);
     CHECK(std::string(entries[0].bytes.begin(), entries[0].bytes.end()) == "at ~/x");
     CHECK(std::string(entries[1].bytes.begin(), entries[1].bytes.end()) == "line from ~\n");
     CHECK(entries[2].name == "saves/a.kfs");
-    CHECK(entries[3].name == "screenshot.png");
+    CHECK(entries[3].name == "saves/made.card");
+    CHECK(entries[3].bytes == made);
+    CHECK(entries[4].name == "screenshot.png");
     fs::remove_all(folder, error);
 }
 
