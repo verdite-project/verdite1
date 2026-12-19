@@ -36,25 +36,37 @@ Refusal tmd_row(std::string_view, Bytes bytes) { return check_tmd(bytes); }
 Refusal check_picture(std::string_view path, Bytes bytes);
 
 // Pictures a mod may replace inside a file of several TIMs one after another, named "<file>#<n>" with
-// n counted from 0: the pages of the opening and ending scrolls (B0/MIX3., B0/MIX9.) and the page of
-// notification banners in the common pictures (COM/MIX.TIM). Only these: the files' other pictures
-// are textures the scenes' models are mapped onto by position.
+// n counted from 0: the pictures of words. The title's logo and copyright and its loading page
+// (B0/MIX0.), the opening's scroll and loading page (B0/MIX3.), the ending's scroll and credits
+// (B0/MIX9.) and the page of notification banners in the common pictures (COM/MIX.TIM). Only these:
+// the files' other pictures are textures the scenes' models are mapped onto by position.
 struct PicturePlace {
     std::string_view path, file;
     std::size_t index;
 };
-constexpr std::array<PicturePlace, 5> picture_places{{
+constexpr std::array<PicturePlace, 15> picture_places{{
+    {"KF/B0/MIX0.#5", "KF/B0/MIX0.", 5},
+    {"KF/B0/MIX0.#6", "KF/B0/MIX0.", 6},
     {"KF/B0/MIX3.#6", "KF/B0/MIX3.", 6},
     {"KF/B0/MIX3.#7", "KF/B0/MIX3.", 7},
+    {"KF/B0/MIX3.#8", "KF/B0/MIX3.", 8},
     {"KF/B0/MIX9.#7", "KF/B0/MIX9.", 7},
     {"KF/B0/MIX9.#8", "KF/B0/MIX9.", 8},
+    {"KF/B0/MIX9.#9", "KF/B0/MIX9.", 9},
+    {"KF/B0/MIX9.#10", "KF/B0/MIX9.", 10},
+    {"KF/B0/MIX9.#11", "KF/B0/MIX9.", 11},
+    {"KF/B0/MIX9.#12", "KF/B0/MIX9.", 12},
+    {"KF/B0/MIX9.#13", "KF/B0/MIX9.", 13},
+    {"KF/B0/MIX9.#14", "KF/B0/MIX9.", 14},
+    {"KF/B0/MIX9.#15", "KF/B0/MIX9.", 15},
     {"KF/COM/MIX.TIM#5", "KF/COM/MIX.TIM", 5},
 }};
 
 
-// The kinds a mod may replace, by suffix: a file takes the first row its disc path ends with.
+// The kinds a mod may replace, by suffix: a file takes the first row its disc path ends with. Each
+// picture place follows (mod_asset_kinds).
 // No MIM row: a MIM with fewer animation clips than the game asks for passes any byte check (docs/MODDING.md).
-const std::array<verdite::ModAssetKind, 37> asset_kinds{{
+const std::array<verdite::ModAssetKind, 32> asset_kinds{{
     {".TIM", tim_row},
     {".SEQ", seq_row},
     {".TMD", tmd_row},
@@ -68,9 +80,6 @@ const std::array<verdite::ModAssetKind, 37> asset_kinds{{
     {"KF/TIM/M112.", tim_row}, {"KF/TIM/M113.", tim_row}, {"KF/TIM/M114.", tim_row}, {"KF/TIM/M115.", tim_row},
     {"KF/TIM/M999.", tim_row}, {"E0.", tim_row}, {"E1.", tim_row}, {"E2.", tim_row},
     {"E3.", tim_row},
-    {picture_places[0].path, check_picture}, {picture_places[1].path, check_picture},
-    {picture_places[2].path, check_picture}, {picture_places[3].path, check_picture},
-    {picture_places[4].path, check_picture},
 }};
 
 // Nothing if decode accepts the bytes, else why the game would not load them. The decoders throw.
@@ -434,7 +443,10 @@ std::optional<std::string> mod_tmd_refusal(std::span<const std::uint8_t> tmd) {
 }
 
 std::vector<verdite::ModAssetKind> mod_asset_kinds() {
-    return {asset_kinds.begin(), asset_kinds.end()};
+    std::vector<verdite::ModAssetKind> kinds(asset_kinds.begin(), asset_kinds.end());
+    for (const PicturePlace &place : picture_places)
+        kinds.push_back({place.path, check_picture});
+    return kinds;
 }
 
 std::optional<std::size_t> mod_disc_file_size(std::string_view path) {

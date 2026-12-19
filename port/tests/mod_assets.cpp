@@ -45,7 +45,7 @@ std::span<const std::uint8_t> view(const Bytes &bytes) { return bytes; }
 
 TEST_CASE("the kinds replaced are .TIM, .SEQ and .TMD first, then pictures the disc names otherwise") {
     const auto kinds = mod_asset_kinds();
-    REQUIRE(kinds.size() == 37);
+    REQUIRE(kinds.size() == 47);
     CHECK(kinds[0].suffix == ".TIM");
     CHECK(kinds[1].suffix == ".SEQ");
     CHECK(kinds[2].suffix == ".TMD");
@@ -58,7 +58,7 @@ TEST_CASE("the kinds replaced are .TIM, .SEQ and .TMD first, then pictures the d
             ++bare;
     }
     CHECK(bare == 29);     // KF/TIM/M001.-M009., M101.-M115., M999., E0.-E3.
-    CHECK(inside == 5);    // the opening's and ending's scroll pages, the banners
+    CHECK(inside == 15);   // the title's, opening's and ending's pictures of words, the banners
     for (const auto &row : kinds)
         CHECK(row.check != nullptr);
 }
@@ -236,10 +236,12 @@ PictureLookup only(std::string_view path, Bytes bytes) {
 
 TEST_CASE("the pictures a mod may replace inside a file are named by file and number") {
     const auto opening = mod_pictures_in("KF/B0/MIX3.");
-    REQUIRE(opening.size() == 2);
+    REQUIRE(opening.size() == 3);
     CHECK(opening[0] == "KF/B0/MIX3.#6");
     CHECK(opening[1] == "KF/B0/MIX3.#7");
-    CHECK(mod_pictures_in("KF/B0/MIX9.").size() == 2);
+    CHECK(opening[2] == "KF/B0/MIX3.#8");
+    CHECK(mod_pictures_in("KF/B0/MIX0.").size() == 2);
+    CHECK(mod_pictures_in("KF/B0/MIX9.").size() == 9);
     CHECK(mod_pictures_in("KF/COM/MIX.TIM").size() == 1);
     CHECK(mod_pictures_in("KF/B1/MIX.TIM").empty());
     CHECK(mod_pictures_in("KF/B0/MIXA3.").empty());

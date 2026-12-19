@@ -223,7 +223,7 @@ A mod may be nothing else: a folder with `assets/` needs no `mod.json` or
 | `KF/TIM/M001.`–`M009.`, `M101.`–`M115.`, `M999.`, `E0.`–`E3.` | pictures the disc names without `.TIM`: the spells' pages, the memory card's and quit's messages, the boxed system screens. Windows drops a name's trailing dot, so in `assets/` these may be `KF/TIM/M001` or `E0` |
 | `.SEQ` | music, in the game's sequence format (it plays through the floor's sound bank) |
 | `.TMD` | item models (`KF/ITEM1/I001.TMD`) |
-| `KF/B0/MIX3.#6`, `#7`; `KF/B0/MIX9.#7`, `#8`; `KF/COM/MIX.TIM#5` | one picture inside a file of several: the opening's and ending's scroll pages, and the page of notification banners (below) |
+| `KF/B0/MIX0.#5`, `#6`; `KF/B0/MIX3.#6`–`#8`; `KF/B0/MIX9.#7`–`#15`; `KF/COM/MIX.TIM#5` | one picture inside a file of several: the title's logo and copyright and its loading page, the opening's scroll and loading page, the ending's scroll and credits, and the page of notification banners (below) |
 
 Each file is checked when the mod loads, with the game's own parse, and held in
 memory. A bad one fails the whole mod with a reason on the Mods page, as a Lua
@@ -245,8 +245,10 @@ with the same reasons.
 
 **A picture inside a file.** Some files are several TIMs one after another, and a mod may
 replace a few of their pictures on their own, named by the file and the picture's number
-from 0: `KF/B0/MIX3.#6` and `#7` (the opening's scroll), `KF/B0/MIX9.#7` and `#8` (the
-ending's), and `KF/COM/MIX.TIM#5` (the notification banners: LEVEL UP, LOCKED, ...). The
+from 0: `KF/B0/MIX0.#5` (the title's logo and copyright, 16-bit) and `#6` (its loading
+page), `KF/B0/MIX3.#6` and `#7` (the opening's scroll) and `#8` (its loading page),
+`KF/B0/MIX9.#7` and `#8` (the ending's scroll) and `#9` to `#15` (the credits), and
+`KF/COM/MIX.TIM#5` (the notification banners: LEVEL UP, LOCKED, ...). The
 replacement is one TIM of the disc picture's colour depth and size in words, with a palette
 exactly when the disc's has one (no wider and no taller), and no more bytes than the disc's picture. It
 goes where the disc's picture goes, palette and all, whatever positions its own header
