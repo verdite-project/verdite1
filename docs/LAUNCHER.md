@@ -73,6 +73,7 @@ take stdout, and exits 0 when done.
 | `--data-status` | `@language ja`, `@language en` for each there; `@disc-beside PATH` when there are none and a disc image is beside the game; `@library`, `@user-folder`; `@done` |
 | `--import-disc PATH` | `@progress 0.10 TEXT`...; `@english-failed MESSAGE` when English could not be added; `@done`, or `@error MESSAGE` and exit 1 |
 | `--add-english download\|PATH` | `@progress`...; `@done`, or `@error MESSAGE` and exit 1 |
+| `--prepare [--disc=PATH] [--english-patch=PATH]` | not for this launcher: RecompLauncher's setup step, in its own lines (below, "RecompLauncher") |
 | `--take-crash-report` | `@crash-report FOLDER` and `@crash-kind crash\|hang` for the newest report no one was told about (all marked told); `@log PATH`; `@done` |
 | `--make-report [FOLDER]` | a problem report of the run that ended, with the crash report in FOLDER (else the newest of the last day): `@report-zip PATH`, `@report-url URL` (the issue form), `@done`; or `@error MESSAGE` and exit 1. It opens nothing. `--make-report --hand-over [FOLDER]` also hands the zip over as the Report page does and says `@report-status TEXT`: a phone's check (`scripts/check_report.py`), not the launcher's |
 
@@ -157,6 +158,38 @@ the repository; it is not holyland's. A new key: `new-key` with the old one move
 files may then be `file://` too, and they must be signed with `VERDITE1_UPDATE_KEY` (64 hex digits) instead of the
 release key (`release-sign.sh` signs with `RELEASE_SIGNING_KEY_FILE`, verifies with `RELEASE_PUBLIC_KEY`). The
 game's `KF_TEST_UPDATE_URL` makes it offer a release.
+
+## RecompLauncher
+
+[RecompLauncher](https://github.com/elripalda/RecompLauncher) installs, sets up, updates and starts Verdite1 from its
+releases, by `recomplauncher.json` (its guide: that repository's `docs/DEVELOPERS.md`). The file is kept at the top of
+this repository; the package scripts put it at the AppImage's root, in the Windows zip beside `verdite1-launcher.exe`
+and in the Mac zip beside `Verdite1.app`. What it says to a program is read by `verdite/recomplauncher.h`.
+
+- **The disc.** `dumps` is Redump's "King's Field (Japan)" (30378432 bytes, CRC-32 `54c8f64a`, as libretro's copy of
+  Redump's list has it and the owner's dump matches); only a plain `.bin` can match it. The disc has no `SYSTEM.CNF`,
+  so RecompLauncher cannot read the serial in `check.ids` from it, and no `check.iso9660` is set because it would refuse
+  every `.chd`: a wrong disc is refused by the setup step. The label names no cue sheet by its extension on purpose:
+  RecompLauncher then passes the `.bin`, which the dump check needs.
+- **The setup step** is `verdite1-launcher --prepare --disc=PATH [--english-patch=PATH]`, which runs the game's command
+  of the same name (`run_setup_step`, `entry.cpp`; the Mac app takes it directly). It imports as `--import-disc` does and
+  prints `progress 0.40 TEXT` and `wrong-input game|patch WHY` lines. It runs again after every update, without the disc
+  (`keeps_copy`): game files already there are kept. `{data}/data/ready` is removed when it starts and written when it
+  has finished. A failed download of the translation does not fail it.
+- **The data folder.** `RECOMPLAUNCHER_DATA` (`{data}`, `<install>/recompdata`) is `user_folder()`, and the game files go
+  in its `data`, never beside the program, where an update replaces files. The usual folder is not read or copied from:
+  the guide forbids both, so a player from before copies their saves over (`docs/release/README.txt`). `saves` lists the
+  names `save_file_name` (`saves.cpp`) knows, the quick saves, coop's and the messages' identity, and `settings.json`.
+  Its entries are matched by position in players' backups: never reorder or remove one, only change it in place.
+- **Updates.** With `RECOMPLAUNCHER=1` the launcher does not offer to update (`prepare_updates`), the game asks GitHub
+  nothing (`update_notice_start`) and F1 says who keeps it up to date. On Android it is an intent extra, which
+  `VerditeActivity` puts in the environment.
+- **Big Picture mode** (`RECOMPLAUNCHER_MODE=bigpicture`) opens the game full screen for that run; the setting changes
+  only when the player switches it (`display_fullscreen`, `settings.cpp`).
+- **Settings** on its game page are written into `settings.json`. Renaming one of those keys, or changing a default in
+  `settings_values.h`, means changing `recomplauncher.json` too.
+
+Not done: cloud saves on Android (its save door takes whole folders, and the phone keeps saves beside the game files).
 
 ## Platforms
 

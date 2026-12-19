@@ -31,6 +31,7 @@ the project's own signed release, puts it in place and starts it. Nothing is
 downloaded unless you choose Update. It asks GitHub at most once an hour; turn
 that off in F1 > Settings > Interface. By hand: run the new installer, or
 replace the .AppImage or the unpacked folder. Your saves stay.
+Installed with RecompLauncher, the game leaves updates to it.
 
 
 FIRST LAUNCH
@@ -95,6 +96,9 @@ FILES
 Saves, settings, mods and kf.log are in:
   Windows: %APPDATA%\Verdite\Verdite1
   Linux:   ~/.local/share/Verdite/Verdite1
+  RecompLauncher: the "recompdata" folder in the game's folder there, with the
+           game files in "data". Saves from before are not moved: to keep
+           playing them, copy the files from the folder above into it.
 If the game crashes or stops responding it says so, and saves a report in the
 "crashes" folder there (the newest 20 are kept). Each report's folder holds
 report.txt, kf.log and copies of your saves, so send the whole folder.
