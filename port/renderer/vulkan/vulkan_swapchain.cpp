@@ -197,11 +197,17 @@ bool VulkanSwapchain::fit(uint32_t width, uint32_t height, PresentPacing pacing)
     return true;
 }
 
-std::optional<SwapchainImage> VulkanSwapchain::acquire(VkSemaphore acquired) {
+std::optional<SwapchainImage> VulkanSwapchain::acquire(VkSemaphore acquired, WaitTick tick) {
     if (!swapchain_ || stale_)
         return std::nullopt;
     uint32_t index = 0;
-    const VkResult result = vkAcquireNextImageKHR(device_.device(), swapchain_, UINT64_MAX, acquired, VK_NULL_HANDLE, &index);
+    VkResult result = VK_TIMEOUT;
+    for (;;) {
+        result = vkAcquireNextImageKHR(device_.device(), swapchain_, wait_slice_ns(tick), acquired, VK_NULL_HANDLE, &index);
+        if ((result != VK_TIMEOUT && result != VK_NOT_READY) || !tick)
+            break;
+        tick();
+    }
     if (result == VK_ERROR_OUT_OF_DATE_KHR || (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) ||
         index >= images_.size()) {
         stale_ = true;

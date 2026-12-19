@@ -563,7 +563,7 @@ add_library(kf_vulkan STATIC port/renderer/vulkan/vulkan_backend.cpp port/render
   port/renderer/vulkan/vulkan_ambient_occlusion.cpp port/renderer/vulkan/vulkan_downsample.cpp
   port/renderer/vulkan/vulkan_pipelines.cpp port/renderer/vulkan/vulkan_render_pass.cpp port/renderer/vulkan/vulkan_surfaces.cpp
   port/renderer/vulkan/vulkan_resources.cpp port/renderer/vulkan/vulkan_screen_pass.cpp
-  port/renderer/vulkan/vulkan_swapchain.cpp port/renderer/vulkan/vulkan_ui.cpp ${KF_SHADER_HEADERS})
+  port/renderer/vulkan/vulkan_swapchain.cpp port/renderer/vulkan/vulkan_ui.cpp port/renderer/vulkan/vulkan_wait.cpp ${KF_SHADER_HEADERS})
 target_include_directories(kf_vulkan PUBLIC ${KF_INCLUDES} PRIVATE ${KF_SHADER_OUT})
 target_link_libraries(kf_vulkan PUBLIC kf_vulkan_libraries kf_frontend SDL3::SDL3 verdite)
 target_compile_options(kf_vulkan PRIVATE -Wall -Wextra -Wpedantic -Werror)

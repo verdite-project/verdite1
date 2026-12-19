@@ -211,6 +211,16 @@ Measured 2026-12-10 at x3, 144 frames a second, a window turning: frames came
 0.5 to 13 ms apart, with three or more a second over 10 ms, before; 6.2 to 7.7
 ms after. At x1 they come 6.8 to 7.1 ms apart.
 
+**Waits keep the sound going.** The sound is mixed on the game thread, about
+90 ms ahead of the device (`sound.cpp`'s `buffered_frames`), at each poll.
+With VSync the backend waits in `vkAcquireNextImageKHR` for the display to give
+an image back, and for the GPU at its fences; a wait longer than the lead
+starves the device and the music breaks up (issue #46, on a Steam Deck). The
+Vulkan backend now waits in 2 ms slices (`vulkan_wait.h`) and runs the host's
+`WaitTick` between them, which mixes the sound. Measured 2026-12-19 on a KWin
+window the compositor throttled to about 20 frames a second: the longest gap
+between two mixes was 49.8 ms before, 4.7 ms after.
+
 ### The exact view rotation
 
 The game's view matrix is `matrix_set_rotation_xyz` in 12-bit fixed point: the

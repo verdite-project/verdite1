@@ -6,6 +6,7 @@
 // background) or lost, and made again at the next fit. It also holds the pass
 // that draws over its images (the overlay), which keeps what is there.
 #include "vulkan_device.h"
+#include "vulkan_wait.h"
 #include "vulkan_render_pass.h"
 
 #include <cstdint>
@@ -37,8 +38,9 @@ public:
     [[nodiscard]] bool fit(uint32_t width, uint32_t height, PresentPacing pacing);
     // Destroys the swapchain and the surface, waiting for the GPU first.
     void drop_surface();
-    // The next image, once acquired signals; none when the swapchain must be rebuilt.
-    std::optional<SwapchainImage> acquire(VkSemaphore acquired);
+    // The next image, once acquired signals; none when the swapchain must be rebuilt. While the
+    // display holds every image (VSync), tick runs every few milliseconds of the wait.
+    std::optional<SwapchainImage> acquire(VkSemaphore acquired, WaitTick tick);
     // False when the swapchain must be rebuilt.
     bool present(const SwapchainImage &image);
     VkFormat format() const { return format_; }

@@ -167,6 +167,9 @@ inline PictureOptions within_tier(PictureOptions options, Tier tier) {
 class RenderBackend {
 public:
     virtual ~RenderBackend() = default;
+    // What to run while it waits; none (nullptr) to wait without it. A backend that never waits
+    // long can ignore it.
+    virtual void set_wait_tick(WaitTick tick) { static_cast<void>(tick); }
     virtual Tier tier() const = 0;
     virtual const char *name() const = 0;
     // The GPU it draws with and its driver, one line, for a problem report.

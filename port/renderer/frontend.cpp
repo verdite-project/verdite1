@@ -40,6 +40,7 @@ struct Frontend {
     std::vector<u16> light_set_parts;   // light_set_parts of the last update
     int logical_width = render_width;
     int scale = 1;
+    WaitTick wait_tick = nullptr;
     std::uint64_t picture_ns = 0;      // the frame being presented, for renderer_world_to_picture
     SVECTOR picture_look{};
 };
@@ -133,9 +134,16 @@ bool renderer_start(std::unique_ptr<RenderBackend> backend) {
         return false;
     frontend.batching.finish();   // its layers were for the backend before
     frontend.backend = std::move(backend);
+    frontend.backend->set_wait_tick(frontend.wait_tick);
     frontend.layers_lost = true;
     frontend.backend->set_options(drawn_options());
     return frontend.backend->set_target(frontend.logical_width, frontend.scale);
+}
+
+void renderer_set_wait_tick(WaitTick tick) {
+    frontend.wait_tick = tick;
+    if (frontend.backend)
+        frontend.backend->set_wait_tick(tick);
 }
 
 void renderer_stop() {
