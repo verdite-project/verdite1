@@ -96,6 +96,15 @@
       "inherits": "ios-device",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/ios-ci"
+    },
+    {
+      "name": "ios-simulator-ci",
+      "displayName": "iOS simulator, built by Ninja (CI's run of the problem report)",
+      "inherits": "ios-ci",
+      "binaryDir": "${sourceDir}/build/ios-simulator-ci",
+      "cacheVariables": {
+        "CMAKE_OSX_SYSROOT": "iphonesimulator"
+      }
     }
   ],
   "buildPresets": [
@@ -130,6 +139,10 @@
     {
       "name": "ios-ci",
       "configurePreset": "ios-ci"
+    },
+    {
+      "name": "ios-simulator-ci",
+      "configurePreset": "ios-simulator-ci"
     }
   ],
   "testPresets": [

@@ -280,8 +280,10 @@ Sideloadly has no sources: its players install each `.ipa` by hand. The game its
 
 `ci.yml`, on every pull request and every push to `main` or a tag (a branch's pushes run once, as its
 pull request): no disc data tracked, the game builds, the libraries' tests pass, and the build carries
-the version. It has no disc, so it boots nothing; that stays `scripts/check.sh`'s, before a
-push. `release.yml` also checks each package names the right version, and installs and uninstalls the
+the version, and the problem report works on Linux, the Mac, an iOS simulator and an Android emulator
+(`scripts/check_report.py`; the simulator's build is the `ios-simulator-ci` preset, with MoltenVK's whole package, as
+its iOS one has no simulator build). It has no disc, so it boots nothing; that stays `scripts/check.sh`'s, before a
+push. `workflow_dispatch` runs it on any branch. `release.yml` also checks each package names the right version, and installs and uninstalls the
 setup on a real Windows runner.
 
 A run of `release.yml` was about ten minutes (2026-11-04), half of it building the same things again

@@ -84,6 +84,14 @@ page says the saves go in as they are.
 
 - `KF_TEST_REPORT=<gameplay polls>` makes one report then; `KF_REPORT_NO_OPEN=1` opens nothing and writes the link to
   `<zip>.url.txt` (the launcher logs it instead).
+- `scripts/check_report.py desktop|android|ios PATH`: the game makes a report with no disc (`verdite1 --make-report`,
+  and on a phone `--make-report --hand-over`, which hands it over as the Report page does) of files planted in its
+  user folder: a save, a crash report, a log naming the home folder, and the message key and coop id, which must stay
+  out. It checks the zip (what is in it, what is not, the home folder and user name taken out, the machine's facts),
+  the link (GitHub's form, at most 8000 bytes, naming the zip), Android's copy in `Download/Verdite1` and iOS's zip
+  in `Documents/reports`. `ci.yml` runs it on Linux, the Mac, an iOS simulator and an Android emulator, on every pull
+  request; `release.yml` on Windows, on the installed game. Locally on Linux it uses a scratch user folder; elsewhere
+  it uses the real one, so it runs only where `CI` is set.
 - The launcher's: its stopped page's check (`LAUNCHER.md`, "The window") with `VERDITE1_LAUNCHER_PRESS=report
   KF_REPORT_NO_OPEN=1`.
 - A run with a real picture, without a window: `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`, as
@@ -93,5 +101,5 @@ page says the saves go in as they are.
 
 ## Not yet
 
-- A run on a phone: both Android builds and the APK are made, but neither the phone nor the emulator ran it on
-  2026-12-18 (the emulator still stops on the user's machine, `ANDROID_PLAN.md`), and the iOS build was not made.
+- A run on a phone by hand: CI's emulator and simulator run the hand-over (`check_report.py`), not the Report page
+  itself, which needs a disc.
