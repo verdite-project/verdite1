@@ -147,6 +147,11 @@ std::string report_system_facts() {
            display_facts() + window_facts() + sound_facts() + controller_facts();
 }
 
+std::string report_system_facts_after_run() {
+    return build_facts() + verdite::pc_facts(user_dir()) +
+           "Renderer, displays, window, sound, controllers: the crash report has them, when there is one\n";
+}
+
 std::string report_run_facts() {
     std::string out = format("Running for: %.0f s\nFrames presented: %llu\n",
                              static_cast<double>(host_clock_ns()) / ns_per_s,

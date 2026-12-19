@@ -9,6 +9,10 @@ namespace kf::ext {
 // display, the window, sound and controllers.
 std::string report_system_facts();
 
+// system.txt once the game has ended (the launcher's report, problem_report_after_run): the build and
+// the machine. The window, the GPU, sound and controllers are the crash report's.
+std::string report_system_facts_after_run();
+
 // game.txt's run: how long the game has run, its language and data, what it is doing, the
 // renderer's tier, online play and the mods.
 std::string report_run_facts();

@@ -24,6 +24,7 @@ namespace {
 constexpr int width_dp = 900, height_dp = 640; // the window's size at a display scale of 1
 constexpr Sint32 idle_wait_ms = 100;           // a command's progress and the chooser's answer still show this soon
 constexpr int shot_frame = 10;                 // VERDITE1_LAUNCHER_SHOT: the frame saved, once the page has settled
+constexpr int press_frame = 3;                 // VERDITE1_LAUNCHER_PRESS: the frame it presses at
 
 constexpr std::array<verdite::ui::FontFace, 2> font_faces = {{
     {"fonts/Cabin-Regular.ttf", "Cabin"},
@@ -42,6 +43,15 @@ void save_shot(SDL_Renderer *renderer, int frame) {
     else
         std::fprintf(stderr, "[launcher] saved the window's picture to %s\n", file);
     SDL_DestroySurface(picture);
+}
+
+// VERDITE1_LAUNCHER_PRESS=ACTION (checking a button without a pointer): the page's button with that data-action,
+// pressed once after its third frame.
+std::optional<verdite::ui::Action> test_press(int frames_drawn) {
+    const char *action = SDL_getenv("VERDITE1_LAUNCHER_PRESS");
+    if (!action || !*action || frames_drawn != press_frame)
+        return std::nullopt;
+    return verdite::ui::Action{verdite::ui::ActionKind::Press, {}, action, {}};
 }
 
 // The display's scale (150% is 1.5), for a readable window on a dense screen.
@@ -104,6 +114,7 @@ struct Window::State {
     std::vector<verdite::ui::Action> actions;
     bool typing = false;
     int frames_drawn = 0;
+    bool pressed_for_test = false; // VERDITE1_LAUNCHER_PRESS, once
     bool file_over = false;
     std::optional<std::filesystem::path> dropped;
     std::shared_ptr<ChooserAnswer> chooser = std::make_shared<ChooserAnswer>();
@@ -222,6 +233,10 @@ bool Window::begin_frame() {
     }
     while (std::optional<verdite::ui::Action> action = s.screen->take_action())
         s.actions.push_back(std::move(*action));
+    if (std::optional<verdite::ui::Action> pressed = test_press(s.frames_drawn); pressed && !s.pressed_for_test) {
+        s.pressed_for_test = true;
+        s.actions.push_back(std::move(*pressed));
+    }
     return open;
 }
 

@@ -102,6 +102,22 @@ CommandReport take_crash_report() {
     return std::move(finished.report);
 }
 
+std::optional<MadeReport> made_report(const CommandReport &said) {
+    constexpr std::string_view form = "https://github.com/";
+    std::optional<std::string> zip = said.first("report-zip");
+    std::optional<std::string> url = said.first("report-url");
+    if (said.first("error") || !said.first("done") || !zip || zip->empty() || !url || !url->starts_with(form))
+        return std::nullopt;
+    return MadeReport{std::move(*zip), std::move(*url)};
+}
+
+std::vector<std::string> make_report_args(const GameStopped &stopped) {
+    std::vector<std::string> args = {"--make-report"};
+    if (!stopped.report_folder.empty())
+        args.push_back(stopped.report_folder);
+    return args;
+}
+
 std::string describe_exit(int exit_code) {
     if (const std::optional<std::uint32_t> fault = fault_code(exit_code))
         return fault_text(*fault);

@@ -49,7 +49,8 @@ constexpr auto crash_report_age = std::chrono::hours(24);
 constexpr std::uint8_t opaque = 255;
 
 constexpr const char *readme =
-    "A Verdite1 problem report, made by the game's F1 menu (Report).\n\n"
+    "A Verdite1 problem report, made by the game's menu (Report) or by the launcher once the game had\n"
+    "stopped (then without the screenshot, the game's state and the quick save: crash/ has its state).\n\n"
     "system.txt       the build, the system, the CPU, memory, the GPU, displays, window, sound, controllers\n"
     "game.txt         where in the game, how long it ran, its language, renderer, online play and mods\n"
     "game_state.txt   the game's state as a crash report would give it: the last events, the player,\n"
@@ -82,6 +83,7 @@ struct Taken {
     std::optional<Image> picture;
     std::optional<QuickSaveHere> here;
     std::vector<verdite::Redaction> words;
+    std::string missing;   // what could not be taken, a line each, for game.txt
 };
 
 // What the report's thread made, for the game's thread to open.
@@ -168,6 +170,8 @@ Taken take() {
     taken.crash = recent_crash_report();
     taken.saves = save_files_for_report();
     taken.picture = game_picture();
+    if (!taken.picture)
+        taken.missing += "A screenshot: the renderer gave no picture\n";
     taken.here = quick_save_here();
     taken.words = verdite::private_words();
     return taken;
@@ -189,11 +193,12 @@ void add_crash_report(verdite::ReportBundle &bundle, const fs::path &folder) {
 }
 
 verdite::ReportBundle gather(const Taken &taken) {
-    std::string missing;
+    std::string missing = taken.missing;
     verdite::ReportBundle bundle(taken.words);
     bundle.add_text("README.txt", readme);
     bundle.add_text("system.txt", taken.system);
-    bundle.add_text("game_state.txt", taken.state);
+    if (!taken.state.empty())
+        bundle.add_text("game_state.txt", taken.state);
     bundle.add_text("environment.txt", taken.environment);
     if (taken.settings)
         bundle.add_text("settings.json", *taken.settings);
@@ -203,8 +208,6 @@ verdite::ReportBundle gather(const Taken &taken) {
         add_crash_report(bundle, *taken.crash);
     if (taken.picture)
         bundle.add_picture("screenshot.png", taken.picture->rgba, taken.picture->width, taken.picture->height);
-    else
-        missing += "A screenshot: the renderer gave no picture\n";
     if (taken.here && !(bundle.add_save("saves/at-report/BISLPS-00017KF.quick", taken.here->card) &&
                         bundle.add_save("saves/at-report/quick.kf1state", taken.here->state)))
         missing += "The quick save where you stood: too big for the report\n";
@@ -299,6 +302,29 @@ void problem_report_start() {
         reports.shared.reset();
         set_status(std::string("The report could not start: ") + error.what());
     }
+}
+
+std::optional<ReportAfterRun> problem_report_after_run(const std::string &crash_folder) {
+    Taken taken;
+    taken.stamp = verdite::report_timestamp();
+    taken.reports = user_dir() / "reports";
+    taken.system = report_system_facts_after_run();
+    taken.crash = crash_folder.empty() ? recent_crash_report()
+                                       : std::optional(fs::path(std::u8string(crash_folder.begin(), crash_folder.end())));
+    const bool hang = taken.crash && verdite::crash_report_kind(utf8(*taken.crash)) == verdite::CrashReportKind::Hang;
+    const char *ended = !taken.crash ? "ended without a crash report" : hang ? "stopped responding" : "crashed";
+    taken.where = std::string("Not known: the game had ") + ended + " (the report was made by the launcher)";
+    taken.run = std::string("Made by the launcher after the game ") + ended + "\n";
+    taken.environment = verdite::environment_facts("KF_");
+    taken.settings = file_text(user_dir() / "settings.json");
+    taken.log = user_dir() / "kf.log";
+    taken.saves = save_files_for_report();
+    taken.words = verdite::private_words();
+    taken.missing = "The screenshot, the game's state and a quick save: the game had ended\n";
+    const Made made = make_report(taken);
+    if (!made.zip)
+        return std::nullopt;
+    return ReportAfterRun{utf8(*made.zip), made.url};
 }
 
 std::string problem_report_status() {

@@ -10,7 +10,9 @@
 		<p id="body"></p>
 		<p id="folder" class="dim"></p>
 		<div id="log" class="log"></div>
+		<p id="report-status" class="dim"></p>
 		<div class="buttons">
+			<span id="report" class="button" data-action="report">Report the problem</span>
 			<span id="open-folder" class="button" data-action="open-folder"></span>
 			<span class="button main" data-action="close">Close</span>
 		</div>

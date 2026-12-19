@@ -71,3 +71,35 @@ TEST_CASE("the last lines of a log") {
     CHECK(last_lines("abc", 0).empty());
     CHECK(last_lines("", 3).empty());
 }
+
+TEST_CASE("the report the game made of the run that stopped") {
+    CommandReport said;
+    said.take({"report-zip", "/saves/reports/verdite1-report-1.zip"});
+    said.take({"report-url", "https://github.com/verdite-project/verdite1/issues/new?template=report.yml"});
+    said.take({"done", ""});
+    const std::optional<MadeReport> made = made_report(said);
+    REQUIRE(made.has_value());
+    CHECK(made.value_or(MadeReport{}).zip == "/saves/reports/verdite1-report-1.zip");
+
+    CommandReport failed;
+    failed.take({"error", "The report could not be saved"});
+    CHECK_FALSE(made_report(failed).has_value());
+    CommandReport cut_short;
+    cut_short.take({"report-zip", "/saves/reports/r.zip"});
+    cut_short.take({"report-url", "https://github.com/x"});
+    CHECK_FALSE(made_report(cut_short).has_value());
+    CommandReport elsewhere;
+    elsewhere.take({"report-zip", "/saves/reports/r.zip"});
+    elsewhere.take({"report-url", "file:///etc/passwd"});
+    elsewhere.take({"done", ""});
+    CHECK_FALSE(made_report(elsewhere).has_value());
+}
+
+TEST_CASE("a report is made of the crash report's folder, or of the run alone") {
+    GameStopped crash;
+    crash.report_folder = "/saves/crashes/crash-1";
+    CHECK(make_report_args(crash) == std::vector<std::string>{"--make-report", "/saves/crashes/crash-1"});
+    GameStopped killed;
+    killed.kind = StopKind::no_report;
+    CHECK(make_report_args(killed) == std::vector<std::string>{"--make-report"});
+}

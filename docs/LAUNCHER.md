@@ -39,7 +39,9 @@ runs `verdite1 --take-crash-report`, which names the report no one was told abou
 - otherwise nothing: a normal exit, an error the game showed in its own box (`host_fail`), a quit by SIGTERM, SIGINT,
   SIGHUP or Ctrl+C.
 
-Each shows the last 10 lines of the run's `kf.log`. Where the window cannot open, the same words go in the system's
+Each shows the last 10 lines of the run's `kf.log` and **Report the problem**: the game makes a problem report of
+the run (`verdite1 --make-report [FOLDER]`, below; `PROBLEM_REPORTS.md`), and the launcher opens the issue form and
+the zip's folder (`made_report` in `game_stopped.h`, tested). Where the window cannot open, the same words go in the system's
 pop-up. A `KF_CRASH_WINDOW` already set is left as it is, and the launcher then tells nothing itself.
 
 A new page is a `make_..._page` in `setup_pages.h` and a line in `first_start_pages` (`session.cpp`). A page with
@@ -72,6 +74,7 @@ take stdout, and exits 0 when done.
 | `--import-disc PATH` | `@progress 0.10 TEXT`...; `@english-failed MESSAGE` when English could not be added; `@done`, or `@error MESSAGE` and exit 1 |
 | `--add-english download\|PATH` | `@progress`...; `@done`, or `@error MESSAGE` and exit 1 |
 | `--take-crash-report` | `@crash-report FOLDER` and `@crash-kind crash\|hang` for the newest report no one was told about (all marked told); `@log PATH`; `@done` |
+| `--make-report [FOLDER]` | a problem report of the run that ended, with the crash report in FOLDER (else the newest of the last day): `@report-zip PATH`, `@report-url URL` (the issue form), `@done`; or `@error MESSAGE` and exit 1. It opens nothing |
 
 The commands' other lines go on to the launcher's output, prefixed `[game]`.
 
@@ -86,7 +89,8 @@ and the logo's masks from `port/ui/res/`. Sizes are in dp from SDL's display sca
 SDL 3.4's software renderer draws a premultiplied quad wrongly when its triangles meet on the 1-3 diagonal, as
 RmlUi's do (clear texels come out black). `SdlFrameRenderer` draws with straight alpha on that renderer only.
 
-`VERDITE1_LAUNCHER_SHOT=FILE.bmp` saves the window's picture at its tenth frame. With `SDL_VIDEO_DRIVER=offscreen`
+`VERDITE1_LAUNCHER_SHOT=FILE.bmp` saves the window's picture at its tenth frame; `VERDITE1_LAUNCHER_PRESS=ACTION`
+presses the page's button with that `data-action` once, at its third. With `SDL_VIDEO_DRIVER=offscreen`
 no window shows, which is how the pages were checked: the nix build gets SDL's software renderer there, the
 AppImage's (run from its folder) SDL's OpenGL one, and both drew the pages the same on 2026-11-28:
 
@@ -163,7 +167,4 @@ phones have their own first start.
 ## Not done
 
 - Delta updates, as holyland's (a few MB instead of the whole file): the packages are small enough without.
-- A "Report the problem" button on the stopped page, as holyland's makes a zip and opens the issue form: the game's
-  own Report page has both now (`PROBLEM_REPORTS.md`), and the launcher could build the same from the crash report's
-  folder; until then the page points at the report's folder.
 - A run on Windows: the launcher is built for it by the package's cross-compile only.

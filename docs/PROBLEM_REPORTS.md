@@ -34,6 +34,13 @@ On a phone the zip goes where the browser's file picker finds it, and the player
 3. Back on the game's thread (`problem_report_poll`): the zip is handed over and the form opened (`SDL_OpenURL`;
    above), and the page says where the zip is. A report takes about 0.1 s.
 
+## From the launcher
+
+The launcher's "The game stopped" page has **Report the problem** (`LAUNCHER.md`): it runs `verdite1 --make-report
+[FOLDER]` (`problem_report_after_run`), which makes the same zip of what the run left (its log, the crash report, the
+settings, the saves, the machine) without a picture, the game's state or a quick save, as the game has ended (the
+crash report has its state), and prints the zip and the link. The launcher opens both.
+
 ## The form
 
 Its boxes: What happened (required), How to make it happen, What kind of problem and How often (required lists),
@@ -76,7 +83,9 @@ page says the saves go in as they are.
 ## Testing
 
 - `KF_TEST_REPORT=<gameplay polls>` makes one report then; `KF_REPORT_NO_OPEN=1` opens nothing and writes the link to
-  `<zip>.url.txt`.
+  `<zip>.url.txt` (the launcher logs it instead).
+- The launcher's: its stopped page's check (`LAUNCHER.md`, "The window") with `VERDITE1_LAUNCHER_PRESS=report
+  KF_REPORT_NO_OPEN=1`.
 - A run with a real picture, without a window: `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`, as
   `scripts/smoke.py --renderer vulkan` starts it, with those two set and `XDG_DATA_HOME` a scratch folder.
 - `verdite_tests`: redaction, the link and its cutting, a log's start and end, a zip read back, a PNG, a bundle's
@@ -84,7 +93,5 @@ page says the saves go in as they are.
 
 ## Not yet
 
-- The launcher's "Report the problem" on its stopped page (`LAUNCHER.md`): the crash report's folder holds what it
-  needs.
 - A run on a phone: both Android builds and the APK are made, but neither the phone nor the emulator ran it on
   2026-12-18 (the emulator still stops on the user's machine, `ANDROID_PLAN.md`), and the iOS build was not made.

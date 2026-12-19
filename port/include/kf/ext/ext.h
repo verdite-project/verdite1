@@ -4,6 +4,7 @@
 // HUD; RmlUi, port/ui/), console, settings and live-reloading Lua mods. Inspired by Verdite2 (github.com/Voicedrew11/verdite2).
 #include <SDL3/SDL.h>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -64,6 +65,15 @@ bool coop_forge(std::string_view what);
 std::string messages_json();
 // Leaves a message on the player's cell. False when no floor is entered or the message is invalid.
 bool messages_leave_here(std::uint8_t template_id, std::uint16_t first_word, std::uint16_t second_word);
+// The launcher's --make-report (docs/PROBLEM_REPORTS.md): a problem report made once the game has
+// ended, of what its run left: the log, the crash report in `crash_folder` (else the newest of the
+// last day), the settings and the saves. The zip's path and the issue form's link, or nothing when
+// the zip could not be written. Opens nothing. The save storage must be started.
+struct ReportAfterRun {
+    std::string zip;   // UTF-8
+    std::string url;
+};
+std::optional<ReportAfterRun> problem_report_after_run(const std::string &crash_folder);
 // For a crash report: the settings that change how the game plays or draws. Runs in the crash
 // handler, so it only reads.
 void crash_write_settings(verdite::CrashWriter &out);

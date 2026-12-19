@@ -1,6 +1,7 @@
 // The "game stopped" page (stopped_page.h)
 #include "stopped_page.h"
 
+#include "game_process.h"
 #include "window.h"
 
 #include <SDL3/SDL.h>
@@ -10,6 +11,8 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <memory>
+#include <string_view>
 
 namespace launcher {
 namespace {
@@ -82,6 +85,55 @@ std::string log_end(const std::string &log) {
     return last_lines(tail, log_lines_shown);
 }
 
+// "Report the problem": the game makes the zip of the run that stopped (game_stopped.h: made_report), and the
+// form and the zip's folder are opened, as the game's own Report page does (docs/PROBLEM_REPORTS.md).
+class ReportButton {
+public:
+    explicit ReportButton(const GameStopped &stopped) : stopped_(stopped) {}
+
+    void press() {
+        if (making_)
+            return;
+        making_ = GameCommand::start(make_report_args(stopped_));
+        status_ = making_ ? "Making a report: a few seconds..." : "The report could not start: see the launcher's log.";
+    }
+
+    // Once a frame: the command's end, and what then opens.
+    void poll() {
+        if (!making_ || making_->poll())
+            return;
+        const std::optional<MadeReport> made = made_report(making_->report());
+        making_.reset();
+        if (!made) {
+            status_ = "The report could not be saved: see the launcher's log.";
+            return;
+        }
+        open(*made);
+        status_ = "Report saved: " + utf8(path_of(made->zip).filename()) +
+                  ". Drag it into the GitHub form in your browser (its folder is open too).";
+    }
+
+    [[nodiscard]] const std::string &status() const { return status_; }
+    [[nodiscard]] bool making() const { return making_ != nullptr; }
+
+private:
+    // KF_REPORT_NO_OPEN=1 (a test's run, as the game's): nothing opened, the link logged.
+    static void open(const MadeReport &made) {
+        const char *no_open = SDL_getenv("KF_REPORT_NO_OPEN");
+        if (no_open && std::string_view(no_open) == "1") {
+            std::fprintf(stderr, "[launcher] the report: %s\n[launcher] its form: %s\n", made.zip.c_str(), made.url.c_str());
+            return;
+        }
+        if (!SDL_OpenURL(made.url.c_str()))
+            std::fprintf(stderr, "[launcher] the browser did not open: %s\n", SDL_GetError());
+        open_folder(utf8(path_of(made.zip).parent_path()));
+    }
+
+    const GameStopped &stopped_;
+    std::unique_ptr<GameCommand> making_;
+    std::string status_;
+};
+
 // Where the launcher's window cannot open.
 void show_pop_up(const GameStopped &stopped) {
     const std::string text = body_text(stopped) + "\n\n" + folder_of(stopped);
@@ -102,7 +154,9 @@ void show_game_stopped(const GameStopped &stopped, const std::string &version_te
     const std::string body = body_text(stopped);
     const std::string folder = folder_of(stopped);
     const std::string log = log_end(stopped.log);
+    ReportButton report(stopped);
     while (window->begin_frame()) {
+        report.poll();
         window->show_page("stopped.rml");
         window->set_text("title", text.title);
         window->set_text("body", body);
@@ -112,6 +166,10 @@ void show_game_stopped(const GameStopped &stopped, const std::string &version_te
         window->set_text("open-folder", text.open_label);
         window->set_classes("open-folder", folder.empty() ? "button hidden" : "button");
         window->set_text("version", version_text);
+        window->set_text("report-status", report.status());
+        window->set_classes("report", report.making() ? "button hidden" : "button");
+        if (window->take_action("report"))
+            report.press();
         if (window->take_action("open-folder"))
             open_folder(folder);
         if (window->take_action("close"))
