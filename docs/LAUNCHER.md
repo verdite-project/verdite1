@@ -105,6 +105,23 @@ The stopped page was checked the same way on 2026-11-28, with `data` linked besi
 `XDG_DATA_HOME`: `KF_TEST_CRASH=fault@30 ./verdite1-launcher -- --headless --turbo --skip-intro` for a crash, the
 game's process killed with `kill -9` for no report, and with `kill -TERM` for none shown.
 
+## Install links
+
+`verdite1-launcher verdite1://install/<id>` asks the game to install that mod from verdite.org (`MODDING.md`, "From
+verdite.org"). The launcher only checks the link's form and hands the id over in `mod-request.txt` in the user folder
+(`verdite/mod_link.h`). With a game running, which the lock it holds on `game.running` there says
+(`verdite/running_lock.h`), the launcher then exits; otherwise it starts the game as usual, after the first start's
+pages when there are no game files. A request older than ten minutes is dropped.
+
+A release makes itself what the links open at each start, for this player only (`launcher/link_registration.h`):
+
+- Linux, the AppImage only: `verdite1-link.desktop` in `~/.local/share/applications`, set with `xdg-mime`.
+  `KF_ICON_INSTALL=0` turns it off, with the menu entry.
+- Windows: `HKEY_CURRENT_USER\Software\Classes\verdite1`. The installer writes the same keys and removes them.
+
+A developer's build registers nothing. Nor does one started by RecompLauncher: its settings and mods are in
+RecompLauncher's folder, which a link opened by the system would miss.
+
 ## Updates
 
 The player can let Verdite1 update itself in one step, as holyland's launcher does (its `docs/port/LAUNCHER.md`,

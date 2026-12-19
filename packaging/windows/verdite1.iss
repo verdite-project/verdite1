@@ -52,6 +52,14 @@ Name: "{group}\Verdite1"; Filename: "{app}\verdite1-launcher.exe"
 Name: "{group}\Verdite1 launcher (English, saves folder)"; Filename: "{app}\verdite1-launcher.exe"; Parameters: "--launcher"
 Name: "{autodesktop}\Verdite1"; Filename: "{app}\verdite1-launcher.exe"; Tasks: desktopicon
 
+; The mods site's install links (verdite1://install/<id>), for this user, as the launcher writes them at each start
+; (launcher/link_registration_windows.cpp); an uninstall takes them away.
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\verdite1"; ValueType: string; ValueName: ""; ValueData: "URL:Verdite1 mod install link"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\verdite1"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\verdite1\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\verdite1-launcher.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\verdite1\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\verdite1-launcher.exe"" ""%1"""
+
 [Run]
 Filename: "{app}\verdite1-launcher.exe"; Description: "{cm:LaunchProgram,Verdite1}"; Flags: nowait postinstall skipifsilent
 ; The launcher updating itself runs this installer silently with /VERDITE1RELAUNCH, and the new
