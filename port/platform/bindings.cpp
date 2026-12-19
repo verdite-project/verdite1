@@ -34,7 +34,7 @@ constexpr std::array<InputBinding, 23> key_defaults{
     key(SDLK_R, Action::compare_language), key(SDLK_M, Action::full_map)};
 constexpr std::array<InputBinding, 2> mouse_defaults{
     mouse_button(SDL_BUTTON_LEFT, Action::attack), mouse_button(SDL_BUTTON_RIGHT, Action::magic)};
-constexpr std::array<InputBinding, 10> pad_common{
+constexpr std::array<InputBinding, 9> pad_common{
     pad_button(SDL_GAMEPAD_BUTTON_DPAD_UP, Action::forward),
     pad_button(SDL_GAMEPAD_BUTTON_DPAD_DOWN, Action::backward),
     pad_button(SDL_GAMEPAD_BUTTON_DPAD_LEFT, Action::turn_left),
@@ -43,8 +43,9 @@ constexpr std::array<InputBinding, 10> pad_common{
     pad_button(SDL_GAMEPAD_BUTTON_BACK, Action::pause),
     pad_button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, Action::strafe_left),
     pad_button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, Action::strafe_right),
-    pad_button(SDL_GAMEPAD_BUTTON_LEFT_STICK, Action::run),
-    pad_button(SDL_GAMEPAD_BUTTON_RIGHT_STICK, Action::compare_language)};
+    pad_button(SDL_GAMEPAD_BUTTON_LEFT_STICK, Action::run)};
+// R3 is left free: it is half of the L3 + R3 menu chord, and holding it to compare languages
+// while the HUD's pages are swapped took the HUD away (issue #21). Compare stays on the keys.
 // The face buttons by position (SDL's south is Cross on a PlayStation pad).
 // Japanese is this disc's own; West is the US King's Field's: Square attacks,
 // Cross examines and confirms, Circle opens the menu and backs out, Triangle

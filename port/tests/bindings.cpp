@@ -40,7 +40,7 @@ struct NamedBinding {
     Action action;
 };
 // Today's bind_inputs by name: every key, mouse button, pad button, stick direction and trigger.
-constexpr std::array<NamedBinding, 39> shared_snapshot{{
+constexpr std::array<NamedBinding, 38> shared_snapshot{{
     {BindingGroup::keys, "W", Action::forward},
     {BindingGroup::keys, "Up", Action::forward},
     {BindingGroup::keys, "S", Action::backward},
@@ -77,7 +77,6 @@ constexpr std::array<NamedBinding, 39> shared_snapshot{{
     {BindingGroup::pad, "L1", Action::strafe_left},
     {BindingGroup::pad, "R1", Action::strafe_right},
     {BindingGroup::pad, "L3", Action::run},
-    {BindingGroup::pad, "R3", Action::compare_language},
     {BindingGroup::pad, "L2", Action::look_up},
     {BindingGroup::pad, "R2", Action::look_down},
 }};
@@ -126,12 +125,12 @@ std::vector<Bound> default_set(PadLayout layout) {
 }
 } // namespace
 
-TEST_CASE("the defaults and fixed controls are today's 47 bindings") {
+TEST_CASE("the defaults and fixed controls are today's 46 bindings") {
     const auto west = default_set(PadLayout::West);
-    CHECK(west.size() == 47);
+    CHECK(west.size() == 46);
     CHECK(west == expected_bindings(west_snapshot));
     const auto japanese = default_set(PadLayout::Japanese);
-    CHECK(japanese.size() == 47);
+    CHECK(japanese.size() == 46);
     CHECK(japanese == expected_bindings(japanese_snapshot));
 }
 
