@@ -207,6 +207,7 @@ struct ModInfo {
     bool enhancement = false;     // mod.json "enhancement"
     bool held = false;            // Running, but held: an enhancement while hold_enhancements lasts
     std::vector<ModMenuRow> menu; // mod.json "menu"; empty when it has none or it was refused
+    std::filesystem::path folder; // its folder's name under mods_dir
 };
 
 class ModHost {

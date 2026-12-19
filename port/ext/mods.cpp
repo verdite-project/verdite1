@@ -1822,6 +1822,16 @@ void mods_set_enabled(std::string_view id, bool enabled) {
     refresh_mod_play();
 }
 
+void mods_enable_installed(std::string_view id) {
+    if (!host || mods_paused())
+        return;
+    last_scan = SDL_GetTicks();
+    host->scan();
+    host->enable(id);
+    refresh_mod_play();
+    mod_menu_refresh_options();
+}
+
 std::optional<verdite::ModConfigValue> mods_config_value(std::string_view id, std::string_view key) {
     return host ? host->config_value(id, key) : std::nullopt;
 }

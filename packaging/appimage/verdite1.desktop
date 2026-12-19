@@ -2,10 +2,11 @@
 Type=Application
 Name=Verdite1
 Comment=King's Field (Japan, 1994) on sushi-shi's source port
-Exec=verdite1
+Exec=verdite1 %u
 Icon=verdite1
 Categories=Game;RolePlaying;
 Terminal=false
+MimeType=x-scheme-handler/verdite1;
 Actions=launcher;
 
 [Desktop Action launcher]

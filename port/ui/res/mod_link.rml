@@ -1,0 +1,22 @@
+<rml>
+<head>
+	<title>Install a mod</title>
+	<link type="text/rcss" href="kf1.rcss"/>
+</head>
+<!-- A mod from verdite.org (port/ext/mod_link.cpp fills the text and the buttons of its state); the update notice's plate -->
+<body class="notice">
+	<div id="shade"></div>
+	<div id="plate">
+		<div id="plate-inner">
+			<h1 id="title"></h1>
+			<p id="line"></p>
+			<p id="dim-line" class="dim"></p>
+			<div id="buttons">
+				<button id="go" data-action="press" data-value="go"></button>
+				<button id="site" data-action="press" data-value="site"></button>
+				<button id="close" data-action="press" data-value="close"></button>
+			</div>
+		</div>
+	</div>
+</body>
+</rml>

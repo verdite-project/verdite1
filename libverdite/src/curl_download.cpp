@@ -1,16 +1,11 @@
-// A file fetched with curl (curl_download.h)
-#include "curl_download.h"
+#include <verdite/curl_download.h>
 
 #include <SDL3/SDL.h>
 
 #include <system_error>
 #include <vector>
 
-#ifndef VERDITE1_VERSION
-#define VERDITE1_VERSION ""
-#endif
-
-namespace launcher {
+namespace verdite {
 namespace {
 
 namespace fs = std::filesystem;
@@ -48,7 +43,7 @@ std::string curl_failure(int code) {
     case 22:
         return "the server does not have the file";
     case 63:
-        return "the file is larger than any release's";
+        return "the file is larger than it should be";
     default:
         return "curl stopped with code " + std::to_string(code);
     }
@@ -62,11 +57,10 @@ std::string curl_download(const DownloadRequest &request, const DownloadProgress
     const std::string program = curl_program();
     const std::string to = utf8(request.to);
     const std::string most = std::to_string(request.most_bytes);
-    const char *protocols = request.protocols == Protocols::https_only ? "=https" : "=https,file";
-    const std::string agent = std::string("verdite1-launcher/") + (VERDITE1_VERSION[0] ? VERDITE1_VERSION : "dev");
+    const char *protocols = request.protocols == DownloadProtocols::https_only ? "=https" : "=https,file";
     const std::vector<const char *> line = {program.c_str(), "-fsSL", "--proto", protocols, "--proto-redir", "=https",
                                             "--connect-timeout", "20", "--retry", "2", "--max-filesize", most.c_str(),
-                                            "-A", agent.c_str(), "-o", to.c_str(), request.url.c_str(), nullptr};
+                                            "-A", request.user_agent.c_str(), "-o", to.c_str(), request.url.c_str(), nullptr};
     const SDL_PropertiesID properties = SDL_CreateProperties();
     if (!properties)
         return std::string("cannot start curl: ") + SDL_GetError();
@@ -94,7 +88,7 @@ std::string curl_download(const DownloadRequest &request, const DownloadProgress
     else if (code != 0)
         why = curl_failure(code);
     else if (size_so_far(request.to) > request.most_bytes)
-        why = "the file is larger than any release's";
+        why = "the file is larger than it should be";
     if (!why.empty())
         fs::remove(request.to, error);
     else if (progress)
@@ -102,4 +96,4 @@ std::string curl_download(const DownloadRequest &request, const DownloadProgress
     return why;
 }
 
-} // namespace launcher
+} // namespace verdite

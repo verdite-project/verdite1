@@ -2660,7 +2660,7 @@ std::vector<ModInfo> ModHost::mods() const {
                                                    : ModState::Disabled;
         list.push_back({mod->id, mod->name, mod->version, mod->author, mod->description, mod->enabled, shown,
                         mod->error, mod->enhancement,
-                        shown == ModState::Running && state_->held(*mod), mod->menu});
+                        shown == ModState::Running && state_->held(*mod), mod->menu, mod->dir.filename()});
     }
     return list;
 }

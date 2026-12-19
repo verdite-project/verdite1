@@ -1,8 +1,7 @@
 // Updating Verdite1 in place (self_update.h)
 #include "self_update.h"
 
-#include "curl_download.h"
-
+#include <verdite/curl_download.h>
 #include <verdite/release_update.h>
 #include <verdite/sha256.h>
 
@@ -18,13 +17,15 @@ namespace {
 
 namespace fs = std::filesystem;
 
+constexpr const char *user_agent = "verdite1-launcher/" VERDITE1_VERSION;
+
 constexpr const char *repository = "Voicedrew11/verdite1";
 constexpr std::uint64_t update_most_bytes = std::uint64_t{512} * 1024 * 1024; // the packages are ~14 MB
 
 // Where an update comes from: GitHub's release, or a test's (VERDITE1_UPDATE_URL with VERDITE1_UPDATE_KEY).
 struct UpdateSource {
     verdite::ReleaseSource release;
-    Protocols protocols = Protocols::https_only;
+    verdite::DownloadProtocols protocols = verdite::DownloadProtocols::https_only;
 };
 
 UpdateSource update_source(std::string_view tag) {
@@ -33,13 +34,13 @@ UpdateSource update_source(std::string_view tag) {
         const char *test_key = SDL_getenv("VERDITE1_UPDATE_KEY");
         // (no key: nothing is signed by all zeros, so nothing is put in place)
         const auto key = verdite::release_key_from_hex(test_key ? test_key : "");
-        return {{test_url, "file://", key.value_or(verdite::ReleaseKey{})}, Protocols::https_and_file};
+        return {{test_url, "file://", key.value_or(verdite::ReleaseKey{})}, verdite::DownloadProtocols::https_and_file};
     }
     // (a key that does not read is all zeros: nothing is installed)
     const auto key = verdite::release_key_from_hex(VERDITE1_RELEASE_KEY_HEX);
     return {{"https://api.github.com/repos/" + std::string(repository) + "/releases/tags/" + std::string(tag),
              "https://github.com/", key.value_or(verdite::ReleaseKey{})},
-            Protocols::https_only};
+            verdite::DownloadProtocols::https_only};
 }
 
 std::optional<std::string> read_text(const fs::path &file) {
@@ -60,7 +61,7 @@ void remove_quietly(const fs::path &file) {
 // A small file of the release (its answer, SHA256SUMS and its .sig), through `through` beside the download.
 std::optional<std::string> fetch_small(const UpdateSource &source, const std::string &url, const fs::path &through,
                                        std::uint64_t most_bytes) {
-    const std::string why = curl_download({url, through, most_bytes, source.protocols}, nullptr);
+    const std::string why = verdite::curl_download({url, through, most_bytes, user_agent, source.protocols}, nullptr);
     if (!why.empty()) {
         std::fprintf(stderr, "[update] %s: %s\n", url.c_str(), why.c_str());
         return std::nullopt;
@@ -116,7 +117,7 @@ void UpdateRun::run(const std::string &tag) {
     const fs::path to = installation_.download_path();
     stage("Downloading " + checked.asset.name);
     const std::uint64_t total = checked.asset.size_bytes;
-    const std::string why = curl_download({checked.asset.url, to, update_most_bytes, source.protocols},
+    const std::string why = verdite::curl_download({checked.asset.url, to, update_most_bytes, user_agent, source.protocols},
                                           [this, total](std::uint64_t done) { return bytes(done, total); });
     if (!why.empty()) {
         finish({}, "The download stopped: " + why + ".");

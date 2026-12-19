@@ -344,20 +344,23 @@ add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/generated/ui_assets.cpp
 
 # The release key (docs/LAUNCHER.md, "Updates"): SHA256SUMS of every release is signed with it. The launcher and the
 # Android game check it before installing; deploy/release-key.pub is its one copy.
-file(READ "${CMAKE_SOURCE_DIR}/deploy/release-key.pub" VERDITE1_RELEASE_KEY_HEX)
-string(STRIP "${VERDITE1_RELEASE_KEY_HEX}" VERDITE1_RELEASE_KEY_HEX)
-if(NOT VERDITE1_RELEASE_KEY_HEX MATCHES "^[0-9a-f]+$")
-  message(FATAL_ERROR "deploy/release-key.pub is not a key in hex")
-endif()
-string(LENGTH "${VERDITE1_RELEASE_KEY_HEX}" key_digits)
-if(NOT key_digits EQUAL 64)
-  message(FATAL_ERROR "deploy/release-key.pub is not 64 hex digits")
-endif()
+# The mod list key (docs/MODDING.md, "From verdite.org"): the mods site signs each mod's entry with it.
+function(read_public_key file variable)
+  file(READ "${CMAKE_SOURCE_DIR}/${file}" key)
+  string(STRIP "${key}" key)
+  string(LENGTH "${key}" digits)
+  if(NOT key MATCHES "^[0-9a-f]+$" OR NOT digits EQUAL 64)
+    message(FATAL_ERROR "${file} is not a key of 64 hex digits")
+  endif()
+  set(${variable} "${key}" PARENT_SCOPE)
+endfunction()
+read_public_key(deploy/release-key.pub VERDITE1_RELEASE_KEY_HEX)
+read_public_key(deploy/mod-list-key.pub VERDITE1_MOD_LIST_KEY_HEX)
 
 add_library(kf_ext STATIC
   port/ui/shell.cpp port/ui/menu.cpp port/ui/menu_hint.cpp port/ui/menu_input.cpp port/ui/menu_page.cpp port/ui/online_page.cpp port/ui/report_page.cpp port/ui/mod_ui.cpp port/ui/binding_capture.cpp port/ui/setup_screen.cpp port/ui/game_window_art.cpp ${CMAKE_BINARY_DIR}/generated/ui_assets.cpp
   port/ext/console.cpp port/ext/settings.cpp port/ext/mods.cpp port/ext/overlay.cpp
-  port/ext/item_text.cpp port/ext/discord.cpp port/ext/place_names.cpp port/ext/quick_saves.cpp port/ext/options.cpp port/ext/binding_rows.cpp port/ext/setting_rows.cpp port/ext/settings_page.cpp port/ext/setup.cpp port/ext/update_notice.cpp port/ext/problem_report.cpp port/ext/report_facts.cpp port/ext/touch_overlay.cpp port/ext/online.cpp port/ext/online_pose.cpp port/ext/online_playback.cpp port/ext/online_stride.cpp port/ext/online_weapon_hold.cpp port/ext/online_player_model.cpp port/ext/online_sounds.cpp port/ext/coop.cpp port/ext/coop_party.cpp port/ext/coop_message.cpp port/ext/coop_story.cpp port/ext/coop_floor_owners.cpp port/ext/coop_floor.cpp port/ext/save_state.cpp port/ext/coop_floor_frames.cpp port/ext/coop_floor_play.cpp port/ext/coop_hits.cpp port/ext/coop_death.cpp port/ext/coop_death_play.cpp port/ext/death_reload.cpp port/ext/death_reload_rule.cpp port/ext/creature_feedback.cpp port/ext/creature_feedback_rule.cpp port/ext/map_occlusion.cpp port/ext/corner_occlusion.cpp port/ext/coop_profile.cpp port/ext/coop_refusals.cpp port/ext/online_player_colours.cpp port/ext/title.cpp port/ext/message_reading.cpp port/ext/messages.cpp port/ext/messages_board.cpp port/ext/message_writer.cpp port/ext/mod_play.cpp port/ext/mod_menu.cpp port/ext/mod_install.cpp port/ext/mod_automap.cpp port/ext/mod_assets.cpp port/ext/mod_audio.cpp port/ext/mod_audio_mix.cpp port/ext/mod_scene.cpp port/ext/mod_scene_shapes.cpp port/ext/mod_rules.cpp port/ext/mod_rule_values.cpp port/ext/call_checks.cpp port/ext/extra_items.cpp port/ext/mod_content.cpp port/ext/mod_content_save.cpp port/ext/mod_floor_check.cpp
+  port/ext/item_text.cpp port/ext/discord.cpp port/ext/place_names.cpp port/ext/quick_saves.cpp port/ext/options.cpp port/ext/binding_rows.cpp port/ext/setting_rows.cpp port/ext/settings_page.cpp port/ext/setup.cpp port/ext/update_notice.cpp port/ext/problem_report.cpp port/ext/report_facts.cpp port/ext/touch_overlay.cpp port/ext/online.cpp port/ext/online_pose.cpp port/ext/online_playback.cpp port/ext/online_stride.cpp port/ext/online_weapon_hold.cpp port/ext/online_player_model.cpp port/ext/online_sounds.cpp port/ext/coop.cpp port/ext/coop_party.cpp port/ext/coop_message.cpp port/ext/coop_story.cpp port/ext/coop_floor_owners.cpp port/ext/coop_floor.cpp port/ext/save_state.cpp port/ext/coop_floor_frames.cpp port/ext/coop_floor_play.cpp port/ext/coop_hits.cpp port/ext/coop_death.cpp port/ext/coop_death_play.cpp port/ext/death_reload.cpp port/ext/death_reload_rule.cpp port/ext/creature_feedback.cpp port/ext/creature_feedback_rule.cpp port/ext/map_occlusion.cpp port/ext/corner_occlusion.cpp port/ext/coop_profile.cpp port/ext/coop_refusals.cpp port/ext/online_player_colours.cpp port/ext/title.cpp port/ext/message_reading.cpp port/ext/messages.cpp port/ext/messages_board.cpp port/ext/message_writer.cpp port/ext/mod_play.cpp port/ext/mod_menu.cpp port/ext/mod_install.cpp port/ext/mod_fetch.cpp port/ext/mod_link.cpp port/ext/mod_automap.cpp port/ext/mod_assets.cpp port/ext/mod_audio.cpp port/ext/mod_audio_mix.cpp port/ext/mod_scene.cpp port/ext/mod_scene_shapes.cpp port/ext/mod_rules.cpp port/ext/mod_rule_values.cpp port/ext/call_checks.cpp port/ext/extra_items.cpp port/ext/mod_content.cpp port/ext/mod_content_save.cpp port/ext/mod_floor_check.cpp
   ${KF_RAW_OUT}/raw_layer.cpp)
 add_dependencies(kf_ext kf_raw_layer)
 set_source_files_properties(${KF_RAW_OUT}/raw_layer.cpp PROPERTIES GENERATED TRUE)
@@ -365,9 +368,10 @@ target_include_directories(kf_ext PUBLIC ${KF_INCLUDES})
 target_compile_definitions(kf_ext PUBLIC KF_EXT=1)
 target_link_libraries(kf_ext PUBLIC SDL3::SDL3 verdite verdite_ui verdite_ui_sdl lua54 cjson)
 # settings.json names controls through kf_support's binding_names.cpp, which nothing else links.
-target_link_libraries(kf_ext PRIVATE kf_support)
+target_link_libraries(kf_ext PRIVATE kf_support verdite_download)
 target_compile_definitions(kf_ext PRIVATE KF_ONLINE=$<BOOL:${KF_ONLINE}> KF_VERSION="${PROJECT_VERSION}" KF_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
-  KF_RELEASE=$<BOOL:${KF_RELEASE}> VERDITE1_RELEASE_KEY_HEX="${VERDITE1_RELEASE_KEY_HEX}")
+  KF_RELEASE=$<BOOL:${KF_RELEASE}> VERDITE1_RELEASE_KEY_HEX="${VERDITE1_RELEASE_KEY_HEX}"
+  VERDITE1_MOD_LIST_KEY_HEX="${VERDITE1_MOD_LIST_KEY_HEX}")
 target_include_directories(kf_ext PRIVATE "${CMAKE_BINARY_DIR}/generated" ${CMAKE_SOURCE_DIR}/port/ext
   ${CMAKE_SOURCE_DIR}/port/ui)
 # Where a problem report's zip goes for the issue form (port/ext/report_hand_over.h).
@@ -448,7 +452,7 @@ add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/crash.cpp lib
   libverdite/src/desktop_entry.cpp libverdite/src/disc_image.cpp libverdite/src/discord.cpp libverdite/src/fuzz.cpp libverdite/src/memory_card.cpp libverdite/src/update_check.cpp
   libverdite/src/menu_pointer.cpp libverdite/src/menu_settings.cpp libverdite/src/page_swipe.cpp libverdite/src/places.cpp libverdite/src/quick_history.cpp libverdite/src/save_state.cpp libverdite/src/state_trace.cpp libverdite/src/stick.cpp
   libverdite/src/options.cpp libverdite/src/pickup_feed.cpp libverdite/src/setup.cpp libverdite/src/title_menu.cpp libverdite/src/touch.cpp
-  libverdite/src/message_sample.cpp libverdite/src/content_ids.cpp libverdite/src/mod_value.cpp libverdite/src/mod_archive.cpp libverdite/src/mod_saved.cpp libverdite/src/mods.cpp libverdite/src/raw.cpp libverdite/src/raw_call.cpp libverdite/src/raw_hook.cpp libverdite/src/raw_leaf.cpp libverdite/src/wav.cpp
+  libverdite/src/message_sample.cpp libverdite/src/content_ids.cpp libverdite/src/mod_value.cpp libverdite/src/mod_archive.cpp libverdite/src/mod_link.cpp libverdite/src/running_lock.cpp libverdite/src/mod_saved.cpp libverdite/src/mods.cpp libverdite/src/raw.cpp libverdite/src/raw_call.cpp libverdite/src/raw_hook.cpp libverdite/src/raw_leaf.cpp libverdite/src/wav.cpp
   libverdite/src/menu_model.cpp libverdite/src/option_menu.cpp libverdite/src/rml_text.cpp libverdite/src/report_lines.cpp libverdite/src/sha256.cpp libverdite/src/release_update.cpp libverdite/src/recomplauncher.cpp
   libverdite/src/problem_report.cpp libverdite/src/pc_facts.cpp libverdite/src/zip_archive.cpp)
 target_include_directories(verdite PUBLIC libverdite/include)
@@ -471,6 +475,12 @@ add_library(verdite_ui_sdl STATIC libverdite/src/ui_sdl.cpp)
 target_link_libraries(verdite_ui_sdl PUBLIC verdite_ui SDL3::SDL3)
 target_compile_options(verdite_ui_sdl PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
+# verdite/curl_download.h: a download by the system's curl, through SDL's processes
+add_library(verdite_download STATIC libverdite/src/curl_download.cpp)
+target_include_directories(verdite_download PUBLIC libverdite/include)
+target_link_libraries(verdite_download PRIVATE SDL3::SDL3)
+target_compile_options(verdite_download PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
 # libverdite's tests, built when doctest is installed (the nix shell has it): ctest --preset linux
 find_package(doctest CONFIG QUIET)
 if(doctest_FOUND)
@@ -479,7 +489,7 @@ if(doctest_FOUND)
     libverdite/tests/desktop_entry.cpp libverdite/tests/disc_image.cpp libverdite/tests/discord.cpp libverdite/tests/fuzz.cpp libverdite/tests/memory_card.cpp libverdite/tests/update_check.cpp
     libverdite/tests/menu_pointer.cpp libverdite/tests/menu_settings.cpp libverdite/tests/page_swipe.cpp libverdite/tests/places.cpp libverdite/tests/quick_history.cpp libverdite/tests/save_state.cpp libverdite/tests/state_trace.cpp libverdite/tests/stick.cpp
     libverdite/tests/options.cpp libverdite/tests/pickup_feed.cpp libverdite/tests/setup.cpp libverdite/tests/title_menu.cpp libverdite/tests/touch.cpp
-    libverdite/tests/message_sample.cpp libverdite/tests/content_ids.cpp libverdite/tests/mod_archive.cpp libverdite/tests/mod_saved.cpp libverdite/tests/mods.cpp libverdite/tests/raw.cpp libverdite/tests/raw_call.cpp libverdite/tests/raw_hook.cpp libverdite/tests/wav.cpp
+    libverdite/tests/message_sample.cpp libverdite/tests/content_ids.cpp libverdite/tests/mod_archive.cpp libverdite/tests/mod_link.cpp libverdite/tests/running_lock.cpp libverdite/tests/mod_saved.cpp libverdite/tests/mods.cpp libverdite/tests/raw.cpp libverdite/tests/raw_call.cpp libverdite/tests/raw_hook.cpp libverdite/tests/wav.cpp
     libverdite/tests/menu_model.cpp libverdite/tests/option_menu.cpp libverdite/tests/ui.cpp libverdite/tests/ui_keycaps.cpp
     libverdite/tests/report_lines.cpp libverdite/tests/sha256.cpp libverdite/tests/release_update.cpp libverdite/tests/recomplauncher.cpp
     libverdite/tests/problem_report.cpp)
@@ -677,18 +687,18 @@ if(NOT ANDROID AND NOT KF_IOS AND NOT EMSCRIPTEN AND NOT APPLE)
   add_library(verdite1_launcher_core STATIC launcher/game_process.cpp launcher/game_stopped.cpp launcher/setup_flow.cpp)
   target_link_libraries(verdite1_launcher_core PUBLIC verdite SDL3::SDL3)
   target_compile_options(verdite1_launcher_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
-  # (how this copy updates itself: one file per system, docs/LAUNCHER.md "Updates")
+  # (how this copy updates itself and takes install links: files per system, docs/LAUNCHER.md)
   if(WIN32)
-    set(KF_LAUNCHER_INSTALLATION launcher/installation_windows.cpp)
+    set(KF_LAUNCHER_INSTALLATION launcher/installation_windows.cpp launcher/link_registration_windows.cpp)
   else()
-    set(KF_LAUNCHER_INSTALLATION launcher/installation_linux.cpp)
+    set(KF_LAUNCHER_INSTALLATION launcher/installation_linux.cpp launcher/link_registration_linux.cpp)
   endif()
   add_executable(verdite1_launcher launcher/main.cpp launcher/session.cpp launcher/setup_pages.cpp launcher/stopped_page.cpp
-    launcher/window.cpp launcher/curl_download.cpp launcher/self_update.cpp launcher/update_page.cpp
+    launcher/window.cpp launcher/self_update.cpp launcher/update_page.cpp
     ${KF_LAUNCHER_INSTALLATION}
     ${CMAKE_BINARY_DIR}/generated/launcher_assets.cpp)
   set_target_properties(verdite1_launcher PROPERTIES OUTPUT_NAME verdite1-launcher)
-  target_link_libraries(verdite1_launcher PRIVATE verdite1_launcher_core verdite_ui_sdl)
+  target_link_libraries(verdite1_launcher PRIVATE verdite1_launcher_core verdite_ui_sdl verdite_download)
   target_compile_definitions(verdite1_launcher PRIVATE VERDITE1_VERSION="${KF_RELEASE_VERSION}"
     VERDITE1_RELEASE=$<BOOL:${KF_RELEASE}> VERDITE1_RELEASE_KEY_HEX="${VERDITE1_RELEASE_KEY_HEX}")
   target_compile_options(verdite1_launcher PRIVATE -Wall -Wextra -Wpedantic -Werror)

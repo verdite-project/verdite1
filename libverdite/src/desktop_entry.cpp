@@ -33,4 +33,15 @@ std::string desktop_entry_text(const DesktopEntryText &entry) {
     return text;
 }
 
+std::string link_entry_text(const LinkEntryText &entry) {
+    std::string text = "[Desktop Entry]\nType=Application\n";
+    text += "Name=" + std::string(entry.name) + "\n";
+    text += "Exec=" + exec_quoted(entry.executable) + " %u\n";
+    text += "Icon=" + std::string(entry.icon) + "\n";
+    text += "NoDisplay=true\nTerminal=false\n";
+    text += "MimeType=x-scheme-handler/" + std::string(entry.scheme) + ";\n";
+    text += std::string(desktop_entry_marker) + "\n";
+    return text;
+}
+
 } // namespace verdite

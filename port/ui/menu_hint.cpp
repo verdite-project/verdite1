@@ -2,6 +2,7 @@
 #include "menu_hint.h"
 
 #include "internal.hpp"
+#include "mod_link.h"
 #include "menu.h"
 #include "shell.h"
 
@@ -34,7 +35,7 @@ bool scripted() {
     return script;
 }
 
-bool covered() { return menu_open() || setup_open() || update_notice_open(); }
+bool covered() { return menu_open() || setup_open() || update_notice_open() || mod_link_open(); }
 
 verdite::ui::Document *document() {
     verdite::ui::Screen *screen = interface_screen();

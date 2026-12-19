@@ -2,6 +2,7 @@
 // and Android's settings panel draw. A row's id is its settings.json path where
 // it has one. Each set stores, applies and marks the settings for saving.
 #include "internal.hpp"
+#include "mod_fetch.h"
 #include "mod_install.h"
 #include "mod_menu.h"
 #include <kf/platform/coop.h>
@@ -1011,11 +1012,17 @@ OptionSection installed_mods() {
     return section;
 }
 
+void open_mod_site() {
+    if (!SDL_OpenURL(mod_site_url().c_str()))
+        std::printf("[mods] cannot open %s: %s\n", mod_site_url().c_str(), SDL_GetError());
+}
+
 // The Mods page: installing from a .zip, every mod, then each mod's own menu.
 OptionPage mods_page() {
     OptionPage page = mod_menu_options_page();
     page.sections.insert(page.sections.begin(), installed_mods());
     OptionSection install{"", {
+        action("mods.get", "Get mods", "Opens verdite.org's list of mods for Verdite1 in your browser.", open_mod_site),
         needs(action("mods.install", "Install mod...",
                      "Choose a mod's .zip file. New mods start off; turn them on under MODS on the title screen.",
                      [] { pick_file(Pick::Mod); }),
