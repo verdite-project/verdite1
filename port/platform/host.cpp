@@ -247,6 +247,9 @@ bool host_start() {
         host_shutdown();
         return false;
     }
+    // The sound is mixed on this thread, a little ahead of the device: it goes on through a long
+    // wait for the GPU or the display (VSync), or the music breaks up.
+    renderer_set_wait_tick(sound_poll);
 #if KF_EXT
     ext::start(host.window, options.headless ? ext::Overlay::Hidden : ext::Overlay::Drawn);
 #endif

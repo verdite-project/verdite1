@@ -13,6 +13,7 @@
 #include "vulkan_surfaces.h"
 #include "vulkan_swapchain.h"
 #include "vulkan_ui.h"
+#include "vulkan_wait.h"
 #include "../texture_mips.h"
 
 #include <SDL3/SDL_video.h>
@@ -106,6 +107,7 @@ public:
         out.enhanced_depth = wanted.enhanced_depth;
         return out;
     }
+    void set_wait_tick(WaitTick tick) override { wait_tick_ = tick; }
     bool set_target(int logical_width, int scale) override;
     void set_options(const PictureOptions &options) override;
     void upload_layer(u8 layer, const Image &texels) override;
@@ -152,6 +154,7 @@ private:
 
     std::unique_ptr<VulkanDevice> device_;
     SDL_Window *window_;
+    WaitTick wait_tick_ = nullptr;
     std::unique_ptr<VulkanSwapchain> swapchain_;
     PictureOptions options_;
     int logical_width_ = render_width, scale_ = 1;
@@ -483,7 +486,7 @@ bool VulkanBackend::wait_for_frames() {
         fences[i] = slots_[i].done;
     if (!fences[0])
         return true;
-    return vkWaitForFences(device_->device(), frames_in_flight, fences.data(), VK_TRUE, UINT64_MAX) == VK_SUCCESS;
+    return wait_for_fences(device_->device(), fences, wait_tick_);
 }
 
 bool VulkanBackend::set_target(int logical_width, int scale) {
@@ -849,7 +852,7 @@ void VulkanBackend::present(const FrameView &view, std::span<const RenderLight>,
     if (!flush_layers())
         std::fprintf(stderr, "[vulkan] cannot upload textures\n");
     FrameSlot &slot = slots_[frame_number_ % frames_in_flight];
-    if (vkWaitForFences(device_->device(), 1, &slot.done, VK_TRUE, UINT64_MAX) != VK_SUCCESS ||
+    if (!wait_for_fences(device_->device(), std::span(&slot.done, 1), wait_tick_) ||
         !write_motions(slot, view.motions) || !write_light_sets(slot, view.light_sets))
         return;
     std::optional<SwapchainImage> image;
@@ -857,7 +860,7 @@ void VulkanBackend::present(const FrameView &view, std::span<const RenderLight>,
         const PresentPacing pacing = options_.vsync ? PresentPacing::Vsync : PresentPacing::Immediate;
         if (!swapchain_->fit(static_cast<uint32_t>(window_width), static_cast<uint32_t>(window_height), pacing))
             return;
-        image = swapchain_->acquire(slot.acquired);
+        image = swapchain_->acquire(slot.acquired, wait_tick_);
         if (!image)
             return;   // rebuilt next time
     }

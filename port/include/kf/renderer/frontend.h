@@ -181,8 +181,14 @@ struct GameFrame {
     SVECTOR look_applied{0, 0, 0};
 };
 
+// Run every few milliseconds while a backend waits for the GPU or the display, so work that must
+// not stall (the host's sound) goes on through a long wait.
+using WaitTick = void (*)();
+
 // Takes the backend for the rest of the run. False if it cannot draw at all.
 [[nodiscard]] bool renderer_start(std::unique_ptr<RenderBackend> backend);
+// What every backend runs while it waits for the GPU or the display (WaitTick), from now on.
+void renderer_set_wait_tick(WaitTick tick);
 void renderer_stop();
 Tier renderer_tier();
 // The backend's name and the GPU it draws with, one line ("Vulkan: <GPU> ..."); "none" before a start.
