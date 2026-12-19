@@ -179,7 +179,8 @@ def android_run(args):
     """The app started with `args`, until its report lines say it is done; what it said."""
     adb("shell", "am", "force-stop", ANDROID_PACKAGE)
     adb("logcat", "-c")
-    adb("shell", "am", "start", "-n", f"{ANDROID_PACKAGE}/.VerditeActivity", "-e", "args", args)
+    # Quoted for the phone's shell, which would split them into am's own options.
+    adb("shell", "am", "start", "-n", f"{ANDROID_PACKAGE}/.VerditeActivity", "-e", "args", f"'{args}'")
     deadline = time.monotonic() + RUN_SECONDS
     while time.monotonic() < deadline:
         output = adb("logcat", "-d", "-v", "raw", "-s", "Verdite1:I")

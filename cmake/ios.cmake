@@ -8,7 +8,7 @@ set(KF_IOS_DEPS "${CMAKE_SOURCE_DIR}/build/ios-deps" CACHE PATH "Downloaded iOS 
 file(MAKE_DIRECTORY "${KF_IOS_DEPS}")
 # The simulator (the ios-simulator-ci preset, CI's run of the app) takes MoltenVK's whole package:
 # its iOS one has no simulator build.
-if(CMAKE_OSX_SYSROOT MATCHES "simulator")
+if(CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")   # "iphonesimulator", or its SDK's path
   set(KF_MVK_PACKAGE MoltenVK-all)
   set(KF_MVK_HASH 562a15a29bc358446a56a4091c5f7e08f604184187c1d34f712148b61ef17276)
   set(KF_MVK_SLICE ios-arm64_x86_64-simulator)

@@ -205,6 +205,15 @@ jobs:
             build/android-x86_64/openssl/source/LICENSE.txt
           key: android-x86_64-openssl-${{ hashFiles('cmake/android_openssl.cmake', 'flake.nix', 'flake.lock') }}
 
+      # Gradle's downloads, kept: Maven Central refuses a busy runner's many requests (HTTP 429).
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle.properties') }}
+          restore-keys: gradle-
+
       - name: Build the APK
         env:
           KF_ANDROID_JNI_DIR: ${{ github.workspace }}/build/android-x86_64/jni
@@ -212,8 +221,13 @@ jobs:
           nix develop .#android -c bash -euc '
             cmake --preset android-x86_64 -DKF_RELEASE=ON -DKF_ENGLISH_PATCH=/nonexistent
             cmake --build --preset android-x86_64 --target verdite1
-            ccache --show-stats
-            gradle -p android --no-daemon assembleDebug'
+            ccache --show-stats'
+          for try in 1 2 3; do
+            nix develop .#android -c gradle -p android --no-daemon assembleDebug && exit 0
+            echo "Gradle failed (try $try); again in a minute, as Maven Central may be refusing this runner"
+            sleep 60
+          done
+          exit 1
 
       - name: Let the emulator use KVM
         run: |
