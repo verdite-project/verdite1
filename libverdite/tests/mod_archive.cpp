@@ -24,11 +24,13 @@ std::vector<std::string> paths(const ModInstallPlan &plan) {
 } // namespace
 
 TEST_CASE("a mod at the top of the archive installs under its id") {
-    const auto plan = mod_install_plan({file("mod.json", R"({"id":"debug","name":"Debug"})"), file("main.lua"), file("lib/x.lua")},
+    const auto plan = mod_install_plan({file("mod.json", R"({"id":"debug","name":"Debug","version":"2.0"})"), file("main.lua"), file("lib/x.lua")},
                                        "/downloads/debug-2.0.zip");
     CHECK(plan.refusal.empty());
     CHECK(plan.folder == "debug");
     CHECK(plan.name == "Debug");
+    CHECK(plan.version == "2.0");
+    CHECK(plan.author.empty());
     CHECK(paths(plan) == std::vector<std::string>{"lib/x.lua", "main.lua", "mod.json"});
 }
 

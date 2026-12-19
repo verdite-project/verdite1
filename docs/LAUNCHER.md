@@ -128,7 +128,7 @@ only a plain tag, as it goes into a URL) and opens its window on "Updating" (`la
 2. `SHA256SUMS.sig` must be `SHA256SUMS`'s Ed25519 signature by the release key (`deploy/release-key.pub`, read by
    CMake into `VERDITE1_RELEASE_KEY_HEX`; checked with Monocypher, `third_party/monocypher/`, in
    `verdite::release_trusted_asset`).
-3. The file is downloaded beside what it replaces, by the system's curl (`launcher/curl_download.h`, https only),
+3. The file is downloaded beside what it replaces, by the system's curl (`verdite/curl_download.h`, https only),
    and its SHA-256 must be the one `SHA256SUMS` gives.
 4. It is put in place and the new launcher started with the same arguments; this one exits. Settings, saves and the
    game files are in the user folder or `data/` and are not touched.

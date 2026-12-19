@@ -448,7 +448,7 @@ add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/crash.cpp lib
   libverdite/src/desktop_entry.cpp libverdite/src/disc_image.cpp libverdite/src/discord.cpp libverdite/src/fuzz.cpp libverdite/src/memory_card.cpp libverdite/src/update_check.cpp
   libverdite/src/menu_pointer.cpp libverdite/src/menu_settings.cpp libverdite/src/page_swipe.cpp libverdite/src/places.cpp libverdite/src/quick_history.cpp libverdite/src/save_state.cpp libverdite/src/state_trace.cpp libverdite/src/stick.cpp
   libverdite/src/options.cpp libverdite/src/pickup_feed.cpp libverdite/src/setup.cpp libverdite/src/title_menu.cpp libverdite/src/touch.cpp
-  libverdite/src/message_sample.cpp libverdite/src/content_ids.cpp libverdite/src/mod_value.cpp libverdite/src/mod_archive.cpp libverdite/src/mod_saved.cpp libverdite/src/mods.cpp libverdite/src/raw.cpp libverdite/src/raw_call.cpp libverdite/src/raw_hook.cpp libverdite/src/raw_leaf.cpp libverdite/src/wav.cpp
+  libverdite/src/message_sample.cpp libverdite/src/content_ids.cpp libverdite/src/mod_value.cpp libverdite/src/mod_archive.cpp libverdite/src/mod_link.cpp libverdite/src/running_lock.cpp libverdite/src/mod_saved.cpp libverdite/src/mods.cpp libverdite/src/raw.cpp libverdite/src/raw_call.cpp libverdite/src/raw_hook.cpp libverdite/src/raw_leaf.cpp libverdite/src/wav.cpp
   libverdite/src/menu_model.cpp libverdite/src/option_menu.cpp libverdite/src/rml_text.cpp libverdite/src/report_lines.cpp libverdite/src/sha256.cpp libverdite/src/release_update.cpp libverdite/src/recomplauncher.cpp
   libverdite/src/problem_report.cpp libverdite/src/pc_facts.cpp libverdite/src/zip_archive.cpp)
 target_include_directories(verdite PUBLIC libverdite/include)
@@ -471,6 +471,12 @@ add_library(verdite_ui_sdl STATIC libverdite/src/ui_sdl.cpp)
 target_link_libraries(verdite_ui_sdl PUBLIC verdite_ui SDL3::SDL3)
 target_compile_options(verdite_ui_sdl PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
+# verdite/curl_download.h: a download by the system's curl, through SDL's processes
+add_library(verdite_download STATIC libverdite/src/curl_download.cpp)
+target_include_directories(verdite_download PUBLIC libverdite/include)
+target_link_libraries(verdite_download PRIVATE SDL3::SDL3)
+target_compile_options(verdite_download PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
 # libverdite's tests, built when doctest is installed (the nix shell has it): ctest --preset linux
 find_package(doctest CONFIG QUIET)
 if(doctest_FOUND)
@@ -479,7 +485,7 @@ if(doctest_FOUND)
     libverdite/tests/desktop_entry.cpp libverdite/tests/disc_image.cpp libverdite/tests/discord.cpp libverdite/tests/fuzz.cpp libverdite/tests/memory_card.cpp libverdite/tests/update_check.cpp
     libverdite/tests/menu_pointer.cpp libverdite/tests/menu_settings.cpp libverdite/tests/page_swipe.cpp libverdite/tests/places.cpp libverdite/tests/quick_history.cpp libverdite/tests/save_state.cpp libverdite/tests/state_trace.cpp libverdite/tests/stick.cpp
     libverdite/tests/options.cpp libverdite/tests/pickup_feed.cpp libverdite/tests/setup.cpp libverdite/tests/title_menu.cpp libverdite/tests/touch.cpp
-    libverdite/tests/message_sample.cpp libverdite/tests/content_ids.cpp libverdite/tests/mod_archive.cpp libverdite/tests/mod_saved.cpp libverdite/tests/mods.cpp libverdite/tests/raw.cpp libverdite/tests/raw_call.cpp libverdite/tests/raw_hook.cpp libverdite/tests/wav.cpp
+    libverdite/tests/message_sample.cpp libverdite/tests/content_ids.cpp libverdite/tests/mod_archive.cpp libverdite/tests/mod_link.cpp libverdite/tests/running_lock.cpp libverdite/tests/mod_saved.cpp libverdite/tests/mods.cpp libverdite/tests/raw.cpp libverdite/tests/raw_call.cpp libverdite/tests/raw_hook.cpp libverdite/tests/wav.cpp
     libverdite/tests/menu_model.cpp libverdite/tests/option_menu.cpp libverdite/tests/ui.cpp libverdite/tests/ui_keycaps.cpp
     libverdite/tests/report_lines.cpp libverdite/tests/sha256.cpp libverdite/tests/release_update.cpp libverdite/tests/recomplauncher.cpp
     libverdite/tests/problem_report.cpp)
@@ -684,11 +690,11 @@ if(NOT ANDROID AND NOT KF_IOS AND NOT EMSCRIPTEN AND NOT APPLE)
     set(KF_LAUNCHER_INSTALLATION launcher/installation_linux.cpp)
   endif()
   add_executable(verdite1_launcher launcher/main.cpp launcher/session.cpp launcher/setup_pages.cpp launcher/stopped_page.cpp
-    launcher/window.cpp launcher/curl_download.cpp launcher/self_update.cpp launcher/update_page.cpp
+    launcher/window.cpp launcher/self_update.cpp launcher/update_page.cpp
     ${KF_LAUNCHER_INSTALLATION}
     ${CMAKE_BINARY_DIR}/generated/launcher_assets.cpp)
   set_target_properties(verdite1_launcher PROPERTIES OUTPUT_NAME verdite1-launcher)
-  target_link_libraries(verdite1_launcher PRIVATE verdite1_launcher_core verdite_ui_sdl)
+  target_link_libraries(verdite1_launcher PRIVATE verdite1_launcher_core verdite_ui_sdl verdite_download)
   target_compile_definitions(verdite1_launcher PRIVATE VERDITE1_VERSION="${KF_RELEASE_VERSION}"
     VERDITE1_RELEASE=$<BOOL:${KF_RELEASE}> VERDITE1_RELEASE_KEY_HEX="${VERDITE1_RELEASE_KEY_HEX}")
   target_compile_options(verdite1_launcher PRIVATE -Wall -Wextra -Wpedantic -Werror)

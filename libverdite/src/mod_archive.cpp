@@ -193,6 +193,8 @@ ModInstallPlan mod_install_plan(std::vector<ModArchiveEntry> entries, std::strin
     plan.name = manifest_field(plan.files, "name");
     if (plan.name.empty())
         plan.name = plan.folder;
+    plan.version = manifest_field(plan.files, "version");
+    plan.author = manifest_field(plan.files, "author");
     return plan;
 }
 

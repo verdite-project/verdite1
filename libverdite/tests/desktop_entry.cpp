@@ -31,3 +31,10 @@ TEST_CASE("Exec survives what a path can hold") {
     CHECK(exec_line("/a\\b") == R"(Exec="/a\\\\b")");
     CHECK(exec_line("/100%") == R"(Exec="/100%%")");
 }
+
+TEST_CASE("a link's entry takes its scheme's links and stays out of the menus") {
+    const std::string text = link_entry_text({"Verdite1 links", "verdite1", "/my games/v.AppImage", "verdite1"});
+    CHECK(text.find("Exec=\"/my games/v.AppImage\" %u\n") != std::string::npos);
+    CHECK(text.find("MimeType=x-scheme-handler/verdite1;\n") != std::string::npos);
+    CHECK(text.find("NoDisplay=true\n") != std::string::npos);
+}

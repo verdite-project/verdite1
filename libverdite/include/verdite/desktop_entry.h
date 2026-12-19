@@ -15,6 +15,15 @@ struct DesktopEntryText {
     std::string_view executable;     // the absolute path to run, spelled as given
 };
 
+// An entry no menu shows, which takes the links of one scheme (x-scheme-handler/<scheme>).
+struct LinkEntryText {
+    std::string_view name;
+    std::string_view icon;
+    std::string_view executable;     // given the link as its one argument
+    std::string_view scheme;         // verdite1
+};
+std::string link_entry_text(const LinkEntryText &entry);
+
 // The file's text. It carries desktop_entry_marker, so the program can tell its own entry from one a
 // packager wrote and rewrite only its own when the file has moved.
 std::string desktop_entry_text(const DesktopEntryText &entry);

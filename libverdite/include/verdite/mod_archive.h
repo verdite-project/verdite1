@@ -31,6 +31,7 @@ struct ModInstallPlan {
     std::string refusal;               // why the archive cannot be installed, for the player; empty when it can
     std::string folder;                // the folder under the mods folder: mod.json's id, else the archive's folder
     std::string name;                  // mod.json's name, else the folder, for telling the player
+    std::string version, author;       // mod.json's, empty when it gives none
     std::vector<ModInstallFile> files;
 };
 
