@@ -605,7 +605,7 @@ body.touch row.card {
 	padding: 14dp 18dp;
 }
 
-/* ---- The update notice (body.notice: port/ext/update_notice.cpp) and the menu's badge ------------------------------ */
+/* ---- The update notice (body.notice: port/ext/update_notice.cpp and mod_link.cpp) and the menu's badge ------------------------------ */
 #plate {
 	position: absolute;
 	left: 50%;
@@ -666,12 +666,12 @@ button:hover, button.focused {
 }
 
 /* the main way on: the gold of Verdite's update buttons */
-button#download {
+button#download, button#go {
 	background-color: #d4b038;
 	color: #14120a;
 }
 
-button#download.focused, button#download:hover {
+button#download.focused, button#download:hover, button#go.focused, button#go:hover {
 	background-color: #e3cc7d;
 	color: #14120a;
 }

@@ -3,6 +3,7 @@
 // while a menu is open (configurable).
 #include "build_info.h"
 #include "internal.hpp"
+#include "mod_link.h"
 #include "menu.h"
 #include "menu_hint.h"
 #include "shell.h"
@@ -42,9 +43,9 @@ bool is_input_event(Uint32 type) {
 
 SDL_Window *window() { return main_window; }
 
-// A menu, the setup or the update notice covers the game.
+// A menu, the setup, the update notice or a mod to install covers the game.
 static bool covered() {
-    return menu_open() || setup_open() || update_notice_open();
+    return menu_open() || setup_open() || update_notice_open() || mod_link_open();
 }
 
 bool overlay_open() { return covered(); }
@@ -55,7 +56,7 @@ bool overlay_captures_keys() {
     return covered() || (screen && screen->wants_text());
 }
 bool pause_requested() {
-    return setup_open() || update_notice_open() || (menu_open() && settings().pause_when_open) ||
+    return setup_open() || update_notice_open() || mod_link_open() || (menu_open() && settings().pause_when_open) ||
            mods_pause_requested();
 }
 bool pause_keeps_music() {
@@ -65,7 +66,7 @@ bool pause_keeps_music() {
 }
 // A paused mod still gets on_draw, which is how it unpauses.
 bool redraw_while_paused() {
-    return menu_open() || setup_shows_game() || update_notice_open() || mods_pause_requested();
+    return menu_open() || setup_shows_game() || update_notice_open() || mod_link_open() || mods_pause_requested();
 }
 bool wants_cursor() { return covered() || mods_take_mouse(); }
 
@@ -99,6 +100,7 @@ bool start(SDL_Window *handle, Overlay overlay) {
         apply_control_settings();
         apply_render_settings();
         mods_start();
+    mod_link_start();
         online_start();   // two headless instances can meet in a room
         setup_begin(overlay);
         return true;
@@ -114,6 +116,7 @@ bool start(SDL_Window *handle, Overlay overlay) {
     std::printf("[overlay] %s %s (%s)\n", product_name, KF_VERSION, KF_BUILD_COMMIT);
     update_notice_start();
     mods_start();
+    mod_link_start();
     discord_start();
     online_start();
     setup_begin(overlay);
@@ -124,6 +127,7 @@ bool start(SDL_Window *handle, Overlay overlay) {
 void shutdown() {
     if (!running)
         return;
+    mod_link_stop();
     mods_shutdown();
     discord_stop();
     online_stop();
@@ -164,7 +168,7 @@ bool process_event(const SDL_Event &event) {
         return true;
     if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
         apply_render_settings();
-    if (interface_event(event) || update_notice_event(event) || menu_event(event) || setup_event(event))
+    if (interface_event(event) || mod_link_event(event) || update_notice_event(event) || menu_event(event) || setup_event(event))
         return true;
     if (event.type == SDL_EVENT_MOUSE_WHEEL)
         mods_ui_wheel(event.wheel.y);
@@ -188,6 +192,7 @@ void poll() {
         return;
     mods_poll();
     options_poll();
+    mod_link_poll();
     update_notice_poll();
     problem_report_poll();
     online_poll();
@@ -264,9 +269,11 @@ const verdite::ui::Frame *build_interface(int width_px, int height_px) {
     while (std::optional<verdite::ui::Action> action = screen->take_action()) {
         menu_action(*action);
         setup_action(*action);
+        mod_link_action(*action);
         update_notice_action(*action);
         mods_ui_action(*action);
     }
+    mod_link_frame();
     update_notice_frame();
     setup_frame();
     menu_frame();

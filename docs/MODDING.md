@@ -56,6 +56,42 @@ mod's `kf.play` and `kf.game` values do not apply. `require("other")` loads `oth
 (`require("lib.util")` loads `lib/util.lua` or `lib/util/init.lua`). Two
 folders with the same `id`: the second is listed with an error and never runs.
 
+## From verdite.org
+
+[verdite.org/mods/verdite1](https://verdite.org/mods/verdite1/) lists mods from their makers' own GitHub repos
+(Settings → Mods → **Get mods** opens it). To list yours, see [List your mod](https://verdite.org/mods/add/): the
+release's zip holds one folder, named as `mod.json`'s `id`, with the `mod.json` or `main.lua` in it.
+
+On Linux (the AppImage) and Windows, a mod page's **Install** button is a link, `verdite1://install/<id>`:
+
+1. The system gives it to the launcher ([LAUNCHER.md](LAUNCHER.md), "Install links"), which writes the id to
+   `mod-request.txt` in the user folder and starts the game, unless one is running.
+2. The game takes the file within a second (`port/ext/mod_link.cpp`) and shows a page over everything, the game paused.
+   In a coop room it says to leave the room first.
+3. On a thread of its own (`port/ext/mod_fetch.cpp`) it gets the mod's `entry.json` and `entry.json.sig` from the site.
+   The signature must be the mod list key's (`deploy/mod-list-key.pub`; `verdite/mod_link.h`) over the entry's exact
+   bytes, and the entry about this game and this mod. Then it downloads the zip the entry names, at most 64 MB, and
+   checks its SHA-256, its paths and its folder.
+4. The page says what the mod is and what it replaces. **Install** puts it in place as **Install mod...** does, and turns
+   it on at once. Nothing is installed before that press, or when any check fails.
+
+The mod list key vouches for the site's list, not for a release: it is not the release key. The site's repository
+keeps its private half (its `docs/MODS.md`). A new key means a new release here, since builds made before it refuse
+every entry it signs.
+
+**Testing a link.** A folder stands in for the site: `<site>/<id>/entry.json`, its `download.url` a `file://` address,
+and `entry.json.sig`, 128 hex digits, signed with a key of your own
+(`openssl pkeyutl -sign -rawin -inkey key.pem -in entry.json`):
+
+```
+KF_MODS_URL=file:///path/to/site KF_MODS_KEY=<the public half, 64 hex digits> \
+  build/linux/verdite1-launcher verdite1://install/<id>
+```
+
+`KF_TEST_MOD_LINK=1` presses Install by itself, also in a headless run.
+
+Not done: the links on the Mac and on phones, which have no launcher. Their players use the zip.
+
 ## Editor support
 
 At start the game writes `mods/kf.d.lua`, a Lua Language Server `---@meta`

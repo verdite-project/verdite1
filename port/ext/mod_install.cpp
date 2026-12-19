@@ -76,16 +76,27 @@ std::string path_text(const fs::path &path) {
 }
 } // namespace
 
-std::string mod_install_from_archive(const std::string &picked) {
+ModPackage mod_package_read(const std::string &picked) {
+    const auto refused = [](std::string why) {
+        ModPackage package;
+        package.plan.refusal = std::move(why);
+        return package;
+    };
     const auto bytes = read_picked(picked);
     if (!bytes)
-        return "Cannot read that file, or it is too large to be a mod.";
+        return refused("Cannot read that file, or it is too large to be a mod.");
     ArchiveRead read = archive_entries(*bytes);
     if (!read.error.empty())
-        return read.error;
-    const verdite::ModInstallPlan plan = verdite::mod_install_plan(std::move(read.entries), picked);
-    if (!plan.refusal.empty())
-        return plan.refusal;
+        return refused(std::move(read.error));
+    return {verdite::mod_install_plan(std::move(read.entries), picked)};
+}
+
+ModInstalled mod_package_install(const ModPackage &package) {
+    const verdite::ModInstallPlan &plan = package.plan;
+    for (const verdite::ModInfo &mod : mods_list())
+        if (mod.id == plan.folder && mod.folder != fs::path(plan.folder))
+            return {"The mod " + mod.name + ", in the folder " + path_text(mod.folder) +
+                    ", already has the id " + mod.id + ". Remove that folder first."};
 
     // Written outside the mods folder, so a scan never sees half a mod, even after a crash.
     const fs::path staging = mods_dir().parent_path() / "mods_installing";
@@ -95,7 +106,7 @@ std::string mod_install_from_archive(const std::string &picked) {
     fs::create_directories(mods_dir(), error);
     if (!write_files(written, plan.files)) {
         fs::remove_all(staging, error);
-        return "Cannot write the mod into " + path_text(staging) + ".";
+        return {"Cannot write the mod into " + path_text(staging) + "."};
     }
     const fs::path target = mods_dir() / plan.folder;
     const fs::path kept = mods_dir().parent_path() / "mods_removed" / plan.folder;
@@ -103,10 +114,20 @@ std::string mod_install_from_archive(const std::string &picked) {
     const bool placed = swap_in(written, target, kept);
     fs::remove_all(staging, error);
     if (!placed)
-        return "Cannot put the mod into " + path_text(target) + ".";
-    std::printf("[mods] installed %s into %s from %s\n", plan.name.c_str(), path_text(target).c_str(), picked.c_str());
-    std::string message = "Installed " + plan.name + ". Turn it on under MODS on the title screen.";
-    if (replacing)
+        return {"Cannot put the mod into " + path_text(target) + "."};
+    std::printf("[mods] installed %s into %s\n", plan.name.c_str(), path_text(target).c_str());
+    return {{}, replacing};
+}
+
+std::string mod_install_from_archive(const std::string &picked) {
+    const ModPackage package = mod_package_read(picked);
+    if (!package.plan.refusal.empty())
+        return package.plan.refusal;
+    const ModInstalled installed = mod_package_install(package);
+    if (!installed.why.empty())
+        return installed.why;
+    std::string message = "Installed " + package.plan.name + ". Turn it on under MODS on the title screen.";
+    if (installed.replaced)
         message += " The copy it replaced is in mods_removed.";
     return message;
 }

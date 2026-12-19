@@ -316,6 +316,9 @@ bool mods_pause_keeps_music();    // ...and every pausing mod keeps the music (k
 bool mods_take_mouse();           // kf.game.mouse: the cursor shows and the game gets no mouse input
 // A mod by id, as the menus switch it, and its config. Nothing changes while mods are off in coop.
 void mods_set_enabled(std::string_view id, bool enabled);
+// A mod just put in the mods folder: found now rather than at the next scan, and switched on. Not
+// from inside a mod's call.
+void mods_enable_installed(std::string_view id);
 std::vector<verdite::ModInfo> mods_list();   // the installed mods, for the title menu's MODS page
 // What a save's list of mods says now: how many it names, and how they differ from those running.
 // Nothing when the save does not say (a save from before the list).
