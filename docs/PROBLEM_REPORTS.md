@@ -99,7 +99,7 @@ page says the saves go in as they are.
 - `verdite_tests`: redaction, the link and its cutting, a log's start and end, a zip read back, a PNG, a bundle's
   redaction and saves budget, the machine's facts, and `crash_state_text`.
 
-## Not yet
+## Not checked
 
-- A run on a phone by hand: CI's emulator and simulator run the hand-over (`check_report.py`), not the Report page
-  itself, which needs a disc.
+- The Report page's row on a phone: CI's emulator and simulator run the same report and hand-over through
+  `--make-report --hand-over` (`check_report.py`), which is the check for phones; the row itself needs a disc.
