@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.parse
 import zipfile
@@ -225,19 +226,42 @@ def simctl(*args, timeout=RUN_SECONDS):
     return output
 
 
+def ios_run(bundle, *args):
+    """The app launched with `args`, its output read until its report lines say it is done (an iOS app
+    may stay open after its main returns), then stopped; what it printed."""
+    launch = ["xcrun", "simctl", "launch", "--console", "--terminate-running-process", "booted", bundle, *args]
+    app = subprocess.Popen(launch, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    lines = []
+    reader = threading.Thread(target=lambda: lines.extend(app.stdout), daemon=True)
+    reader.start()
+    deadline = time.monotonic() + RUN_SECONDS
+    while time.monotonic() < deadline and app.poll() is None:
+        said = report_lines("".join(lines))
+        if "done" in said or "error" in said:
+            break
+        time.sleep(1)
+    run(["xcrun", "simctl", "terminate", "booted", bundle])
+    if app.poll() is None:
+        app.kill()
+    reader.join(timeout=5)
+    output = "".join(lines)
+    said = report_lines(output)
+    check("done" in said or "error" in said, f"the app did not finish {' '.join(args)}:\n" + output[-6000:])
+    return output
+
+
 def ios(app):
     info = plistlib.loads((Path(app) / "Info.plist").read_bytes())
     check(info.get("UIFileSharingEnabled") is True, "Info.plist does not show Documents in the Files app")
     bundle = info["CFBundleIdentifier"]
     simctl("install", "booted", app, timeout=300)
     documents = Path(simctl("get_app_container", "booted", bundle, "data").strip()) / "Documents"
-    launch = ["launch", "--console", "--terminate-running-process", "booted", bundle]
     # A first report, of nothing yet, says where the user folder is: <folder>/reports/<zip>.
-    output = simctl(*launch, "--make-report")
+    output = ios_run(bundle, "--make-report")
     folder = Path(made(report_lines(output), output)["report-zip"]).parent.parent
     check(folder.resolve() == documents.resolve(), f"the user folder is not Documents: {folder}")
     plant(documents)
-    output = simctl(*launch, "--make-report", "--hand-over")
+    output = ios_run(bundle, "--make-report", "--hand-over")
     said = made(report_lines(output), output)
     zip_path = Path(said["report-zip"])
     check(zip_path.parent.resolve() == (documents / "reports").resolve(), f"the zip is not in Documents/reports: {zip_path}")
