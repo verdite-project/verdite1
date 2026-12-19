@@ -475,8 +475,10 @@ int report_take_crash() {
 
 #if KF_EXT
 // After the game has ended, from the launcher's stopped page: a problem report of that run, the
-// crash report's folder given when there is one. The launcher opens the form and the folder.
-int report_make_after_run(const char *crash_folder) {
+// crash report's folder given when there is one. The launcher opens the form and the folder;
+// hand_over hands it over as the Report page does, for a phone's check (scripts/check_report.py).
+enum class HandOver : bool { No, Yes };
+int report_make_after_run(const char *crash_folder, HandOver hand_over) {
     const bool saves = kf::save_storage_start();
     const auto made = kf::ext::problem_report_after_run(crash_folder ? crash_folder : "");
     if (saves)
@@ -487,6 +489,8 @@ int report_make_after_run(const char *crash_folder) {
     }
     report("report-zip", made->zip);
     report("report-url", made->url);
+    if (hand_over == HandOver::Yes)
+        report("report-status", kf::ext::problem_report_hand_over(*made));
     report("done");
     return 0;
 }
@@ -503,8 +507,13 @@ std::optional<int> launcher_command_run(int argc, char **argv) {
     if (argc == 2 && std::strcmp(argv[1], "--take-crash-report") == 0)
         return report_take_crash();
 #if KF_EXT
-    if ((argc == 2 || argc == 3) && std::strcmp(argv[1], "--make-report") == 0)
-        return report_make_after_run(argc == 3 ? argv[2] : nullptr);
+    if (argc >= 2 && std::strcmp(argv[1], "--make-report") == 0) {
+        const bool hand_over = argc >= 3 && std::strcmp(argv[2], "--hand-over") == 0;
+        const int folder_at = hand_over ? 3 : 2;
+        if (argc <= folder_at + 1)
+            return report_make_after_run(argc == folder_at + 1 ? argv[folder_at] : nullptr,
+                                         hand_over ? HandOver::Yes : HandOver::No);
+    }
 #endif
     return std::nullopt;
 }

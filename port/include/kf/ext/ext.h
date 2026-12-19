@@ -74,6 +74,10 @@ struct ReportAfterRun {
     std::string url;
 };
 std::optional<ReportAfterRun> problem_report_after_run(const std::string &crash_folder);
+// The report handed to the player as the Report page hands it (port/ext/report_hand_over.h: Android's
+// copy into Downloads, the form opened); what the page would then say. For --make-report --hand-over,
+// the check of a phone's hand-over without a disc (scripts/check_report.py).
+std::string problem_report_hand_over(const ReportAfterRun &made);
 // For a crash report: the settings that change how the game plays or draws. Runs in the crash
 // handler, so it only reads.
 void crash_write_settings(verdite::CrashWriter &out);

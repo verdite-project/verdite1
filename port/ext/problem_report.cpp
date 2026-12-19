@@ -327,6 +327,10 @@ std::optional<ReportAfterRun> problem_report_after_run(const std::string &crash_
     return ReportAfterRun{utf8(*made.zip), made.url};
 }
 
+std::string problem_report_hand_over(const ReportAfterRun &made) {
+    return report_hand_over(fs::path(std::u8string(made.zip.begin(), made.zip.end())), made.url);
+}
+
 std::string problem_report_status() {
     return reports.status;
 }

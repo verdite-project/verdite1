@@ -74,7 +74,7 @@ take stdout, and exits 0 when done.
 | `--import-disc PATH` | `@progress 0.10 TEXT`...; `@english-failed MESSAGE` when English could not be added; `@done`, or `@error MESSAGE` and exit 1 |
 | `--add-english download\|PATH` | `@progress`...; `@done`, or `@error MESSAGE` and exit 1 |
 | `--take-crash-report` | `@crash-report FOLDER` and `@crash-kind crash\|hang` for the newest report no one was told about (all marked told); `@log PATH`; `@done` |
-| `--make-report [FOLDER]` | a problem report of the run that ended, with the crash report in FOLDER (else the newest of the last day): `@report-zip PATH`, `@report-url URL` (the issue form), `@done`; or `@error MESSAGE` and exit 1. It opens nothing |
+| `--make-report [FOLDER]` | a problem report of the run that ended, with the crash report in FOLDER (else the newest of the last day): `@report-zip PATH`, `@report-url URL` (the issue form), `@done`; or `@error MESSAGE` and exit 1. It opens nothing. `--make-report --hand-over [FOLDER]` also hands the zip over as the Report page does and says `@report-status TEXT`: a phone's check (`scripts/check_report.py`), not the launcher's |
 
 The commands' other lines go on to the launcher's output, prefixed `[game]`.
 
