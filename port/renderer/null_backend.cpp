@@ -10,6 +10,7 @@ class NullBackend final : public RenderBackend {
 public:
     Tier tier() const override { return Tier::Enhanced; }
     const char *name() const override { return "null"; }
+    std::string gpu() const override { return "none (headless)"; }
     PictureOptions drawable(const PictureOptions &wanted) const override { return wanted; }
     bool set_target(int logical_width, int scale) override {
         width_ = static_cast<u32>(logical_width * scale);

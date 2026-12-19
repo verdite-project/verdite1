@@ -25,6 +25,46 @@ bool validation_wanted() {
 #endif
 }
 
+const char *device_type_name(VkPhysicalDeviceType type) {
+    switch (type) {
+    case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU: return "integrated";
+    case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU: return "discrete";
+    case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU: return "virtual";
+    case VK_PHYSICAL_DEVICE_TYPE_CPU: return "software";
+    default: return "other";
+    }
+}
+
+// The driver's own name and version where it says them (VK_KHR_driver_properties), else its number.
+std::string driver_text(const vkb::PhysicalDevice &gpu) {
+    if (gpu.is_extension_present(VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME) && vkGetPhysicalDeviceProperties2) {
+        VkPhysicalDeviceDriverPropertiesKHR driver{};
+        driver.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES_KHR;
+        VkPhysicalDeviceProperties2 properties{};
+        properties.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+        properties.pNext = &driver;
+        vkGetPhysicalDeviceProperties2(gpu.physical_device, &properties);
+        driver.driverName[VK_MAX_DRIVER_NAME_SIZE - 1] = 0;
+        driver.driverInfo[VK_MAX_DRIVER_INFO_SIZE - 1] = 0;
+        return std::string(driver.driverName) + " " + driver.driverInfo;
+    }
+    return "version " + std::to_string(gpu.properties.driverVersion);
+}
+
+std::string gpu_description(const vkb::PhysicalDevice &gpu) {
+    const VkPhysicalDeviceProperties &properties = gpu.properties;
+    VkDeviceSize local_bytes = 0;
+    for (std::uint32_t heap = 0; heap < gpu.memory_properties.memoryHeapCount; ++heap)
+        if (gpu.memory_properties.memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)
+            local_bytes += gpu.memory_properties.memoryHeaps[heap].size;
+    std::array<char, 160> ids{};
+    std::snprintf(ids.data(), ids.size(), " (%s, %04x:%04x), Vulkan %u.%u.%u, %llu MB of video memory, driver ",
+                  device_type_name(properties.deviceType), properties.vendorID, properties.deviceID,
+                  VK_API_VERSION_MAJOR(properties.apiVersion), VK_API_VERSION_MINOR(properties.apiVersion),
+                  VK_API_VERSION_PATCH(properties.apiVersion), static_cast<unsigned long long>(local_bytes >> 20));
+    return gpu.name + ids.data() + driver_text(gpu);
+}
+
 // A saved cache bigger than this is not read: the backend's pipelines take far less.
 constexpr std::uintmax_t pipeline_cache_limit_bytes = 64u << 20;
 // VkPipelineCacheHeaderVersionOne: size, version, vendor, device, UUID.
@@ -148,6 +188,7 @@ VulkanDeviceStart VulkanDevice::create(SDL_Window *window, std::filesystem::path
     }
     self->physical_ = physical->physical_device;
     self->name_ = physical->name;
+    self->description_ = gpu_description(*physical);
     // Anisotropic filtering where the device has it; 1 (none) otherwise.
     vkb::PhysicalDevice chosen = *physical;
     VkPhysicalDeviceFeatures anisotropic{};

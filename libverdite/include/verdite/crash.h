@@ -73,6 +73,10 @@ void crash_event(std::string_view text);
 // A fault the game survives: a report the same way, the stack named in process, then the
 // game carries on. At most 8 a run. Returns the report's folder.
 std::optional<std::string> crash_report_soft(std::string_view what);
+// What a report would say of the game now, as text: the recent events and the game's
+// sections, without a stack or a folder. For a report the player makes (a problem report).
+// The game thread; allocates.
+std::string crash_state_text();
 
 // ---- telling the player ----
 

@@ -1,6 +1,8 @@
 # Every push to main or a tag, and every pull request: that the game builds with no disc anywhere,
-# that its libraries' tests pass, and that the version has one source. Boot and sanitizer runs need a
-# disc; they are scripts/check.sh's. A branch's pushes run once, as its pull request.
+# that its libraries' tests pass, that the version has one source, and that the problem report works
+# on every platform (scripts/check_report.py: the game makes one with no disc; Android's on an
+# emulator, iOS's on a simulator). Boot and sanitizer runs need a disc; they are scripts/check.sh's. A
+# branch's pushes run once, as its pull request; workflow_dispatch runs it on any branch.
 name: ci
 
 on:
@@ -8,6 +10,7 @@ on:
     branches: [main]
     tags: ['*']
   pull_request:
+  workflow_dispatch:
 
 # ccache, kept between runs by actions/cache (docs/PACKAGING.md, "CI"). A pull request starts from
 # main's cache; CMake takes the launchers from the environment.
@@ -62,6 +65,9 @@ jobs:
           echo "$got"
           test "$got" = "$want" || { echo "expected $want"; exit 1; }
 
+      - name: Check the problem report
+        run: python3 scripts/check_report.py desktop build/linux/verdite1
+
   # The Mac and iOS builds on Apple's own tools (docs/PACKAGING.md). The tests run on the Mac; iOS
   # is built unsigned, as nothing here can run it.
   macos:
@@ -98,6 +104,10 @@ jobs:
           echo "$got"
           test "$got" = "$want" || { echo "expected $want"; exit 1; }
 
+      # The app as packaged, in the runner's own user folder (thrown away with the runner).
+      - name: Check the problem report
+        run: python3 scripts/check_report.py desktop dist/Verdite1.app/Contents/MacOS/verdite1
+
   ios:
     runs-on: macos-26
     steps:
@@ -121,3 +131,116 @@ jobs:
           cmake --preset ios-ci -DKF_RELEASE=ON -DKF_ENGLISH_PATCH=/nonexistent
           cmake --build --preset ios-ci
           ccache --show-stats
+
+  # The app on an iOS simulator: its report goes in Documents, which the Files app shows. Unsigned, so
+  # signed here ad hoc, and Ninja's build does not embed MoltenVK as Xcode's does.
+  ios-simulator:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+
+      - name: Install the build tools
+        run: brew install ninja glslang ccache
+
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-ci-ios-simulator-${{ github.sha }}
+          restore-keys: ccache-ci-ios-simulator-
+
+      - name: Build
+        run: |
+          cmake --preset ios-simulator-ci -DKF_RELEASE=ON -DKF_ENGLISH_PATCH=/nonexistent
+          cmake --build --preset ios-simulator-ci
+          ccache --show-stats
+
+      - name: Put MoltenVK in the app and sign it
+        run: |
+          app="$(find build/ios-simulator-ci -maxdepth 3 -name Verdite1.app -type d | head -1)"
+          test -n "$app" || { echo "no Verdite1.app was built"; exit 1; }
+          mkdir -p "$app/Frameworks"
+          cp -R build/ios-deps/MoltenVK-all/MoltenVK/MoltenVK/dynamic/MoltenVK.xcframework/ios-arm64_x86_64-simulator/MoltenVK.framework "$app/Frameworks/"
+          install_name_tool -add_rpath @executable_path/Frameworks "$app/Verdite1"
+          codesign --force --deep --sign - "$app"
+          echo "KF_APP=$app" >> "$GITHUB_ENV"
+
+      - name: Boot a simulator
+        run: |
+          device="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for runtime, found in sorted(devices.items(), reverse=True) if "iOS" in runtime
+                     for d in found if d["name"].startswith("iPhone")))')"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+
+      - name: Check the problem report
+        run: python3 scripts/check_report.py ios "$KF_APP"
+
+  # The x86_64 APK on an emulator: the report made, and copied into Downloads as the Report page does.
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+
+      - uses: cachix/install-nix-action@v31
+
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-ci-android-${{ github.sha }}
+          restore-keys: ccache-ci-android-
+
+      # OpenSSL for Android is its own build, done again only when its recipe or the flake's pin moves.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            build/android-x86_64/openssl/install
+            build/android-x86_64/openssl/source/LICENSE.txt
+          key: android-x86_64-openssl-${{ hashFiles('cmake/android_openssl.cmake', 'flake.nix', 'flake.lock') }}
+
+      # Gradle's downloads, kept: Maven Central refuses a busy runner's many requests (HTTP 429).
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle', 'android/gradle.properties') }}
+          restore-keys: gradle-
+
+      - name: Build the APK
+        env:
+          KF_ANDROID_JNI_DIR: ${{ github.workspace }}/build/android-x86_64/jni
+        run: |
+          nix develop .#android -c bash -euc '
+            cmake --preset android-x86_64 -DKF_RELEASE=ON -DKF_ENGLISH_PATCH=/nonexistent
+            cmake --build --preset android-x86_64 --target verdite1
+            ccache --show-stats'
+          for try in 1 2 3; do
+            nix develop .#android -c gradle -p android --no-daemon assembleDebug && exit 0
+            echo "Gradle failed (try $try); again in a minute, as Maven Central may be refusing this runner"
+            sleep 60
+          done
+          exit 1
+
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Check the problem report on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 scripts/check_report.py android android/app/build/outputs/apk/debug/app-debug.apk

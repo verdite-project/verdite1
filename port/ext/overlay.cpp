@@ -189,6 +189,7 @@ void poll() {
     mods_poll();
     options_poll();
     update_notice_poll();
+    problem_report_poll();
     online_poll();
     messages_poll();
     if (drawn) {

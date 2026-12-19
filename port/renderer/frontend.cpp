@@ -145,6 +145,12 @@ void renderer_stop() {
 
 Tier renderer_tier() { return frontend.backend ? frontend.backend->tier() : Tier::Classic; }
 
+std::string renderer_description() {
+    if (!frontend.backend)
+        return "none";
+    return std::string(frontend.backend->name()) + ": " + frontend.backend->gpu();
+}
+
 void renderer_set_options(const PictureOptions &options) {
     frontend.options = options;
     if (frontend.backend)

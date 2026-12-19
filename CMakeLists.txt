@@ -355,9 +355,9 @@ if(NOT key_digits EQUAL 64)
 endif()
 
 add_library(kf_ext STATIC
-  port/ui/shell.cpp port/ui/menu.cpp port/ui/menu_hint.cpp port/ui/menu_input.cpp port/ui/menu_page.cpp port/ui/online_page.cpp port/ui/mod_ui.cpp port/ui/binding_capture.cpp port/ui/setup_screen.cpp port/ui/game_window_art.cpp ${CMAKE_BINARY_DIR}/generated/ui_assets.cpp
+  port/ui/shell.cpp port/ui/menu.cpp port/ui/menu_hint.cpp port/ui/menu_input.cpp port/ui/menu_page.cpp port/ui/online_page.cpp port/ui/report_page.cpp port/ui/mod_ui.cpp port/ui/binding_capture.cpp port/ui/setup_screen.cpp port/ui/game_window_art.cpp ${CMAKE_BINARY_DIR}/generated/ui_assets.cpp
   port/ext/console.cpp port/ext/settings.cpp port/ext/mods.cpp port/ext/overlay.cpp
-  port/ext/item_text.cpp port/ext/discord.cpp port/ext/place_names.cpp port/ext/quick_saves.cpp port/ext/options.cpp port/ext/binding_rows.cpp port/ext/setting_rows.cpp port/ext/settings_page.cpp port/ext/setup.cpp port/ext/update_notice.cpp port/ext/touch_overlay.cpp port/ext/online.cpp port/ext/online_pose.cpp port/ext/online_playback.cpp port/ext/online_stride.cpp port/ext/online_weapon_hold.cpp port/ext/online_player_model.cpp port/ext/online_sounds.cpp port/ext/coop.cpp port/ext/coop_party.cpp port/ext/coop_message.cpp port/ext/coop_story.cpp port/ext/coop_floor_owners.cpp port/ext/coop_floor.cpp port/ext/save_state.cpp port/ext/coop_floor_frames.cpp port/ext/coop_floor_play.cpp port/ext/coop_hits.cpp port/ext/coop_death.cpp port/ext/coop_death_play.cpp port/ext/death_reload.cpp port/ext/death_reload_rule.cpp port/ext/creature_feedback.cpp port/ext/creature_feedback_rule.cpp port/ext/map_occlusion.cpp port/ext/corner_occlusion.cpp port/ext/coop_profile.cpp port/ext/coop_refusals.cpp port/ext/online_player_colours.cpp port/ext/title.cpp port/ext/message_reading.cpp port/ext/messages.cpp port/ext/messages_board.cpp port/ext/message_writer.cpp port/ext/mod_play.cpp port/ext/mod_menu.cpp port/ext/mod_install.cpp port/ext/mod_automap.cpp port/ext/mod_assets.cpp port/ext/mod_audio.cpp port/ext/mod_audio_mix.cpp port/ext/mod_scene.cpp port/ext/mod_scene_shapes.cpp port/ext/mod_rules.cpp port/ext/mod_rule_values.cpp port/ext/call_checks.cpp port/ext/extra_items.cpp port/ext/mod_content.cpp port/ext/mod_content_save.cpp port/ext/mod_floor_check.cpp
+  port/ext/item_text.cpp port/ext/discord.cpp port/ext/place_names.cpp port/ext/quick_saves.cpp port/ext/options.cpp port/ext/binding_rows.cpp port/ext/setting_rows.cpp port/ext/settings_page.cpp port/ext/setup.cpp port/ext/update_notice.cpp port/ext/problem_report.cpp port/ext/report_facts.cpp port/ext/touch_overlay.cpp port/ext/online.cpp port/ext/online_pose.cpp port/ext/online_playback.cpp port/ext/online_stride.cpp port/ext/online_weapon_hold.cpp port/ext/online_player_model.cpp port/ext/online_sounds.cpp port/ext/coop.cpp port/ext/coop_party.cpp port/ext/coop_message.cpp port/ext/coop_story.cpp port/ext/coop_floor_owners.cpp port/ext/coop_floor.cpp port/ext/save_state.cpp port/ext/coop_floor_frames.cpp port/ext/coop_floor_play.cpp port/ext/coop_hits.cpp port/ext/coop_death.cpp port/ext/coop_death_play.cpp port/ext/death_reload.cpp port/ext/death_reload_rule.cpp port/ext/creature_feedback.cpp port/ext/creature_feedback_rule.cpp port/ext/map_occlusion.cpp port/ext/corner_occlusion.cpp port/ext/coop_profile.cpp port/ext/coop_refusals.cpp port/ext/online_player_colours.cpp port/ext/title.cpp port/ext/message_reading.cpp port/ext/messages.cpp port/ext/messages_board.cpp port/ext/message_writer.cpp port/ext/mod_play.cpp port/ext/mod_menu.cpp port/ext/mod_install.cpp port/ext/mod_automap.cpp port/ext/mod_assets.cpp port/ext/mod_audio.cpp port/ext/mod_audio_mix.cpp port/ext/mod_scene.cpp port/ext/mod_scene_shapes.cpp port/ext/mod_rules.cpp port/ext/mod_rule_values.cpp port/ext/call_checks.cpp port/ext/extra_items.cpp port/ext/mod_content.cpp port/ext/mod_content_save.cpp port/ext/mod_floor_check.cpp
   ${KF_RAW_OUT}/raw_layer.cpp)
 add_dependencies(kf_ext kf_raw_layer)
 set_source_files_properties(${KF_RAW_OUT}/raw_layer.cpp PROPERTIES GENERATED TRUE)
@@ -366,10 +366,18 @@ target_compile_definitions(kf_ext PUBLIC KF_EXT=1)
 target_link_libraries(kf_ext PUBLIC SDL3::SDL3 verdite verdite_ui verdite_ui_sdl lua54 cjson)
 # settings.json names controls through kf_support's binding_names.cpp, which nothing else links.
 target_link_libraries(kf_ext PRIVATE kf_support)
-target_compile_definitions(kf_ext PRIVATE KF_ONLINE=$<BOOL:${KF_ONLINE}> KF_VERSION="${PROJECT_VERSION}"
+target_compile_definitions(kf_ext PRIVATE KF_ONLINE=$<BOOL:${KF_ONLINE}> KF_VERSION="${PROJECT_VERSION}" KF_BUILD_TYPE="${CMAKE_BUILD_TYPE}"
   KF_RELEASE=$<BOOL:${KF_RELEASE}> VERDITE1_RELEASE_KEY_HEX="${VERDITE1_RELEASE_KEY_HEX}")
 target_include_directories(kf_ext PRIVATE "${CMAKE_BINARY_DIR}/generated" ${CMAKE_SOURCE_DIR}/port/ext
   ${CMAKE_SOURCE_DIR}/port/ui)
+# Where a problem report's zip goes for the issue form (port/ext/report_hand_over.h).
+if(ANDROID)
+  target_sources(kf_ext PRIVATE port/ext/report_hand_over_android.cpp)
+elseif(KF_IOS)
+  target_sources(kf_ext PRIVATE port/ext/report_hand_over_ios.cpp)
+else()
+  target_sources(kf_ext PRIVATE port/ext/report_hand_over_desktop.cpp)
+endif()
 # How this copy puts a release in place (port/ext/update_install.h).
 if(ANDROID)
   target_sources(kf_ext PRIVATE port/ext/update_install_android.cpp)
@@ -416,6 +424,8 @@ endif()
 # (2026-10-11), vendored unchanged without its tests, docs and contrib, plus the LICENSE its zstd
 # copy left out; it carries its LZMA, miniz and zstd.
 set(CHDR_WANT_TESTS OFF CACHE BOOL "libchdr's own tests" FORCE)
+# Its miniz deflates too, for a problem report's zip and picture (verdite/zip_archive.h).
+set(MINIZ_DEFLATE_APIS ON CACHE BOOL "miniz's compression" FORCE)
 # Where cpptrace already links the system's zstd (the nix shell's libdwarf does), libchdr uses it
 # too, through a `zstd` target it then does not build: its own copy's symbols would otherwise
 # override the shared library's for libdwarf.
@@ -439,9 +449,11 @@ add_library(verdite STATIC libverdite/src/agent.cpp libverdite/src/crash.cpp lib
   libverdite/src/menu_pointer.cpp libverdite/src/menu_settings.cpp libverdite/src/page_swipe.cpp libverdite/src/places.cpp libverdite/src/quick_history.cpp libverdite/src/save_state.cpp libverdite/src/state_trace.cpp libverdite/src/stick.cpp
   libverdite/src/options.cpp libverdite/src/pickup_feed.cpp libverdite/src/setup.cpp libverdite/src/title_menu.cpp libverdite/src/touch.cpp
   libverdite/src/message_sample.cpp libverdite/src/content_ids.cpp libverdite/src/mod_value.cpp libverdite/src/mod_archive.cpp libverdite/src/mod_saved.cpp libverdite/src/mods.cpp libverdite/src/raw.cpp libverdite/src/raw_call.cpp libverdite/src/raw_hook.cpp libverdite/src/raw_leaf.cpp libverdite/src/wav.cpp
-  libverdite/src/menu_model.cpp libverdite/src/option_menu.cpp libverdite/src/rml_text.cpp libverdite/src/report_lines.cpp libverdite/src/sha256.cpp libverdite/src/release_update.cpp)
+  libverdite/src/menu_model.cpp libverdite/src/option_menu.cpp libverdite/src/rml_text.cpp libverdite/src/report_lines.cpp libverdite/src/sha256.cpp libverdite/src/release_update.cpp
+  libverdite/src/problem_report.cpp libverdite/src/pc_facts.cpp libverdite/src/zip_archive.cpp)
 target_include_directories(verdite PUBLIC libverdite/include)
-target_link_libraries(verdite PUBLIC Threads::Threads lua54 PRIVATE cpptrace::cpptrace chdr-static cjson monocypher)
+target_link_libraries(verdite PUBLIC Threads::Threads lua54 PRIVATE cpptrace::cpptrace chdr-static cjson monocypher miniz)
+target_include_directories(verdite SYSTEM PRIVATE third_party/libchdr/deps/miniz-3.1.2)
 if(WIN32)
   target_link_libraries(verdite PUBLIC ws2_32)
 endif()
@@ -469,7 +481,8 @@ if(doctest_FOUND)
     libverdite/tests/options.cpp libverdite/tests/pickup_feed.cpp libverdite/tests/setup.cpp libverdite/tests/title_menu.cpp libverdite/tests/touch.cpp
     libverdite/tests/message_sample.cpp libverdite/tests/content_ids.cpp libverdite/tests/mod_archive.cpp libverdite/tests/mod_saved.cpp libverdite/tests/mods.cpp libverdite/tests/raw.cpp libverdite/tests/raw_call.cpp libverdite/tests/raw_hook.cpp libverdite/tests/wav.cpp
     libverdite/tests/menu_model.cpp libverdite/tests/option_menu.cpp libverdite/tests/ui.cpp libverdite/tests/ui_keycaps.cpp
-    libverdite/tests/report_lines.cpp libverdite/tests/sha256.cpp libverdite/tests/release_update.cpp)
+    libverdite/tests/report_lines.cpp libverdite/tests/sha256.cpp libverdite/tests/release_update.cpp
+    libverdite/tests/problem_report.cpp)
   target_link_libraries(verdite_tests PRIVATE verdite verdite_ui verdite_rmlui doctest::doctest)
   target_compile_definitions(verdite_tests PRIVATE VERDITE_TEST_FONT="${CMAKE_SOURCE_DIR}/libverdite/res/fonts/HolylandMincho.ttf")
   target_compile_definitions(verdite_tests PRIVATE VERDITE_TEST_DATA="${CMAKE_SOURCE_DIR}/libverdite/tests/data")

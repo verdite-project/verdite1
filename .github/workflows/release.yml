@@ -115,6 +115,7 @@ jobs:
       - name: Make the installer
         shell: pwsh
         run: ./packaging/windows/make-installer.ps1 -Version "${{ needs.version.outputs.version }}"
+      # Installed, its version and its problem report (scripts/check_report.py) checked, uninstalled.
       - name: Try it, silently, and uninstall
         shell: pwsh
         run: |
@@ -123,6 +124,8 @@ jobs:
           $got = & "$env:RUNNER_TEMP\v1\verdite1.exe" --version | Out-String
           Write-Host $got
           if ($got.Trim() -ne "Verdite1 ${{ needs.version.outputs.version }}") { throw "the installed game says '$got'" }
+          python scripts/check_report.py desktop "$env:RUNNER_TEMP\v1\verdite1.exe"
+          if ($LASTEXITCODE -ne 0) { throw "the problem report does not work on Windows" }
           Start-Process "$env:RUNNER_TEMP\v1\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
       - uses: actions/upload-artifact@v4
         with:

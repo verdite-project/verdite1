@@ -7873,7 +7873,7 @@ index 35eede9c8c9e6ed7f63ea9e13b7bb3e9b626cba6..780a12f362d56b1f69a4b5e0a3635620
  
  u8 *map_resource_load_file(const char *filename, std::size_t *loaded_size)
 diff --git a/src/game/save_system.cpp b/src/game/save_system.cpp
-index d3474864ec0f4578414b005ecaa89eae266de167..84ba755f7a91952f7008ecd1665dfc6253acd6bb 100644
+index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193cace65003 100644
 --- a/src/game/save_system.cpp
 +++ b/src/game/save_system.cpp
 @@ -1,4 +1,7 @@
@@ -8161,7 +8161,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..84ba755f7a91952f7008ecd1665dfc62
  constexpr std::size_t save_header_bytes = 20;
 -struct SaveCatalogEntry { bool occupied; u32 checksum; };
 -static std::array<SaveCatalogEntry, KF_SAVE_SLOT_COUNT> save_catalog;
- 
+-
 -static bool save_slot_valid(kf::SaveSlot slot) {
 -    return slot >= kf::SaveSlot::First && slot <= kf::SaveSlot::Third;
 -}
@@ -8171,7 +8171,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..84ba755f7a91952f7008ecd1665dfc62
 -        p.vitals.current_hp, p.vitals.maximum_hp, p.vitals.current_mp, p.vitals.maximum_mp,
 -        KfSaveSlotState::Ready};
 -}
--
+ 
 -static kf::SaveFileResult save_read_record(kf::SaveSlot slot, SavedGameState &state, u32 &checksum) {
 -    std::array<u8, kf::save_file_capacity> data;
 -    std::size_t size;
@@ -8195,7 +8195,9 @@ index d3474864ec0f4578414b005ecaa89eae266de167..84ba755f7a91952f7008ecd1665dfc62
              || checksum != save_checksum(data.data() + save_header_bytes, payload_size))
 -        return kf::SaveFileResult::Invalid;
 +        return false;
-+    save_state_fields(io, state);
+     save_state_fields(io, state);
+-    return io.valid && io.position == size && save_state_valid(state)
+-        ? kf::SaveFileResult::Ok : kf::SaveFileResult::Invalid;
 +    return io.valid && io.position == data.size();
 +}
 +
@@ -8269,9 +8271,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..84ba755f7a91952f7008ecd1665dfc62
 +static bool card_decode(SaveCard &card, std::size_t entry, SavedGameState &state) {
 +    SaveCodec io{card.data(), card_entry_offset(entry) + card_entry_bytes, card_entry_offset(entry),
 +                 SaveCodecMode::Read, true, SaveLayout::Card};
-     save_state_fields(io, state);
--    return io.valid && io.position == size && save_state_valid(state)
--        ? kf::SaveFileResult::Ok : kf::SaveFileResult::Invalid;
++    save_state_fields(io, state);
 +    return io.valid;
 +}
 +
@@ -8323,7 +8323,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..84ba755f7a91952f7008ecd1665dfc62
  }
  
  static KfSaveResult save_failure(kf::SaveFileResult result, bool writing) {
-@@ -418,76 +627,267 @@ static KfSaveResult save_failure(kf::SaveFileResult result, bool writing) {
+@@ -418,76 +627,282 @@ static KfSaveResult save_failure(kf::SaveFileResult result, bool writing) {
  
  KfSaveResult save_system_read_catalog(std::array<KfSaveSlotSummary, KF_SAVE_SLOT_COUNT> &summaries) {
      summaries = {};
@@ -8486,6 +8486,21 @@ index d3474864ec0f4578414b005ecaa89eae266de167..84ba755f7a91952f7008ecd1665dfc62
 +    return result == kf::SaveFileResult::Ok;
 +}
 +
++// PC extension (problem reports, port/ext/problem_report.cpp): the quick save as F2 would write
++// it, into `card` instead of a file, so the player's own quick save stays as it is. The caller
++// persists the current floor first, as for F2.
++bool save_system_quick_card(std::span<u8, kf::save_card_bytes> card) {
++    auto state = save_live_state();
++    if (!save_state_valid(state))
++        return false;
++    static SaveCard made;
++    card_initialize(made);
++    if (!card_store(made, kf::SaveSlot::First, state))
++        return false;
++    std::memcpy(card.data(), made.data(), made.size());
++    return true;
++}
++
 +bool save_system_quick_read(void) {
 +    static SaveCard card;
 +    SavedGameState state{};
@@ -8627,7 +8642,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..84ba755f7a91952f7008ecd1665dfc62
  void menu_play_input_sound(KfMenuSoundCue cue)
  {
      SoundRef sound;
-@@ -542,7 +942,7 @@ void screen_show_image_until_input(const char *path)
+@@ -542,7 +957,7 @@ void screen_show_image_until_input(const char *path)
      const auto alternate = comparison_image_read(path, game_graphics_runtime.display_state.asset_load_capacity);
      // Transparent glyph pixels need the original backdrop when replacing a page.
      kf::Image backdrop{};
@@ -8636,7 +8651,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..84ba755f7a91952f7008ecd1665dfc62
          kf::host_fail("Cannot capture the dialogue background.");
      bool showing_alternate = false;
      bool reported_unavailable = false;
-@@ -552,7 +952,7 @@ void screen_show_image_until_input(const char *path)
+@@ -552,7 +967,7 @@ void screen_show_image_until_input(const char *path)
          const bool compare = kf::host_action_held(kf::Action::compare_language);
          const bool show_alternate = compare && !alternate.empty();
          if (show_alternate != showing_alternate) {
@@ -8645,7 +8660,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..84ba755f7a91952f7008ecd1665dfc62
                  kf::host_fail("Cannot restore the dialogue background.");
              if (show_alternate)
                  tim_upload_images(alternate.data(), alternate.size());
-@@ -597,11 +997,13 @@ void talk_show_dialogue_page(KfFloorId floor, u8 stage, KfCharacterId character_
+@@ -597,11 +1012,13 @@ void talk_show_dialogue_page(KfFloorId floor, u8 stage, KfCharacterId character_
          kf_enum_encode<s32>(character_id) % 10 + '0';
      talk_image_path_template[talk_stage_offset] = stage + '0';
      talk_image_path_template[talk_page_offset] = page + '0';

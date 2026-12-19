@@ -185,6 +185,8 @@ struct GameFrame {
 [[nodiscard]] bool renderer_start(std::unique_ptr<RenderBackend> backend);
 void renderer_stop();
 Tier renderer_tier();
+// The backend's name and the GPU it draws with, one line ("Vulkan: <GPU> ..."); "none" before a start.
+std::string renderer_description();
 
 void renderer_set_options(const PictureOptions &options);
 // The target is logical_width x 240 logical pixels (the original 320 columns

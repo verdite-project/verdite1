@@ -49,6 +49,8 @@ public:
     // Every pipeline is made through it.
     VkPipelineCache pipeline_cache() const { return pipeline_cache_; }
     const std::string &name() const { return name_; }
+    // The GPU, its kind, driver, Vulkan version and video memory, one line, for a problem report.
+    const std::string &description() const { return description_; }
     // The most samples an anisotropic sampler may take; 1: the device has none.
     float max_anisotropy() const { return max_anisotropy_; }
     // Errors the validation layers reported so far (0 without layers).
@@ -72,6 +74,7 @@ private:
     VmaAllocator allocator_ = VK_NULL_HANDLE;
     VkCommandPool command_pool_ = VK_NULL_HANDLE;
     std::string name_;
+    std::string description_;
     float max_anisotropy_ = 1.0f;
     std::atomic<int> validation_errors_{0};
     VkPipelineCache pipeline_cache_ = VK_NULL_HANDLE;

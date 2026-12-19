@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace launcher {
 
@@ -34,6 +35,17 @@ struct GameStopped {
 
 // How the process ended, from SDL's exit code: "exit code 1", "signal 11 (SIGSEGV)".
 [[nodiscard]] std::string describe_exit(int exit_code);
+
+// What the game's --make-report made of the run that stopped: the zip (UTF-8) and the issue form's link.
+struct MadeReport {
+    std::string zip;
+    std::string url;
+};
+// From what --make-report said; nothing when it said no zip, an error, or a link that is not GitHub's form.
+[[nodiscard]] std::optional<MadeReport> made_report(const CommandReport &said);
+
+// The arguments that make a report of the run that stopped: verdite1 --make-report [FOLDER].
+[[nodiscard]] std::vector<std::string> make_report_args(const GameStopped &stopped);
 
 // The last `count` lines of `text`, joined by '\n'.
 [[nodiscard]] std::string last_lines(std::string_view text, std::size_t count);
