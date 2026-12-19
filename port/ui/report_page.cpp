@@ -3,15 +3,15 @@
 #include "menu_page.h"
 
 #include "internal.hpp"
+#include "report_hand_over.h"
 
 #include <verdite/ui.h>
 
 namespace kf::ext {
 namespace {
 constexpr const char *intro =
-    "Something went wrong? Make a report: the game saves a file with its log, your PC's details, your "
-    "settings, a screenshot and your saves, and opens a form on GitHub in your browser, with the folder that "
-    "holds the file. Say what happened in the form and drag the file into it.";
+    "Something went wrong? Make a report: the game saves a file with its log, your device's details, your "
+    "settings, a screenshot and your saves, and ";
 constexpr const char *privacy =
     "The report is posted where anyone can read it. Your user name, your computer's name and e-mail "
     "addresses are taken out; your saves (your character) go in as they are. The game sends nothing itself.";
@@ -28,8 +28,8 @@ public:
     }
 
     std::string part_rml() const override {
-        return std::string("<div class=\"page-text\">") + intro + "</div><p class=\"dim\">" + privacy +
-               "</p><p id=\"report-status\"></p>";
+        return std::string("<div class=\"page-text\">") + intro + report_hand_over_how() + "</div><p class=\"dim\">" +
+               privacy + "</p><p id=\"report-status\"></p>";
     }
     void update(verdite::ui::Document &page) override { page.set_text("report-status", problem_report_status()); }
 };

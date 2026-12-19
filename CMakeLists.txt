@@ -370,6 +370,14 @@ target_compile_definitions(kf_ext PRIVATE KF_ONLINE=$<BOOL:${KF_ONLINE}> KF_VERS
   KF_RELEASE=$<BOOL:${KF_RELEASE}> VERDITE1_RELEASE_KEY_HEX="${VERDITE1_RELEASE_KEY_HEX}")
 target_include_directories(kf_ext PRIVATE "${CMAKE_BINARY_DIR}/generated" ${CMAKE_SOURCE_DIR}/port/ext
   ${CMAKE_SOURCE_DIR}/port/ui)
+# Where a problem report's zip goes for the issue form (port/ext/report_hand_over.h).
+if(ANDROID)
+  target_sources(kf_ext PRIVATE port/ext/report_hand_over_android.cpp)
+elseif(KF_IOS)
+  target_sources(kf_ext PRIVATE port/ext/report_hand_over_ios.cpp)
+else()
+  target_sources(kf_ext PRIVATE port/ext/report_hand_over_desktop.cpp)
+endif()
 # How this copy puts a release in place (port/ext/update_install.h).
 if(ANDROID)
   target_sources(kf_ext PRIVATE port/ext/update_install_android.cpp)

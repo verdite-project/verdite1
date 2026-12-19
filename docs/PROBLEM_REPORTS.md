@@ -7,14 +7,21 @@ whose "Report file (.zip)" box is required. The game sends nothing itself.
 
 Code: the game-agnostic parts are libverdite's (`verdite/problem_report.h`: redaction, the link, the bundle;
 `verdite/zip_archive.h`: the zip and the PNG, on the vendored miniz with its deflate built; `verdite/pc_facts.h`: the
-machine), KF1's are `port/ext/problem_report.cpp` (the flow) and `port/ext/report_facts.cpp` (SDL's, the renderer's
+machine), KF1's are `port/ext/problem_report.cpp` (the flow), `port/ext/report_hand_over.h` (where the zip goes,
+one file a platform) and `port/ext/report_facts.cpp` (SDL's, the renderer's
 and the game's facts), the page `port/ui/report_page.cpp`, the saves `save_files_for_report` (`kf/platform/saves.h`),
 the game's state `verdite::crash_state_text` (the crash report's own sections), the quick save where the player
 stands (`save_system_quick_card`, a patch, and `save_state_take`), and the form
 `.github/ISSUE_TEMPLATE/report.yml` (GitHub reads it from the default branch only; until then the link's plain body
 carries the same text).
 
-Not on Android or iOS: a phone's player cannot reach the zip's folder. The crash window's Share report is theirs.
+On a phone the zip goes where the browser's file picker finds it, and the player attaches it in the form:
+
+| Platform | The zip | Opened |
+|---|---|---|
+| Linux, Windows, macOS (`report_hand_over_desktop.cpp`) | `<user folder>/reports/` | the form and the zip's folder, to drag it from |
+| Android (`report_hand_over_android.cpp`) | copied into `Download/Verdite1/` by `VerditeActivity.saveReportToDownloads` (MediaStore: no permission asked) | the form |
+| iOS (`report_hand_over_ios.cpp`) | `Documents/reports/`, which the Files app shows (On My iPhone, Verdite1, reports) | the form |
 
 ## What happens
 
@@ -24,8 +31,8 @@ Not on Android or iOS: a phone's player cannot reach the zip's folder. The crash
    stays open; its page says "Making a report: a few seconds...".
 2. On a thread of its own: everything is read, redacted and zipped into
    `<user folder>/reports/verdite1-report-<time>.zip` (written beside and put in place), and the link is made.
-3. Back on the game's thread (`problem_report_poll`): the form and the folder are opened (`SDL_OpenURL`), and the page
-   says where the zip is. A report takes about 0.1 s.
+3. Back on the game's thread (`problem_report_poll`): the zip is handed over and the form opened (`SDL_OpenURL`;
+   above), and the page says where the zip is. A report takes about 0.1 s.
 
 ## The form
 
@@ -79,4 +86,5 @@ page says the saves go in as they are.
 
 - The launcher's "Report the problem" on its stopped page (`LAUNCHER.md`): the crash report's folder holds what it
   needs.
-- Phones.
+- A run on a phone: both Android builds and the APK are made, but neither the phone nor the emulator ran it on
+  2026-12-18 (the emulator still stops on the user's machine, `ANDROID_PLAN.md`), and the iOS build was not made.

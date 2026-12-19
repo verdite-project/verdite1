@@ -1,8 +1,9 @@
 // Problem reports (internal.hpp, docs/PROBLEM_REPORTS.md): what needs the game is taken on its
-// thread, the zip is made on a thread of its own, and the form and the folder are opened back on the
-// game's thread once it is written.
+// thread, the zip is made on a thread of its own, and it is handed to the player with the form
+// opened (report_hand_over.h) back on the game's thread once it is written.
 #include "internal.hpp"
 #include "report_facts.h"
+#include "report_hand_over.h"
 
 #include <kf/game/player.h>
 #include <kf/game/save.h>
@@ -19,7 +20,6 @@
 #include <verdite/pc_facts.h>
 #include <verdite/problem_report.h>
 
-#include <SDL3/SDL.h>
 
 #include <algorithm>
 #include <array>
@@ -257,23 +257,16 @@ bool keep_link_instead(const fs::path &zip, const std::string &url) {
     return true;
 }
 
-void open_form(const Made &made) {
-    if (keep_link_instead(*made.zip, made.url))
-        return;
-    if (!SDL_OpenURL(made.url.c_str()))
-        std::fprintf(stderr, "[report] the browser did not open: %s\n", SDL_GetError());
-    if (!SDL_OpenURL(verdite::crash_file_url(utf8(made.zip->parent_path())).c_str()))
-        std::fprintf(stderr, "[report] the folder did not open: %s\n", SDL_GetError());
-}
-
 void finish(const Made &made) {
     if (!made.zip) {
         set_status("The report could not be saved in " + utf8(user_dir() / "reports") + ".");
         return;
     }
-    open_form(made);
-    set_status("Report saved: " + utf8(made.zip->filename()) +
-               ". Drag it into the GitHub form in your browser (its folder is open too).");
+    if (keep_link_instead(*made.zip, made.url)) {
+        set_status("Report saved: " + utf8(made.zip->filename()) + ". Its link is beside it.");
+        return;
+    }
+    set_status(report_hand_over(*made.zip, made.url));
 }
 
 // KF_TEST_REPORT=<gameplay polls>: one report at that poll.

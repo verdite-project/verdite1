@@ -2,10 +2,14 @@ package io.github.voicedrew11.verdite1;
 
 import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -81,6 +85,44 @@ public class VerditeActivity extends SDLActivity {
         } catch (ActivityNotFoundException e) {
             Log.w("Verdite1", "nothing to share the report with: " + e);
         }
+    }
+
+    // From the game thread (port/ext/report_hand_over_android.cpp): a problem report's zip copied into
+    // Downloads/Verdite1, where the browser's file picker finds it for the issue form. MediaStore asks for
+    // no permission. Where it went ("Download/Verdite1/<name>"), or "" when it could not be copied.
+    public String saveReportToDownloads(String path) {
+        File zip = new File(path);
+        String folder = Environment.DIRECTORY_DOWNLOADS + "/Verdite1";
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, zip.getName());
+        values.put(MediaStore.MediaColumns.MIME_TYPE, "application/zip");
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH, folder);
+        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        ContentResolver resolver = getContentResolver();
+        Uri item;
+        try {
+            item = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+        } catch (RuntimeException e) {
+            Log.w("Verdite1", "report into Downloads: " + e);
+            return "";
+        }
+        if (item == null)
+            return "";
+        try (InputStream in = new FileInputStream(zip); OutputStream out = resolver.openOutputStream(item)) {
+            if (out == null)
+                throw new IOException("no stream into Downloads");
+            byte[] chunk = new byte[64 * 1024];
+            for (int got = in.read(chunk); got >= 0; got = in.read(chunk))
+                out.write(chunk, 0, got);
+        } catch (IOException | RuntimeException e) {
+            Log.w("Verdite1", "report into Downloads: " + e);
+            resolver.delete(item, null, null);
+            return "";
+        }
+        values.clear();
+        values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+        resolver.update(item, values, null, null);
+        return folder + "/" + zip.getName();
     }
 
     // The last mostBytes of a file, as text; a line saying so if it cannot be read.
