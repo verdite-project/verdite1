@@ -32,7 +32,6 @@ namespace verdite {
 namespace {
 
 constexpr int megabyte_shift = 20;
-constexpr long long kilobytes_per_megabyte = 1024;
 
 // The variables, beside the game's own, that change how the game, SDL, the Vulkan loader, a GPU
 // driver or the session run.
@@ -68,7 +67,9 @@ std::string narrow(const wchar_t *text) {
     out.resize(static_cast<std::size_t>(bytes - 1));
     return out;
 }
-#else
+#endif
+
+#if !defined(_WIN32) && !defined(__APPLE__)
 // What follows `key` on the first line of a file that starts with it; "" when none.
 std::string line_after(const char *path, std::string_view key) {
     std::ifstream in(path);
@@ -86,6 +87,7 @@ std::string unquoted(std::string text) {
 }
 
 long long megabytes_after(const char *path, std::string_view key) {
+    constexpr long long kilobytes_per_megabyte = 1024;
     return std::atoll(line_after(path, key).c_str()) / kilobytes_per_megabyte;
 }
 #endif
@@ -106,12 +108,14 @@ std::uint64_t sysctl_number(const char *name) {
 }
 #endif
 
+#if defined(__x86_64__) || defined(__i386__) || defined(__linux__)
 std::string trimmed(std::string_view text) {
     const std::size_t first = text.find_first_not_of(' ');
     if (first == std::string_view::npos)
         return {};
     return std::string(text.substr(first, text.find_last_not_of(' ') - first + 1));
 }
+#endif
 
 std::string cpu_name() {
 #if defined(__x86_64__) || defined(__i386__)
