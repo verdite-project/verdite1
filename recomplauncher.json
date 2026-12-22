@@ -2,6 +2,7 @@
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
   "name": "Verdite1",
+  "handles_discord_presence": true,
   "repo": "verdite-project/verdite1",
   "inputs": [
     {
