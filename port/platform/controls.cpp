@@ -5,10 +5,11 @@
 namespace kf {
 namespace {
 // In Action's order.
-constexpr std::array<std::string_view, 21> action_names{
+constexpr std::array<std::string_view, 26> action_names{
     "forward", "backward", "strafe_left", "strafe_right", "turn_left", "turn_right", "look_up", "look_down",
     "attack", "magic", "interact", "inventory", "pause", "pause_or_back", "confirm", "back", "run",
-    "quick_save", "quick_load", "compare_language", "full_map"};
+    "quick_save", "quick_load", "compare_language", "full_map",
+    "weapon_swap", "spell_swap", "hotkey_next", "hotkey_previous", "hotkey_use"};
 static_assert(action_names.size() == static_cast<std::size_t>(Action::count));
 
 bool bindings_valid(std::span<const InputBinding> bindings) {

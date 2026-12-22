@@ -661,6 +661,43 @@ SaveFileResult save_content_write(SaveSlot slot, std::span<const u8> data) {
 }
 
 #ifndef __EMSCRIPTEN__
+static std::string hands_name(SaveSlot slot) {
+    std::string name = mods_name(slot);
+    name.replace(name.find(".mods.json"), std::string_view(".mods.json").size(), ".hands");
+    return name;
+}
+#endif
+
+SaveFileResult save_hands_read(SaveSlot slot, std::string &text) {
+    text.clear();
+    if (!valid_slot(slot))
+        return SaveFileResult::Invalid;
+#ifdef __EMSCRIPTEN__
+    return SaveFileResult::Unavailable;
+#else
+    std::array<u8, save_hands_capacity> data{};
+    std::size_t size = 0;
+    const auto result = read_named(hands_name(slot).c_str(), data.data(), data.size(), &size);
+    if (result == SaveFileResult::Ok)
+        text.assign(data.begin(), data.begin() + static_cast<std::ptrdiff_t>(size));
+    return result;
+#endif
+}
+
+SaveFileResult save_hands_write(SaveSlot slot, std::string_view text) {
+    if (!valid_slot(slot) || text.size() > save_hands_capacity)
+        return SaveFileResult::Invalid;
+#ifdef __EMSCRIPTEN__
+    return SaveFileResult::Unavailable;
+#else
+    if (text.empty())
+        return remove_named(hands_name(slot).c_str());
+    return write_named(hands_name(slot).c_str(), reinterpret_cast<const u8 *>(text.data()), text.size(),
+                       Previous::Discard);
+#endif
+}
+
+#ifndef __EMSCRIPTEN__
 static constexpr const char *state_name = "quick.kf1state";
 #endif
 
@@ -705,7 +742,8 @@ static constexpr const char *quick_info_name = "quick.info";
 // A quick save's files, as Current names them; a place's folder holds them by the same names.
 static std::vector<std::string> quick_file_names() {
     std::vector<std::string> names = {card_name(SaveCard::Quick), state_name, mods_name(SaveSlot::Quick),
-                                      mod_list_name(SaveSlot::Quick), content_name(SaveSlot::Quick)};
+                                      mod_list_name(SaveSlot::Quick), content_name(SaveSlot::Quick),
+                                      hands_name(SaveSlot::Quick)};
 #if defined(_WIN32)
     names.push_back(earlier_name(SaveSlot::Quick) + ".map");   // the automap's side file
 #endif
@@ -961,7 +999,8 @@ static bool save_file_name(std::string_view name) {
     if (name.ends_with(backup))
         name.remove_suffix(backup.size());
     constexpr std::array<std::string_view, 3> slot_starts{"slot", "quick.", "aside."};
-    constexpr std::array<std::string_view, 4> beside_ends{".mods.json", ".modlist.json", ".content", ".kf1state"};
+    constexpr std::array<std::string_view, 5> beside_ends{".mods.json", ".modlist.json", ".content", ".hands",
+                                                             ".kf1state"};
     const auto starts = [&](std::string_view part) { return name.starts_with(part); };
     const auto ends = [&](std::string_view part) { return name.ends_with(part); };
     if (name.starts_with("BISLPS-00017KF") || ends(".kfs") || ends(".kfs.map") || ends(".kfcoop"))

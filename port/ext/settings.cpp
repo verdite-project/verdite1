@@ -115,6 +115,31 @@ void write_analog(cJSON *analog, const AnalogOptions &o) {
     write_value(analog, "acceleration_time_s", cJSON_CreateNumber(o.acceleration_time_s));
 }
 
+// The quick slots, as the "hands" object. An enum past its last value keeps the default.
+template <typename Enum> Enum read_enum(const cJSON *object, const char *key, Enum fallback) {
+    const double value = read_number(object, key, static_cast<double>(fallback));
+    return value >= 0 && value < static_cast<double>(Enum::count) ? static_cast<Enum>(static_cast<int>(value)) : fallback;
+}
+
+HandsOptions read_hands(const cJSON *hands, HandsOptions o) {
+    o.enabled = read_bool(hands, "enabled", o.enabled);
+    o.fade = read_bool(hands, "fade", o.fade);
+    o.scale = std::clamp(read_float(hands, "scale", o.scale), hands_scale_least, hands_scale_most);
+    o.corner = read_enum(hands, "corner", o.corner);
+    o.layout = read_enum(hands, "layout", o.layout);
+    o.cards = read_enum(hands, "cards", o.cards);
+    return o;
+}
+
+void write_hands(cJSON *hands, const HandsOptions &o) {
+    write_value(hands, "enabled", cJSON_CreateBool(o.enabled));
+    write_value(hands, "fade", cJSON_CreateBool(o.fade));
+    write_value(hands, "scale", cJSON_CreateNumber(o.scale));
+    write_value(hands, "corner", cJSON_CreateNumber(static_cast<int>(o.corner)));
+    write_value(hands, "layout", cJSON_CreateNumber(static_cast<int>(o.layout)));
+    write_value(hands, "cards", cJSON_CreateNumber(static_cast<int>(o.cards)));
+}
+
 // controls.bindings: one object per group, each mapping an action's name to its control names.
 struct BindingGroupKey {
     BindingGroup group;
@@ -369,6 +394,7 @@ void settings_load() {
     current.enemy_turn = std::clamp(static_cast<float>(read_number(gameplay, "enemy_turn", current.enemy_turn)), 1.0f, 4.0f);
     current.enemy_hit_flash = read_bool(gameplay, "enemy_hit_flash", current.enemy_hit_flash);
     current.enemy_death_fade = read_bool(gameplay, "enemy_death_fade", current.enemy_death_fade);
+    current.hands = read_hands(cJSON_GetObjectItemCaseSensitive(document, "hands"), current.hands);
     const cJSON *map = cJSON_GetObjectItemCaseSensitive(document, "map");
     const cJSON *overlay = cJSON_GetObjectItemCaseSensitive(document, "overlay");
     current.pause_when_open = read_bool(overlay, "pause_when_open", current.pause_when_open);
@@ -465,6 +491,7 @@ void settings_save() {
     write_value(gameplay, "enemy_turn", cJSON_CreateNumber(current.enemy_turn));
     write_value(gameplay, "enemy_hit_flash", cJSON_CreateBool(current.enemy_hit_flash));
     write_value(gameplay, "enemy_death_fade", cJSON_CreateBool(current.enemy_death_fade));
+    write_hands(object_entry(document, "hands"), current.hands);
     cJSON *map = object_entry(document, "map");
     cJSON *overlay = object_entry(document, "overlay");
     write_value(overlay, "pause_when_open", cJSON_CreateBool(current.pause_when_open));
@@ -544,6 +571,7 @@ const Settings &effective_settings() {
     classic.enemy_death_fade = false;
     classic.fix_spatial_panning = false;
     classic.item_descriptions = false;
+    classic.hands.enabled = false;
     return classic;
 }
 
@@ -660,6 +688,7 @@ void apply_control_settings() {
     auto_use_keys = e.auto_keys;
     host_set_enemy_turn({e.enemy_turn_auto ? EnemyTurnMode::Automatic : EnemyTurnMode::Fixed, e.enemy_turn,
                          stick_turn_reach(e.analog)});
+    hands_set_options(e.hands);   // before the bindings: the pad's in play depend on it
     host_set_bindings(bindings_resolve(e.bindings, pad_layout_of(e.pad_layout)));
     touch_button_haptics = e.touch_haptics;
     host_touch_set_options(e.touch);
@@ -695,6 +724,7 @@ void crash_write_settings(verdite::CrashWriter &out) {
                                                   [](const auto &list) { return list.has_value(); });
     out.line("changed bindings", changed_bindings);
     out.line("reload on death", s.reload_on_death);
+    out.line("quick slots", s.hands.enabled);
     out.line("aspect", s.aspect);
     out.line("resolution", s.resolution);
     out.line("antialiasing", s.antialiasing);

@@ -11,7 +11,7 @@
 #include <string_view>
 
 namespace kf {
-inline constexpr unsigned input_binding_capacity = 192;
+inline constexpr unsigned input_binding_capacity = 224;
 enum class Action : u8 {
     forward,
     backward,
@@ -34,6 +34,12 @@ enum class Action : u8 {
     quick_load,
     compare_language,
     full_map,   // no game meaning: for mods (kf.action_down)
+    // The quick slots' (kf/platform/hands.h): nothing while they are off.
+    weapon_swap,
+    spell_swap,
+    hotkey_next,
+    hotkey_previous,
+    hotkey_use,
     count
 };
 enum class InputDevice : u8 { keyboard, mouse, gamepad };

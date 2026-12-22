@@ -21,6 +21,7 @@
 #include <kf/lib/map.h>
 #include <kf/platform/automap.h>
 #include <kf/platform/coop.h>
+#include <kf/platform/hands.h>
 #include <kf/platform/host.h>
 #include <kf/platform/input.h>
 #include <kf/platform/saves.h>
@@ -252,6 +253,7 @@ bool load_coop_world() {
         game_state_start_new();
     else
         automap_reset();   // the coop world's map is not this game's
+    hands_reset();         // nor are its character's quick slots
     const auto character = enter.character.empty() ? save_system_coop_character() : enter.character;
     const auto world = enter.world.empty() ? save_system_coop_world() : enter.world;
     if (!save_system_coop_apply(character, world, enter.pack, enter.gold))

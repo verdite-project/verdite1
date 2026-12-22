@@ -64,6 +64,10 @@ std::span<const InputBinding> fixed_bindings();
 GroupBindings bindings_resolve(const GroupBindings &defaults, const GroupChanges &changes);
 // Both groups' controls in force for these changes over the layout's defaults.
 Bindings bindings_resolve(const BindingChanges &changes, PadLayout layout);
+// The controls in play with the quick slots on (kf/platform/hands.h): the pad's d-pad swaps and steps
+// and its Select uses the hotkey, the stick still walking. A button the player moved off its default,
+// or a slot action given a pad button of its own, stays as the player has it.
+Bindings bindings_with_hands(Bindings bindings);
 // Gives action exactly controls, taking each from any other changed list; returned tidy.
 GroupChanges bindings_set(const GroupBindings &defaults, GroupChanges changes, Action action,
                           const ActionControls &controls);

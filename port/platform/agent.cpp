@@ -1,6 +1,7 @@
 #include <kf/platform/agent.h>
 #include <kf/platform/coop.h>
 #include <kf/ext/ext.h>
+#include <kf/platform/hands.h>
 #include <kf/platform/host.h>
 #include <kf/platform/fuzz.h>
 #include <kf/platform/input.h>
@@ -111,6 +112,34 @@ std::string do_press(verdite::AgentArgs args) {
     press = {buttons, host_clock_ns() + static_cast<std::uint64_t>(hold) * ns_per_ms};
     verdite::crash_event("agent: press " + names + " " + std::to_string(hold) + " ms");
     return verdite::json_ok("press", ",\"button\":" + verdite::json_quote(names) + ",\"holdMs\":" + std::to_string(hold));
+}
+
+std::string hand_json(HandKind kind) {
+    const Hand &hand = hands_hand(kind);
+    std::string text = "{\"inUse\":" + std::to_string(hand.in_use) + ",\"slots\":[";
+    for (std::size_t slot = 0; slot < hand_slot_count(kind); ++slot) {
+        const HandValue value = hand.slots[slot];
+        const char *letter = value.holds == HandHolds::Item ? "i" : value.holds == HandHolds::Magic ? "m" : "";
+        const std::string id = value.holds == HandHolds::Nothing ? "" : std::to_string(value.id);
+        text += std::string(slot ? "," : "") + "\"" + letter + id + "\"";
+    }
+    return text + "]}";
+}
+
+// The quick slots: what they hold, or a press of one of their keys.
+std::string do_hands(verdite::AgentArgs args) {
+    constexpr std::array<std::pair<const char *, Action>, 5> keys = {{
+        {"weapon", Action::weapon_swap}, {"spell", Action::spell_swap}, {"next", Action::hotkey_next},
+        {"previous", Action::hotkey_previous}, {"use", Action::hotkey_use}}};
+    if (args.empty())
+        return verdite::json_ok("hands", std::string(",\"on\":") + (hands_enabled() ? "true" : "false") + ",\"weapon\":" +
+            hand_json(HandKind::Weapon) + ",\"spell\":" + hand_json(HandKind::Spell) + ",\"hotkey\":" + hand_json(HandKind::Hotkey));
+    for (const auto &[name, action] : keys)
+        if (args.size() == 1 && args[0] == name) {
+            host_press_actions(action_bit(action));
+            return verdite::json_ok("hands");
+        }
+    return verdite::json_error("hands [weapon|spell|next|previous|use]");
 }
 
 std::string do_release(verdite::AgentArgs) {
@@ -444,6 +473,7 @@ void agent_start() {
     verdite::agent_start(config, {
         {"state", "state - the player and phase as JSON", do_state},
         {"press", "press <button>[+<button>...] [holdMs=150] - hold game buttons for game-clock ms, replacing the last press: " + buttons, do_press},
+        {"hands", "hands [weapon|spell|next|previous|use] - the quick slots as JSON, or a press of one of their keys", do_hands},
         {"release", "release - let go of the pressed buttons", do_release},
         {"move", "move <cell_x> <cell_z> - put the player on a cell of this floor at the next update", do_move},
         {"actors", "actors - the awake actors on this floor and the player each goes after", do_actors},
