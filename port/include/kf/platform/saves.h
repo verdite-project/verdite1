@@ -63,6 +63,12 @@ inline constexpr std::size_t save_content_capacity = 1 << 17;
 SaveFileResult save_content_read(SaveSlot slot, std::vector<u8> &data);
 SaveFileResult save_content_write(SaveSlot slot, std::span<const u8> data);
 
+// The quick slots kept beside a slot (slot1.hands ...; port/ext/hands_rule.h's text). An empty text
+// removes the file. Every platform with a save directory.
+inline constexpr std::size_t save_hands_capacity = 512;
+SaveFileResult save_hands_read(SaveSlot slot, std::string &text);
+SaveFileResult save_hands_write(SaveSlot slot, std::string_view text);
+
 // The quick save's exact state, beside its card (quick.kf1state; kf/platform/save_state.h). Every
 // platform with a save directory.
 inline constexpr std::size_t save_state_capacity = 1 << 20;

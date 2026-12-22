@@ -24,6 +24,7 @@ struct ActionText {
     const char *pad_help;
 };
 constexpr const char *stick_help = "The left stick also does this when Controls is set to D-pad.";
+constexpr const char *hands_help = "With Quick slots on, in Gameplay.";
 constexpr auto action_texts = std::to_array<ActionText>({
     {"Walk forward", "", stick_help},
     {"Walk back", "", stick_help},
@@ -47,6 +48,11 @@ constexpr auto action_texts = std::to_array<ActionText>({
     {"Compare language", "Hold while reading to see the text in the other language.",
      "Hold while reading to see the text in the other language."},
     {"Full map", "For mods that add a map.", "For mods that add a map."},
+    {"Swap weapon", hands_help, "The d-pad's right in play, with Quick slots on."},
+    {"Swap spell", hands_help, "The d-pad's left in play, with Quick slots on."},
+    {"Next hotkey", hands_help, "The d-pad's down in play, with Quick slots on."},
+    {"Previous hotkey", hands_help, "The d-pad's up in play, with Quick slots on."},
+    {"Use hotkey", hands_help, "Select in play, with Quick slots on."},
 });
 static_assert(action_texts.size() == action_count);
 

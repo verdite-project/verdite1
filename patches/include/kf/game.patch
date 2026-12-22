@@ -136,7 +136,7 @@ index ffb14e82e4d75b3a6603c8ad30cc1885096a4d5e..986ebd381692837ed6b2d0e45dda483f
  extern void effect_rotate_scale_offset_y(SVECTOR *offset, VECTOR *output, s16 angle, s32 scale);
  extern void effect_spawn_ground_trail(u8 id, KfEffectRecord *parent_effect, s16 angle, s32 distance);
 diff --git a/include/kf/game/menu.h b/include/kf/game/menu.h
-index 4bf4cb599f0488e806de752cec1f4151d40e2b98..33d1d155141f39da1373bd31a002b7a87ec8fd91 100644
+index 4bf4cb599f0488e806de752cec1f4151d40e2b98..be9afb97e2cbf77388cf6ac1b22e8efc00cffadb 100644
 --- a/include/kf/game/menu.h
 +++ b/include/kf/game/menu.h
 @@ -8,6 +8,8 @@
@@ -263,6 +263,16 @@ index 4bf4cb599f0488e806de752cec1f4151d40e2b98..33d1d155141f39da1373bd31a002b7a8
  extern void menu_list_init(KfMenuList *list, KfMenuWindowKind window_kind, s32 title_row);
  extern KfMenuResult menu_list_confirm(
      const KfMenuList *list, KfMenuConfirmKind confirm_kind, KfMenuPreviewMode preview_mode,
+@@ -370,6 +413,9 @@ extern KfResourceLoadResult menu_load_texture(KfMenuTextureId texture_id);
+ extern void menu_release_item_model(void);
+ extern KfMenuResult menu_load_panel(void);
+ extern bool menu_magic_panel(void);
++// PC extension (quick slots): what the Use lists do with the item or spell chosen.
++extern void menu_consume_item(KfObjectId item);
++extern bool menu_cast_magic(KfEffectKind magic);
+ extern void menu_map_viewer(KfObjectId item_id);
+ extern void menu_equipment_root(void);
+ extern void menu_play_input_sound(KfMenuSoundCue cue);
 diff --git a/include/kf/game/menu_text.h b/include/kf/game/menu_text.h
 index 87ebaf4e17ad51009ffb9735cd87841961d6765f..93e70a1828e9b9eb84fed484fea648af30c35d49 100644
 --- a/include/kf/game/menu_text.h

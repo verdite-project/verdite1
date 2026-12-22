@@ -183,6 +183,7 @@ const std::vector<Page> &pages() {
         made.push_back({"gameplay", {"GAMEPLAY", "ゲーム"}, {
             {"gameplay.reload_on_death", {"ON DEATH", "しんだとき"},
              {{true, {"RELOAD", "ロード"}}, {false, {"RESTART", "はじめから"}}}, {}},
+            {"hands.enabled", {"QUICK SLOTS", "もちかえ"}, {}, {}},
             {"gameplay.enemy_hit_flash", {"HIT FLASH", "あたりのいろ"}, {}, {}},
             {"gameplay.enemy_death_fade", {"DEATH FADE", "てきのきえかた"}, {}, {}},
         }});

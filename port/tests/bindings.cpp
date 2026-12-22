@@ -40,7 +40,7 @@ struct NamedBinding {
     Action action;
 };
 // Today's bind_inputs by name: every key, mouse button, pad button, stick direction and trigger.
-constexpr std::array<NamedBinding, 38> shared_snapshot{{
+constexpr std::array<NamedBinding, 43> shared_snapshot{{
     {BindingGroup::keys, "W", Action::forward},
     {BindingGroup::keys, "Up", Action::forward},
     {BindingGroup::keys, "S", Action::backward},
@@ -66,6 +66,11 @@ constexpr std::array<NamedBinding, 38> shared_snapshot{{
     {BindingGroup::keys, "R", Action::compare_language},
     {BindingGroup::keys, "ACBack", Action::pause_or_back},
     {BindingGroup::keys, "M", Action::full_map},
+    {BindingGroup::keys, "1", Action::weapon_swap},
+    {BindingGroup::keys, "2", Action::spell_swap},
+    {BindingGroup::keys, "3", Action::hotkey_next},
+    {BindingGroup::keys, "4", Action::hotkey_previous},
+    {BindingGroup::keys, "E", Action::hotkey_use},
     {BindingGroup::keys, "MouseLeft", Action::attack},
     {BindingGroup::keys, "MouseRight", Action::magic},
     {BindingGroup::pad, "DpadUp", Action::forward},
@@ -125,12 +130,39 @@ std::vector<Bound> default_set(PadLayout layout) {
 }
 } // namespace
 
-TEST_CASE("the defaults and fixed controls are today's 46 bindings") {
+TEST_CASE("the quick slots take the pad's d-pad and Select in play") {
+    const Bindings plain = bindings_resolve({}, PadLayout::West);
+    const Bindings hands = bindings_with_hands(plain);
+    const auto on_pad = [](const Bindings &bindings, Action action) { return bindings.pad[at(action)]; };
+    CHECK(on_pad(hands, Action::weapon_swap) == list(BindingGroup::pad, "DpadRight"));
+    CHECK(on_pad(hands, Action::spell_swap) == list(BindingGroup::pad, "DpadLeft"));
+    CHECK(on_pad(hands, Action::hotkey_next) == list(BindingGroup::pad, "DpadDown"));
+    CHECK(on_pad(hands, Action::hotkey_previous) == list(BindingGroup::pad, "DpadUp"));
+    CHECK(on_pad(hands, Action::hotkey_use) == list(BindingGroup::pad, "Select"));
+    CHECK_FALSE(on_pad(hands, Action::turn_right).has(pad("DpadRight")));
+    CHECK_FALSE(on_pad(hands, Action::pause).has(pad("Select")));
+    CHECK(hands.keys == plain.keys);
+}
+
+TEST_CASE("the quick slots leave a pad button the player moved") {
+    BindingChanges changes;
+    changes.pad[at(Action::run)] = list(BindingGroup::pad, "DpadRight");
+    changes.pad[at(Action::spell_swap)] = list(BindingGroup::pad, "L3");
+    const Bindings mine = bindings_resolve(changes, PadLayout::West);
+    const Bindings hands = bindings_with_hands(mine);
+    CHECK(hands.pad[at(Action::run)] == mine.pad[at(Action::run)]);
+    CHECK(hands.pad[at(Action::weapon_swap)].count == 0);
+    CHECK(hands.pad[at(Action::spell_swap)] == list(BindingGroup::pad, "L3"));
+    CHECK(hands.pad[at(Action::turn_left)] == mine.pad[at(Action::turn_left)]);
+    CHECK(hands.pad[at(Action::hotkey_use)] == list(BindingGroup::pad, "Select"));
+}
+
+TEST_CASE("the defaults and fixed controls are today's 51 bindings") {
     const auto west = default_set(PadLayout::West);
-    CHECK(west.size() == 46);
+    CHECK(west.size() == 51);
     CHECK(west == expected_bindings(west_snapshot));
     const auto japanese = default_set(PadLayout::Japanese);
-    CHECK(japanese.size() == 46);
+    CHECK(japanese.size() == 51);
     CHECK(japanese == expected_bindings(japanese_snapshot));
 }
 

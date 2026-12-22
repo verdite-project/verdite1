@@ -19,7 +19,7 @@ constexpr InputBinding pad_axis(u32 code, Action action) {
     return {{InputDevice::gamepad, code}, action, false};
 }
 
-constexpr std::array<InputBinding, 23> key_defaults{
+constexpr std::array<InputBinding, 28> key_defaults{
     key(SDLK_W, Action::forward), key(SDLK_UP, Action::forward),
     key(SDLK_S, Action::backward), key(SDLK_DOWN, Action::backward),
     key(SDLK_A, Action::strafe_left), key(SDLK_D, Action::strafe_right),
@@ -31,7 +31,10 @@ constexpr std::array<InputBinding, 23> key_defaults{
     key(SDLK_P, Action::pause),
     key(SDLK_LSHIFT, Action::run), key(SDLK_RSHIFT, Action::run),
     key(SDLK_F2, Action::quick_save), key(SDLK_F4, Action::quick_load),
-    key(SDLK_R, Action::compare_language), key(SDLK_M, Action::full_map)};
+    key(SDLK_R, Action::compare_language), key(SDLK_M, Action::full_map),
+    key(SDLK_1, Action::weapon_swap), key(SDLK_2, Action::spell_swap),
+    key(SDLK_3, Action::hotkey_next), key(SDLK_4, Action::hotkey_previous),
+    key(SDLK_E, Action::hotkey_use)};
 constexpr std::array<InputBinding, 2> mouse_defaults{
     mouse_button(SDL_BUTTON_LEFT, Action::attack), mouse_button(SDL_BUTTON_RIGHT, Action::magic)};
 constexpr std::array<InputBinding, 9> pad_common{
@@ -72,6 +75,18 @@ constexpr std::array<InputBinding, 6> fixed{
     pad_axis(pad_axis_positive(SDL_GAMEPAD_AXIS_LEFTY), Action::backward)};
 // The fixed controls and both groups full still fit the input table.
 static_assert(fixed.size() + 2 * action_count * controls_per_action <= input_binding_capacity);
+
+// What the pad's d-pad and Select do in play with the quick slots on, in place of their defaults.
+struct HandsPadMove {
+    u32 button;
+    Action from, to;
+};
+constexpr std::array<HandsPadMove, 5> hands_pad_moves{{
+    {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, Action::turn_right, Action::weapon_swap},
+    {SDL_GAMEPAD_BUTTON_DPAD_LEFT, Action::turn_left, Action::spell_swap},
+    {SDL_GAMEPAD_BUTTON_DPAD_DOWN, Action::backward, Action::hotkey_next},
+    {SDL_GAMEPAD_BUTTON_DPAD_UP, Action::forward, Action::hotkey_previous},
+    {SDL_GAMEPAD_BUTTON_BACK, Action::pause, Action::hotkey_use}}};
 
 // Every control the changed lists of one group hold.
 struct ControlSet {
@@ -208,6 +223,23 @@ GroupBindings bindings_resolve(const GroupBindings &defaults, const GroupChanges
 Bindings bindings_resolve(const BindingChanges &changes, PadLayout layout) {
     return {bindings_resolve(default_bindings(BindingGroup::keys, layout), changes.keys),
             bindings_resolve(default_bindings(BindingGroup::pad, layout), changes.pad)};
+}
+
+Bindings bindings_with_hands(Bindings bindings) {
+    for (const HandsPadMove &move : hands_pad_moves) {
+        const Control control{InputDevice::gamepad, move.button};
+        ActionControls &from = bindings.pad[static_cast<std::size_t>(move.from)];
+        ActionControls &to = bindings.pad[static_cast<std::size_t>(move.to)];
+        if (to.count != 0 || !from.has(control))
+            continue;
+        ActionControls kept;
+        for (const auto held : from.controls())
+            if (held != control)
+                add(kept, held);
+        from = kept;
+        add(to, control);
+    }
+    return bindings;
 }
 
 GroupChanges bindings_tidy(const GroupBindings &defaults, GroupChanges changes) {

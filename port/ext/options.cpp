@@ -623,8 +623,29 @@ OptionSection gameplay_enemies() {
     }});
 }
 
+OptionSection gameplay_hands() {
+    HandsOptions &h = settings().hands;
+    const auto with_hands = [&h](OptionRow made) { return enabled_if(std::move(made), [&h] { return h.enabled; }); };
+    return classic_locked({"Quick slots", {
+        toggle("hands.enabled", "Quick slots",
+               "Swap weapons and spells and use items without opening the menu.", h.enabled, apply_control_settings),
+        with_hands(number("hands.scale", "HUD size", "", h.scale,
+                          {hands_scale_least, hands_scale_most, 0.1, "%.1fx"}, apply_control_settings)),
+        with_hands(choice("hands.corner", "HUD position", "", h.corner,
+                          {{HandsCorner::BottomLeft, "Bottom left"}, {HandsCorner::BottomRight, "Bottom right"},
+                           {HandsCorner::TopRight, "Top right"}, {HandsCorner::TopLeft, "Top left"}},
+                          apply_control_settings)),
+        with_hands(choice("hands.layout", "HUD layout", "", h.layout,
+                          {{HandsLayout::Cross, "Cross"}, {HandsLayout::Row, "Row"}}, apply_control_settings)),
+        with_hands(choice("hands.cards", "Card shape", "", h.cards,
+                          {{HandsCards::Tall, "Tall"}, {HandsCards::Square, "Square"}}, apply_control_settings)),
+        with_hands(toggle("hands.fade", "Fade", "The cards fade when you have not used them for a while.", h.fade,
+                          apply_control_settings)),
+    }});
+}
+
 OptionPage gameplay_page() {
-    return {"Gameplay", {gameplay_classic(), gameplay_world(), gameplay_enemies()}};
+    return {"Gameplay", {gameplay_classic(), gameplay_world(), gameplay_enemies(), gameplay_hands()}};
 }
 
 // ---- Language ----

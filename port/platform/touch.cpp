@@ -1,6 +1,7 @@
 #include <kf/platform/touch.h>
 
 #include <kf/platform/controls.h>
+#include <kf/platform/hands.h>
 #include <kf/platform/input.h>
 #include <kf/platform/menu_pointer.h>
 #include <verdite/touch.h>
@@ -71,6 +72,12 @@ constexpr Kf1Control map_button = {TouchKind::Button, TouchShape::Button, "Map",
 
 bool shown_only_for_mods(Action action) { return action == Action::run || action == Action::full_map; }
 
+// The quick slots' (kf/platform/hands.h), left of Magic; there while they are on.
+bool shown_only_with_hands(Action action) {
+    return action == Action::weapon_swap || action == Action::spell_swap || action == Action::hotkey_next ||
+           action == Action::hotkey_use;
+}
+
 // The first row that holds a point wins: buttons before the stick and the look area.
 constexpr auto walking_controls = std::to_array<Kf1Control>({
 #ifdef KF_IOS
@@ -84,6 +91,10 @@ constexpr auto walking_controls = std::to_array<Kf1Control>({
     {TouchKind::Button, TouchShape::Gear, nullptr, no_action, TouchCommand::Settings, Edge::Right, 0.08f, 0.29f, 0.06f, {}},
     run_button,
     map_button,
+    {TouchKind::Button, TouchShape::Button, "Weapon", Action::weapon_swap, TouchCommand::None, Edge::Right, 0.67f, 0.77f, 0.055f, {}},
+    {TouchKind::Button, TouchShape::Button, "Spell", Action::spell_swap, TouchCommand::None, Edge::Right, 0.81f, 0.77f, 0.055f, {}},
+    {TouchKind::Button, TouchShape::Button, "Use", Action::hotkey_use, TouchCommand::None, Edge::Right, 0.67f, 0.91f, 0.055f, {}},
+    {TouchKind::Button, TouchShape::Button, "Next", Action::hotkey_next, TouchCommand::None, Edge::Right, 0.81f, 0.91f, 0.055f, {}},
     {TouchKind::Stick, TouchShape::Stick, nullptr, no_action, TouchCommand::None, Edge::Left, 0.32f, 0.68f, 0.13f, {0, 0, 0.45f, 1}},
     {TouchKind::Drag, TouchShape::Button, nullptr, no_action, TouchCommand::None, Edge::Left, 0, 0, 0, {0.45f, 0, 0.55f, 1}},
 });
@@ -128,6 +139,7 @@ struct TouchScreen {
     Layout layout = Layout::None;
     SafeArea area;
     bool classic = false;
+    bool hands = false;        // the quick slots' buttons are laid out
     u32 actions_mods_read = 0;              // controls.h bits
     u32 actions_laid_out = 0;
     float size_laid_out = 1;
@@ -203,19 +215,22 @@ verdite::TouchArea zone_of(const Kf1Control &control, const SafeArea &area) {
 }
 
 void lay_out(Layout layout, const SafeArea &area) {
-    if (layout == screen.layout && area == screen.area && classic_mode == screen.classic &&
+    if (layout == screen.layout && area == screen.area && classic_mode == screen.classic && hands_enabled() == screen.hands &&
         screen.actions_mods_read == screen.actions_laid_out && screen.size_laid_out == screen.options.control_size)
         return;
     screen.size_laid_out = screen.options.control_size;
     screen.layout = layout;
     screen.area = area;
     screen.classic = classic_mode;
+    screen.hands = hands_enabled();
     screen.actions_laid_out = screen.actions_mods_read;
     screen.rows.clear();
     std::vector<verdite::TouchControl> controls;
     for (const Kf1Control &control : layout_controls(layout)) {
         if (control.action == Action::full_map && classic_mode)
             continue;   // no map in Classic mode
+        if (shown_only_with_hands(control.action) && !hands_enabled())
+            continue;
         if (shown_only_for_mods(control.action) && !(screen.actions_mods_read & action_bit(control.action)))
             continue;
         controls.push_back({static_cast<std::uint32_t>(screen.rows.size()), control.kind, zone_of(control, area),

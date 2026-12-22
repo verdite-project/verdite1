@@ -14,6 +14,7 @@
 #include <kf/platform/update_phase.h>
 #include <kf/platform/controls.h>
 #include <kf/platform/bindings.h>
+#include <kf/platform/hands.h>
 #include <kf/game/system.h>
 #include <kf/platform/agent.h>
 #include <kf/platform/fuzz.h>
@@ -70,6 +71,7 @@ struct HostState {
     bool focused, mouse_captured, resume_mouse_capture;
     bool paused, overlay_was_open, cursor_released, recapture_mouse;
     u32 quick_pressed;
+    u32 hand_pressed;          // the quick slots' keys, until the player's update takes them
     u32 test_held;      // KF_TEST_INPUT's actions at the last read
     ActionOverrides overrides;   // the mods' holds and blocks
     bool no_look_lead;           // a mod eases the view, so the picture does not lead the mouse
@@ -77,7 +79,8 @@ struct HostState {
     u32 mod_held_read;           // the mods' holds at the last read, for their new holds
     bool opening_load_pressed;
     bool backing_out;   // a dead coop player's menu: Back pressed on every other read
-    Bindings bindings;         // the player's, as last applied
+    Bindings player_bindings;
+    Bindings bindings;         // as last applied: the player's, or in play with the quick slots' pad
     bool bindings_applied;
     struct FrameLight {
         float x, y, z, radius, r, g, b, flicker;
@@ -118,7 +121,10 @@ static void platform_yield(Uint64 nanoseconds) {
 #endif
 }
 
-void host_set_bindings(const Bindings &bindings) {
+// The player's bindings, or in play those with the quick slots' pad controls, into the input table.
+static void apply_bindings() {
+    const bool hands = hands_enabled() && host.input_context == InputContext::Gameplay;
+    const Bindings bindings = hands ? bindings_with_hands(host.player_bindings) : host.player_bindings;
     if (host.bindings_applied && bindings == host.bindings)
         return;
     // bindings.cpp asserts that the fixed controls and both full groups fit.
@@ -138,6 +144,11 @@ void host_set_bindings(const Bindings &bindings) {
     }
     host.bindings = bindings;
     host.bindings_applied = true;
+}
+
+void host_set_bindings(const Bindings &bindings) {
+    host.player_bindings = bindings;
+    apply_bindings();
 }
 
 static void bind_inputs() {
@@ -719,7 +730,8 @@ void host_wait_update(UpdatePacer &pacer) {
 
 // KF_TEST_INPUT="poll:action:polls,...": holds an action from a given
 // host_read_buttons call for a number of calls, for automated menu tests.
-// Actions: up, down, left, right, confirm, back, inventory, run, map (full_map).
+// Actions: up, down, left, right, confirm, back, inventory, run, map (full_map),
+// weapon, spell, next, previous, use (the quick slots').
 static u32 test_input_actions() {
     struct Step { int start, length; Action action; };
     static std::vector<Step> steps;
@@ -730,7 +742,9 @@ static u32 test_input_actions() {
         const struct { const char *name; Action action; } names[] = {
             {"up", Action::forward}, {"down", Action::backward}, {"left", Action::turn_left},
             {"right", Action::turn_right}, {"confirm", Action::confirm}, {"back", Action::back},
-            {"inventory", Action::inventory}, {"run", Action::run}, {"map", Action::full_map}};
+            {"inventory", Action::inventory}, {"run", Action::run}, {"map", Action::full_map},
+            {"weapon", Action::weapon_swap}, {"spell", Action::spell_swap}, {"next", Action::hotkey_next},
+            {"previous", Action::hotkey_previous}, {"use", Action::hotkey_use}};
         while (script && *script) {
             int start = 0, length = 0;
             char name[16] = {};
@@ -771,6 +785,12 @@ void host_press_actions(u32 actions) { host.mod_pressed |= actions; }
 
 u32 host_action_overrides_blocked() { return host.overrides.blocked; }
 
+// The quick slots' keys (kf/platform/hands.h), taken by the player's update.
+static u32 hand_actions() {
+    return action_bit(Action::weapon_swap) | action_bit(Action::spell_swap) | action_bit(Action::hotkey_next)
+        | action_bit(Action::hotkey_previous) | action_bit(Action::hotkey_use);
+}
+
 u32 host_read_buttons() {
     fuzz_frame_reached();
     host_poll();
@@ -787,6 +807,8 @@ u32 host_read_buttons() {
     // Quick save/load only act in gameplay; presses in menus or scenes are dropped.
     if (host.input_context == InputContext::Gameplay)
         host.quick_pressed |= pressed & (action_bit(Action::quick_save) | action_bit(Action::quick_load));
+    if (host.input_context == InputContext::Gameplay)
+        host.hand_pressed |= pressed & hand_actions();
     if (host.input_context == InputContext::Opening || title_is_open())
         host.opening_load_pressed |= (pressed & action_bit(Action::quick_load)) != 0;
     host.input.pending.pressed = host.input.pending.released = 0;
@@ -835,6 +857,8 @@ void host_between_updates() {
 }
 
 bool host_allows_power_off() { return fuzz_allows_power_off(); }
+
+u32 host_take_hand_presses() { return std::exchange(host.hand_pressed, 0); }
 
 QuickRequest host_take_quick_request() {
     if (const auto request = fuzz_quick_request(); request != QuickRequest::None)
@@ -913,6 +937,8 @@ InputContext host_set_input_context(InputContext context) {
     if (context == InputContext::Opening)
         host.resume_mouse_capture = false;
     host.input_context = context;
+    if (host.bindings_applied)
+        apply_bindings();   // the quick slots' pad controls are for play alone
     if (previous == InputContext::Menu && context != InputContext::Menu)
         host_menu_pointer_gone();
     refresh_left_stick_buttons();

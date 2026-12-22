@@ -2511,7 +2511,7 @@ index 1477de2e4583d114e5e02fb014b8e8263bb7510b..8dff6cfd6f2aefb87842facb428dec3e
  
              default:
 diff --git a/src/game/menu.cpp b/src/game/menu.cpp
-index 83256941282fdd1dc642e4b8e037623bb5a7fd6c..462eaeb39e52a931f610f45749b3de26567d14a0 100644
+index 83256941282fdd1dc642e4b8e037623bb5a7fd6c..811a672c9be64cf9eb86dd18aad7ae1fd7e794fb 100644
 --- a/src/game/menu.cpp
 +++ b/src/game/menu.cpp
 @@ -1,8 +1,12 @@
@@ -2622,7 +2622,7 @@ index 83256941282fdd1dc642e4b8e037623bb5a7fd6c..462eaeb39e52a931f610f45749b3de26
          menu_present_frame();
      }
  }
-@@ -137,6 +159,17 @@ enum {
+@@ -137,6 +159,47 @@ enum {
      DRAGON_KING_GRASS_FRUIT_HP_RECOVERY = 300
  };
  
@@ -2637,10 +2637,40 @@ index 83256941282fdd1dc642e4b8e037623bb5a7fd6c..462eaeb39e52a931f610f45749b3de26
 +    return state;
 +}
 +
++// PC extension (quick slots): the end of menu_use_item_panel, for a hotkey as well.
++void menu_consume_item(KfObjectId item)
++{
++    if (item >= KF_ITEM_VERDITE && item < KF_ITEM_LIGHT_RING) {
++        item_stock[kf_enum_encode<u8>(KF_ITEM_STOCK_PLAYER)][static_cast<u8>(item)]--;
++        if (item == KF_ITEM_MEDICINAL_HERB) {
++            player_state.vitals.current_hp += MEDICINAL_HERB_HP_RECOVERY;
++        } else if (item == KF_ITEM_ANTIDOTE_HERB) {
++            player_state.vitals.current_hp += ANTIDOTE_HERB_HP_RECOVERY;
++            player_state.status_effect_flags &= KF_PLAYER_STATUS_CURSE
++                | KF_PLAYER_STATUS_DARKNESS | KF_PLAYER_STATUS_SLOWED;
++        } else if (item == KF_ITEM_RECOVERY_MEDICINE) {
++            player_state.vitals.current_hp += RECOVERY_MEDICINE_HP_RECOVERY;
++            player_state.status_effect_flags &= KF_PLAYER_STATUS_CURSE
++                | KF_PLAYER_STATUS_DARKNESS;
++        } else if (item == KF_ITEM_DRAGON_KING_GRASS_LEAF) {
++            player_state.vitals.current_hp += DRAGON_KING_GRASS_LEAF_HP_RECOVERY;
++            player_state.status_effect_flags = KF_PLAYER_STATUS_NONE;
++        } else if (item == KF_ITEM_DRAGON_KING_GRASS_FRUIT) {
++            player_state.vitals.current_hp += DRAGON_KING_GRASS_FRUIT_HP_RECOVERY;
++            player_state.status_effect_flags = KF_PLAYER_STATUS_NONE;
++            player_state.vitals.current_mp = player_state.vitals.maximum_mp;
++        }
++        if (player_state.vitals.current_hp > player_state.vitals.maximum_hp)
++            player_state.vitals.current_hp = player_state.vitals.maximum_hp;
++        if (player_state.vitals.current_mp > player_state.vitals.maximum_mp)
++            player_state.vitals.current_mp = player_state.vitals.maximum_mp;
++    }
++}
++
  static std::optional<KfObjectId> menu_use_item_panel(void)
  {
      KfMenuList ctx;
-@@ -179,6 +212,21 @@ static std::optional<KfObjectId> menu_use_item_panel(void)
+@@ -179,6 +242,21 @@ static std::optional<KfObjectId> menu_use_item_panel(void)
              found++;
          }
      }
@@ -2662,7 +2692,7 @@ index 83256941282fdd1dc642e4b8e037623bb5a7fd6c..462eaeb39e52a931f610f45749b3de26
      ctx.entry_count = found;
      ctx.entries = std::span<const KfObjectId>(item_ids).first(found);
      ctx.quantities = quantities;
-@@ -221,7 +269,16 @@ static std::optional<KfObjectId> menu_use_item_panel(void)
+@@ -221,7 +299,16 @@ static std::optional<KfObjectId> menu_use_item_panel(void)
                  return std::nullopt;
          } else if (kf::button_pressed(input, prev, kf::Button::Confirm)) {
              menu_play_input_sound(MENU_SOUND_CONFIRM);
@@ -2680,6 +2710,39 @@ index 83256941282fdd1dc642e4b8e037623bb5a7fd6c..462eaeb39e52a931f610f45749b3de26
                  menu_release_item_model();
                  menu_map_viewer(item_ids[ctx.selected_index]);
                  menu_play_input_sound(MENU_SOUND_CANCEL_OR_ERROR);
+@@ -243,30 +330,7 @@ static std::optional<KfObjectId> menu_use_item_panel(void)
+     }
+ 
+     menu_release_item_model();
+-    if (selection && *selection >= KF_ITEM_VERDITE && *selection < KF_ITEM_LIGHT_RING) {
+-        player_stock[static_cast<u8>(*selection)]--;
+-        if (*selection == KF_ITEM_MEDICINAL_HERB) {
+-            player_state.vitals.current_hp += MEDICINAL_HERB_HP_RECOVERY;
+-        } else if (*selection == KF_ITEM_ANTIDOTE_HERB) {
+-            player_state.vitals.current_hp += ANTIDOTE_HERB_HP_RECOVERY;
+-            player_state.status_effect_flags &= KF_PLAYER_STATUS_CURSE
+-                | KF_PLAYER_STATUS_DARKNESS | KF_PLAYER_STATUS_SLOWED;
+-        } else if (*selection == KF_ITEM_RECOVERY_MEDICINE) {
+-            player_state.vitals.current_hp += RECOVERY_MEDICINE_HP_RECOVERY;
+-            player_state.status_effect_flags &= KF_PLAYER_STATUS_CURSE
+-                | KF_PLAYER_STATUS_DARKNESS;
+-        } else if (*selection == KF_ITEM_DRAGON_KING_GRASS_LEAF) {
+-            player_state.vitals.current_hp += DRAGON_KING_GRASS_LEAF_HP_RECOVERY;
+-            player_state.status_effect_flags = KF_PLAYER_STATUS_NONE;
+-        } else if (*selection == KF_ITEM_DRAGON_KING_GRASS_FRUIT) {
+-            player_state.vitals.current_hp += DRAGON_KING_GRASS_FRUIT_HP_RECOVERY;
+-            player_state.status_effect_flags = KF_PLAYER_STATUS_NONE;
+-            player_state.vitals.current_mp = player_state.vitals.maximum_mp;
+-        }
+-        if (player_state.vitals.current_hp > player_state.vitals.maximum_hp)
+-            player_state.vitals.current_hp = player_state.vitals.maximum_hp;
+-        if (player_state.vitals.current_mp > player_state.vitals.maximum_mp)
+-            player_state.vitals.current_mp = player_state.vitals.maximum_mp;
+-    }
++    if (selection)
++        menu_consume_item(*selection);
+     return selection;
+ }
 diff --git a/src/game/menu_enter_mode.cpp b/src/game/menu_enter_mode.cpp
 index 28e999d5981c92f4abd18339b757abc90913a319..30701df9a883ae6652c099a3295783f29c255225 100644
 --- a/src/game/menu_enter_mode.cpp
@@ -2745,7 +2808,7 @@ index 680461c8c75e2cbe1bba56a16b1e45603d741cfd..1055a1c3ded72e3cbd21e61c855fd223
          return false;
      }
 diff --git a/src/game/menu_panels.cpp b/src/game/menu_panels.cpp
-index eaedf30d9e3117e375f8bee3bcd40797bca15708..0d461739855cd7ea197b8babd7a11b38c68273ea 100644
+index eaedf30d9e3117e375f8bee3bcd40797bca15708..06aec0f1fb0e5aaef37191a5d66de2a00d92b104 100644
 --- a/src/game/menu_panels.cpp
 +++ b/src/game/menu_panels.cpp
 @@ -3,6 +3,7 @@
@@ -2756,7 +2819,60 @@ index eaedf30d9e3117e375f8bee3bcd40797bca15708..0d461739855cd7ea197b8babd7a11b38
  
  #include <array>
  
-@@ -182,6 +183,10 @@ void menu_equipment_root(void)
+@@ -13,6 +14,28 @@ enum {
+     BLESS_HP_RECOVERY_MAGIC_MULTIPLIER = 3
+ };
+ 
++// PC extension (quick slots): the end of menu_magic_panel, for a hotkey as well. False: too little MP.
++bool menu_cast_magic(KfEffectKind magic)
++{
++    if (player_state.vitals.current_mp < effect_state.magic.entries[kf_enum_encode<s32>(magic)].mp_cost)
++        return false;
++    player_state.vitals.current_mp -= effect_state.magic.entries[kf_enum_encode<s32>(magic)].mp_cost;
++    if (magic == KF_MAGIC_HEALING) {
++        player_state.vitals.current_hp += player_state.magic;
++    } else if (magic == KF_MAGIC_DISPOISON) {
++        player_state.status_effect_flags &= KF_PLAYER_STATUS_CURSE | KF_PLAYER_STATUS_DARKNESS;
++    } else if (magic == KF_MAGIC_RESIST_FIRE) {
++        player_state.status_effect_flags |= KF_PLAYER_STATUS_FIRE_DEFENSE_BOOST;
++        player_apply_fire_defense_boost();
++    } else if (magic == KF_MAGIC_BLESS) {
++        player_state.status_effect_flags &= KF_PLAYER_STATUS_POISON | KF_PLAYER_STATUS_SLOWED;
++        player_state.vitals.current_hp += player_state.magic * BLESS_HP_RECOVERY_MAGIC_MULTIPLIER;
++    }
++    if (player_state.vitals.current_hp > player_state.vitals.maximum_hp)
++        player_state.vitals.current_hp = player_state.vitals.maximum_hp;
++    return true;
++}
++
+ bool menu_magic_panel(void)
+ {
+     KfMenuList ctx;
+@@ -90,22 +113,7 @@ bool menu_magic_panel(void)
+     }
+ 
+     if (result != KF_MENU_RESULT_CANCELLED) {
+-        if (player_state.vitals.current_mp < effect_state.magic.entries[kf_enum_encode<s32>(selection)].mp_cost)
+-            return result == KF_MENU_RESULT_ACCEPTED;
+-        player_state.vitals.current_mp -= effect_state.magic.entries[kf_enum_encode<s32>(selection)].mp_cost;
+-        if (selection == KF_MAGIC_HEALING) {
+-            player_state.vitals.current_hp += player_state.magic;
+-        } else if (selection == KF_MAGIC_DISPOISON) {
+-            player_state.status_effect_flags &= KF_PLAYER_STATUS_CURSE | KF_PLAYER_STATUS_DARKNESS;
+-        } else if (selection == KF_MAGIC_RESIST_FIRE) {
+-            player_state.status_effect_flags |= KF_PLAYER_STATUS_FIRE_DEFENSE_BOOST;
+-            player_apply_fire_defense_boost();
+-        } else if (selection == KF_MAGIC_BLESS) {
+-            player_state.status_effect_flags &= KF_PLAYER_STATUS_POISON | KF_PLAYER_STATUS_SLOWED;
+-            player_state.vitals.current_hp += player_state.magic * BLESS_HP_RECOVERY_MAGIC_MULTIPLIER;
+-        }
+-        if (player_state.vitals.current_hp > player_state.vitals.maximum_hp)
+-            player_state.vitals.current_hp = player_state.vitals.maximum_hp;
++        menu_cast_magic(selection);
+     }
+     return result == KF_MENU_RESULT_ACCEPTED;
+ }
+@@ -182,6 +190,10 @@ void menu_equipment_root(void)
          } else if (kf::button_pressed(input, prev, kf::Button::Back)) {
              menu_play_input_sound(MENU_SOUND_CANCEL_OR_ERROR);
              result = KF_MENU_RESULT_CANCELLED;
@@ -2768,10 +2884,10 @@ index eaedf30d9e3117e375f8bee3bcd40797bca15708..0d461739855cd7ea197b8babd7a11b38
          menu_draw_equipment_names();
          menu_draw_window(KF_MENU_WINDOW_EQUIPMENT, KF_MENU_EQUIPMENT_ROW_COUNT, cursor, confirm);
 diff --git a/src/game/menu_runtime.cpp b/src/game/menu_runtime.cpp
-index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd4f81148b 100644
+index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..031f43e46d61d62c1906ff9dbc6ffb8ecf99ba49 100644
 --- a/src/game/menu_runtime.cpp
 +++ b/src/game/menu_runtime.cpp
-@@ -4,11 +4,21 @@
+@@ -4,11 +4,22 @@
  #include <kf/game/menu.h>
  #include <kf/game/menu_glyphs.h>
  #include <kf/game/menu_text.h>
@@ -2783,17 +2899,19 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
 +#include <kf/platform/coop.h>
 +#include <kf/platform/extra_items.h>
  #include <kf/platform/input.h>
+-
 +#include <kf/platform/menu_pointer.h>
 +#include <kf/platform/mod_events.h>
 +#include <kf/platform/automap.h>
 +#include <kf/platform/messages.h>
 +#include <kf/platform/settings_page.h>
- 
++#include <kf/platform/hands.h>
++
 +#include <algorithm>
  #include <array>
  #include <cstdio>
  #include <cstdlib>
-@@ -16,8 +26,12 @@
+@@ -16,8 +27,12 @@
  #include <optional>
  #include <string>
  #include <utility>
@@ -2806,7 +2924,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
  struct MenuImage {
      std::string path;
      std::array<kf::ByteBuffer, 2> versions;
-@@ -94,12 +108,40 @@ static void menu_submit_template(kf::DrawFace face, s32 depth)
+@@ -94,12 +109,40 @@ static void menu_submit_template(kf::DrawFace face, s32 depth)
      kf::host_enqueue_face(face);
  }
  
@@ -2847,7 +2965,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
  }
  
  static void menu_draw_backdrop_tile(s32 x, s32 y, bool flip_x, bool flip_y)
-@@ -156,8 +198,8 @@ void menu_status_panel(void)
+@@ -156,8 +199,8 @@ void menu_status_panel(void)
  void menu_drop_item_panel(void)
  {
      KfMenuList ctx;
@@ -2858,7 +2976,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
      s32 found;
      s32 item_id;
      KfMenuConfirmState confirm = KF_MENU_CONFIRM_IDLE;
-@@ -171,11 +213,16 @@ void menu_drop_item_panel(void)
+@@ -171,11 +214,16 @@ void menu_drop_item_panel(void)
      found = 0;
      item_id = 0;
      auto &player_stock = item_stock[kf_enum_encode<u8>(KF_ITEM_STOCK_PLAYER)];
@@ -2876,7 +2994,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
              if (quantities[found] != 0) {
                  item_ids[found] = kf_enum_decode<KfObjectId>(item_id);
                  found++;
-@@ -266,6 +313,9 @@ KfMenuAction menu_system_panel(void)
+@@ -266,6 +314,9 @@ KfMenuAction menu_system_panel(void)
          case KF_MENU_SYSTEM_ACTION_QUIT:
              result = menu_two_option_prompt(
                  KF_MENU_WINDOW_SYSTEM, KF_MENU_SYSTEM_ROW_COUNT, cursor, {});
@@ -2886,7 +3004,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
              if (result == KF_MENU_RESULT_ACCEPTED) {
                  menu_load_texture(MENU_TEXTURE_POWER_OFF);
                  audio_stop_sequence_fade();
-@@ -313,6 +363,10 @@ KfMenuAction menu_system_panel(void)
+@@ -313,6 +364,10 @@ KfMenuAction menu_system_panel(void)
          } else if (kf::button_pressed(input, prev, kf::Button::Back)) {
              menu_play_input_sound(MENU_SOUND_CANCEL_OR_ERROR);
              result = KF_MENU_RESULT_CANCELLED;
@@ -2897,7 +3015,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
          }
  
          menu_frame_begin();
-@@ -415,6 +469,10 @@ KfMenuResult menu_save_panel(void)
+@@ -415,6 +470,10 @@ KfMenuResult menu_save_panel(void)
          } else if (kf::button_pressed(input, prev, kf::Button::Back)) {
              menu_play_input_sound(MENU_SOUND_CANCEL_OR_ERROR);
              result = KF_MENU_RESULT_CANCELLED;
@@ -2908,7 +3026,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
          }
  
          menu_frame_begin();
-@@ -425,6 +483,40 @@ KfMenuResult menu_save_panel(void)
+@@ -425,6 +484,40 @@ KfMenuResult menu_save_panel(void)
      return result;
  }
  
@@ -2949,7 +3067,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
  KfMenuResult menu_load_panel(void)
  {
      std::array<KfSaveSlotSummary, KF_SAVE_SLOT_COUNT> summaries;
-@@ -460,6 +552,9 @@ KfMenuResult menu_load_panel(void)
+@@ -460,6 +553,9 @@ KfMenuResult menu_load_panel(void)
  
          if (confirm == KF_MENU_CONFIRM_REQUESTED && cursor != KF_MENU_LOAD_RETURN_ROW) {
              result = menu_two_option_prompt(KF_MENU_WINDOW_LOAD, KF_MENU_LOAD_ROW_COUNT, cursor, summaries);
@@ -2959,7 +3077,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
              if (result == KF_MENU_RESULT_CANCELLED) {
                  result = KF_MENU_RESULT_PENDING;
              } else {
-@@ -518,6 +613,10 @@ KfMenuResult menu_load_panel(void)
+@@ -518,6 +614,10 @@ KfMenuResult menu_load_panel(void)
          } else if (kf::button_pressed(input, prev, kf::Button::Back)) {
              menu_play_input_sound(MENU_SOUND_CANCEL_OR_ERROR);
              result = KF_MENU_RESULT_CANCELLED;
@@ -2970,7 +3088,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
          }
  
          menu_frame_begin();
-@@ -630,11 +729,21 @@ void menu_config_panel(void)
+@@ -630,11 +730,21 @@ void menu_config_panel(void)
          } else if (kf::button_pressed(input, prev, kf::Button::Back)) {
              menu_play_input_sound(MENU_SOUND_CANCEL_OR_ERROR);
              result = KF_MENU_RESULT_CANCELLED;
@@ -2993,7 +3111,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
              menu_draw_string(&menu_resources().assets.glyph_atlas, &message);
          }
          menu_present_frame();
-@@ -1173,6 +1282,237 @@ enum {
+@@ -1173,6 +1283,237 @@ enum {
      MENU_INVENTORY_QUANTITY_VALUE_X = 279
  };
  
@@ -3231,7 +3349,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
  void menu_item_model_preview(KfObjectId item_id)
  {
      MenuGlyphString text;
-@@ -1180,10 +1520,15 @@ void menu_item_model_preview(KfObjectId item_id)
+@@ -1180,10 +1521,15 @@ void menu_item_model_preview(KfObjectId item_id)
      MATRIX light_source;
      MATRIX light_result;
  
@@ -3250,7 +3368,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
          menu_item_preview_rotation.vy =
              (menu_item_preview_rotation.vy + MENU_ITEM_PREVIEW_YAW_STEP)
              & KF_ANGLE_WRAP_MASK;
-@@ -1195,8 +1540,9 @@ void menu_item_model_preview(KfObjectId item_id)
+@@ -1195,8 +1541,9 @@ void menu_item_model_preview(KfObjectId item_id)
  
          text.position.x = MENU_ITEM_NAME_X;
          text.position.y = MENU_ITEM_PREVIEW_NAME_Y;
@@ -3262,7 +3380,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
  
          text.position.x = MENU_INVENTORY_QUANTITY_LABEL_X;
          text.glyphs.codes[0] = menu_glyphs::quantity[0];
-@@ -1206,7 +1552,10 @@ void menu_item_model_preview(KfObjectId item_id)
+@@ -1206,7 +1553,10 @@ void menu_item_model_preview(KfObjectId item_id)
          menu_draw_string(&menu_resources().assets.glyph_atlas, &text);
  
          text.position.x = MENU_INVENTORY_QUANTITY_VALUE_X;
@@ -3274,7 +3392,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
          menu_draw_number(&menu_resources().assets.number_atlas, &text);
      }
  }
-@@ -1241,9 +1590,13 @@ void menu_draw_item_detail(KfObjectId item_id, KfItemStockBank shop_bank, KfTrad
+@@ -1241,9 +1591,13 @@ void menu_draw_item_detail(KfObjectId item_id, KfItemStockBank shop_bank, KfTrad
          return;
      }
  
@@ -3291,7 +3409,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
      menu_item_preview_rotation.vy =
          (menu_item_preview_rotation.vy + MENU_ITEM_PREVIEW_YAW_STEP)
          & KF_ANGLE_WRAP_MASK;
-@@ -1255,8 +1608,9 @@ void menu_draw_item_detail(KfObjectId item_id, KfItemStockBank shop_bank, KfTrad
+@@ -1255,8 +1609,9 @@ void menu_draw_item_detail(KfObjectId item_id, KfItemStockBank shop_bank, KfTrad
  
      text.position.x = MENU_ITEM_NAME_X;
      text.position.y = MENU_ITEM_PREVIEW_NAME_Y;
@@ -3303,7 +3421,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
  
      text.position.x = MENU_ITEM_DETAIL_PRICE_X;
      text.position.y += MENU_ITEM_PREVIEW_LINE_HEIGHT;
-@@ -1480,6 +1834,10 @@ static KfMenuResult menu_list_confirm_impl(
+@@ -1480,6 +1835,10 @@ static KfMenuResult menu_list_confirm_impl(
          } else if (kf::button_pressed(input, prev, kf::Button::Back)) {
              menu_play_input_sound(MENU_SOUND_CANCEL_OR_ERROR);
              result = KF_MENU_RESULT_CANCELLED;
@@ -3314,7 +3432,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
          }
          draw_preview();
          menu_list_render(list);
-@@ -1546,6 +1904,10 @@ KfMenuResult menu_two_option_prompt(
+@@ -1546,6 +1905,10 @@ KfMenuResult menu_two_option_prompt(
          } else if (kf::button_pressed(input, prev, kf::Button::Back)) {
              menu_play_input_sound(MENU_SOUND_CANCEL_OR_ERROR);
              result = KF_MENU_RESULT_CANCELLED;
@@ -3325,7 +3443,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
          }
  
          menu_frame_begin();
-@@ -1556,12 +1918,22 @@ KfMenuResult menu_two_option_prompt(
+@@ -1556,12 +1919,22 @@ KfMenuResult menu_two_option_prompt(
      }
  }
  
@@ -3348,7 +3466,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
      if (layout->title.position.x != 0) {
          menu_blit_sprite_translucent(
              &menu_resources().assets.row_background, &layout->title.position);
-@@ -1570,7 +1942,9 @@ void menu_draw_window(KfMenuWindowKind window_kind, s32 row_count, s32 highlight
+@@ -1570,7 +1943,9 @@ void menu_draw_window(KfMenuWindowKind window_kind, s32 row_count, s32 highlight
      if (row_count > 0) {
          row = 0;
          do {
@@ -3359,7 +3477,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
                  menu_blit_sprite_translucent(&menu_resources().assets.row_confirmed_background,
                      &layout->rows[row].position);
              } else {
-@@ -1587,6 +1961,18 @@ void menu_draw_window(KfMenuWindowKind window_kind, s32 row_count, s32 highlight
+@@ -1587,6 +1962,18 @@ void menu_draw_window(KfMenuWindowKind window_kind, s32 row_count, s32 highlight
                  text.position.x = CONFIG_OPTION_ON_X;
                  text.glyphs = menu_label(MenuLabel::LanguageName);
                  menu_draw_string(&menu_resources().assets.glyph_atlas, &text);
@@ -3378,7 +3496,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
              } else {
                  menu_draw_string(&menu_resources().assets.glyph_atlas, &layout->rows[row]);
              }
-@@ -1622,6 +2008,7 @@ void menu_list_render(const KfMenuList *list)
+@@ -1622,6 +2009,7 @@ void menu_list_render(const KfMenuList *list)
      u32 tens;
      u32 ones;
  
@@ -3386,7 +3504,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
      const MenuGlyphString title{list->title_position,
          menu_resources().windows[kf_enum_encode<s32>(list->title_window)].rows[list->title_row].glyphs};
      if (list->title_position.x != 0) {
-@@ -1637,18 +2024,25 @@ void menu_list_render(const KfMenuList *list)
+@@ -1637,18 +2025,25 @@ void menu_list_render(const KfMenuList *list)
              text.position.x = list->list_x + MENU_LIST_TEXT_INSET;
              text.position.y = list->list_y + MENU_LIST_TEXT_INSET;
              text.position.y += row * MENU_LIST_ROW_HEIGHT;
@@ -3415,7 +3533,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
              if (!list->quantities.empty()) {
                  tens = list->quantities[index] / 10u;
                  ones = list->quantities[index] % 10u;
-@@ -1701,6 +2095,12 @@ enum {
+@@ -1701,6 +2096,12 @@ enum {
      MENU_PICKUP_BACKDROP_RIGHT_X = MENU_PICKUP_BACKDROP_LEFT_X + MENU_BACKDROP_COLUMN_STEP
  };
  
@@ -3428,7 +3546,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
  enum {
      MENU_FONT_COLUMNS = 16,
      MENU_FONT_CELL_WIDTH = 14,
-@@ -1716,6 +2116,16 @@ void menu_draw_two_option(
+@@ -1716,6 +2117,16 @@ void menu_draw_two_option(
      const MenuChoiceLabel *accept_label, const MenuChoiceLabel *decline_label,
      KfMenuConfirmChoice selected_choice, KfMenuConfirmState confirmation)
  {
@@ -3445,7 +3563,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
      if (selected_choice == KF_MENU_CHOICE_ACCEPT) {
          menu_blit_sprite(&menu_resources().assets.selection_cursor, &accept_label->position);
      } else {
-@@ -1766,8 +2176,9 @@ void menu_draw_pickup_preview(KfObjectId item_id)
+@@ -1766,8 +2177,9 @@ void menu_draw_pickup_preview(KfObjectId item_id)
  
      string.position.x = MENU_PICKUP_NAME_X;
      string.position.y = MENU_ITEM_PREVIEW_NAME_Y;
@@ -3457,7 +3575,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
  
      menu_draw_backdrop_tile(MENU_PICKUP_BACKDROP_LEFT_X, MENU_BACKDROP_TOP_Y, false, false);
  
-@@ -1791,6 +2202,26 @@ void menu_blit_sprite_translucent(
+@@ -1791,6 +2203,26 @@ void menu_blit_sprite_translucent(
      menu_submit_template(face, MENU_WIDGET_OT_DEPTH);
  }
  
@@ -3484,7 +3602,7 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
  void menu_blit_sprite(
      const MenuSpriteDef *sprite, const MenuPoint *position)
  {
-@@ -1854,10 +2285,415 @@ void menu_draw_number(
+@@ -1854,10 +2286,420 @@ void menu_draw_number(
          auto face = menu_text_glyph(atlas, label, x_offset);
          const s32 v = label->glyphs.codes[i] * MENU_NUMBER_CELL_HEIGHT;
          render_face_uv_rectangle(&face, atlas->u, v, atlas->u + atlas->width, v + atlas->height);
@@ -3500,13 +3618,18 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
 +// PC extension: free text (kf/game/menu_text.h), each glyph as menu_draw_string
 +// or menu_draw_number draws it; numbers sit a pixel lower, to share a baseline.
 +// PC extension: an item's name as the menus draw it, after glyphs (item below KF_ITEM_COUNT).
-+static void menu_append_item_name(std::vector<MenuTextGlyph> &glyphs, s32 item)
++static void menu_append_glyph_row(std::vector<MenuTextGlyph> &glyphs, const MenuGlyphRow &row)
 +{
-+    for (const s16 code : menu_resources().items[item].codes) {
++    for (const s16 code : row.codes) {
 +        if (code == MENU_TEXT_END)
 +            break;
 +        glyphs.push_back({MenuTextFont::Label, code, 0, MENU_FONT_CELL_WIDTH});
 +    }
++}
++
++static void menu_append_item_name(std::vector<MenuTextGlyph> &glyphs, s32 item)
++{
++    menu_append_glyph_row(glyphs, menu_resources().items[item]);
 +}
 +
 +// PC extension (coop): the pickup feed below the HUD, in line with its left edge, each line in the
@@ -3900,6 +4023,199 @@ index c9fe6169e8ddfacc25c2d883aa2e16c36f887028..6d5eae835cb85f952cd82f40ae7560dd
  void menu_draw_window_backdrop(void)
  {
      menu_draw_backdrop_tile(MENU_BACKDROP_LEFT_X, MENU_BACKDROP_TOP_Y, false, false);
+@@ -1949,25 +2791,188 @@ KfResourceLoadResult menu_load_texture(KfMenuTextureId texture_id)
+     return menu_load_image(name.data());
+ }
+ 
++// PC extension (quick slots): the "Put in" box, in place of Use / No and Equip / No while they are on
++// (kf/platform/hands.h). It covers the preview beside the list. The Use lists have a first row that
++// uses the thing now.
++enum {
++    PUT_BOX_X = 146,
++    PUT_BOX_WIDTH = 168,
++    PUT_BOX_BOTTOM = 228,
++    PUT_BOX_PAD = 6,
++    PUT_BOX_HEADING_HEIGHT = 16,
++    PUT_BOX_ROW_STEP = 18,
++    PUT_BOX_NUMBER_X = PUT_BOX_X + 16,
++    PUT_BOX_NAME_X = PUT_BOX_X + 30,
++    PUT_BOX_MARK_X = PUT_BOX_X + 9,
++    PUT_BOX_MARK_SIZE = 4,
++    PUT_BOX_MARK_INSET = 4,
++    PUT_BOX_KEEP = 235
++};
++
++struct MenuPutBox {
++    kf::HandKind kind;
++    kf::HandValue value;
++    s32 first_slot_row;   // 1 when the first row is Use
++    s32 cursor;
++    s32 row_count() const { return first_slot_row + static_cast<s32>(kf::hand_slot_count(kind)); }
++};
++
++static std::optional<kf::HandKind> menu_put_kind(const KfMenuList *list, KfMenuConfirmKind confirmation)
++{
++    if (!kf::hands_enabled())
++        return std::nullopt;
++    if (confirmation == KF_MENU_CONFIRM_USE)
++        return kf::HandKind::Hotkey;
++    if (confirmation != KF_MENU_CONFIRM_EQUIP)
++        return std::nullopt;
++    if (list->title_row == kf_enum_encode<s32>(KF_EQUIP_MENU_WEAPON))
++        return kf::HandKind::Weapon;
++    if (list->title_row == kf_enum_encode<s32>(KF_EQUIP_MENU_MAGIC))
++        return kf::HandKind::Spell;
++    return std::nullopt;
++}
++
++static std::vector<MenuTextGlyph> menu_put_name(kf::HandValue value)
++{
++    std::vector<MenuTextGlyph> glyphs;
++    if (value.holds == kf::HandHolds::Item)
++        menu_append_item_name(glyphs, value.id);
++    if (value.holds == kf::HandHolds::Magic)
++        menu_append_glyph_row(glyphs, menu_resources().magic[value.id]);
++    return glyphs;
++}
++
++// A gold square beside the slot in use.
++static void menu_put_mark(s32 y)
++{
++    kf::DrawFace mark{};
++    render_face_rectangle(&mark, PUT_BOX_MARK_X, y, PUT_BOX_MARK_X + PUT_BOX_MARK_SIZE, y + PUT_BOX_MARK_SIZE);
++    for (auto &vertex : mark.vertices) {
++        vertex.r = 0.9f;
++        vertex.g = 0.7f;
++        vertex.b = 0.25f;
++        vertex.a = 1;
++    }
++    menu_submit_template(mark, MENU_HUD_OT_DEPTH);
++}
++
++static void menu_put_box_draw(const MenuPutBox &box)
++{
++    const auto language = kf::game_language();
++    const bool english = language == kf::Language::English;
++    const kf::Hand &hand = kf::hands_hand(box.kind);
++    const s32 height = 2 * PUT_BOX_PAD + PUT_BOX_HEADING_HEIGHT + box.row_count() * PUT_BOX_ROW_STEP;
++    const s32 top = PUT_BOX_BOTTOM - height;
++    kf::host_menu_widget(kf::MenuWidget::Choice, box.cursor);
++    menu_draw_text(menu_spell(english ? "PUT IN" : "いれる", language),
++        MenuPoint{PUT_BOX_NUMBER_X, static_cast<s16>(top + PUT_BOX_PAD)}, 1.0f, MENU_HUD_OT_DEPTH);
++    for (s32 row = 0; row < box.row_count(); ++row) {
++        const auto y = static_cast<s16>(top + PUT_BOX_PAD + PUT_BOX_HEADING_HEIGHT + row * PUT_BOX_ROW_STEP + MENU_TRANSLUCENT_SPRITE_Y_OFFSET);
++        const float shade = row == box.cursor ? 1.0f : message_choice_unlit_shade;
++        kf::host_menu_row(row, PUT_BOX_X, y - MENU_TRANSLUCENT_SPRITE_Y_OFFSET, PUT_BOX_WIDTH, PUT_BOX_ROW_STEP);
++        if (row < box.first_slot_row) {
++            menu_draw_text(menu_spell(english ? "USE" : "つかう", language), MenuPoint{PUT_BOX_NUMBER_X, y}, shade, MENU_HUD_OT_DEPTH);
++        } else {
++            const s32 slot = row - box.first_slot_row;
++            menu_draw_text(menu_spell(std::to_string(slot + 1), language), MenuPoint{PUT_BOX_NUMBER_X, y}, shade, MENU_HUD_OT_DEPTH);
++            menu_draw_text(menu_put_name(hand.slots[slot]), MenuPoint{PUT_BOX_NAME_X, y}, shade, MENU_HUD_OT_DEPTH);
++            if (slot == static_cast<s32>(hand.in_use))
++                menu_put_mark(y + PUT_BOX_MARK_INSET);
++        }
++        if (row == box.cursor)
++            menu_blit_box_translucent(menu_resources().assets.option_highlight,
++                MenuPoint{PUT_BOX_X + 2 + MENU_TRANSLUCENT_SPRITE_X_OFFSET, y}, PUT_BOX_WIDTH - 4, MESSAGE_BOX_DEPTH);
++    }
++    // Nearly solid, over the item turning behind it.
++    const u8 keep = kf::render_model_keep;
++    kf::render_model_keep = PUT_BOX_KEEP;
++    menu_message_plaque(PUT_BOX_X, top, PUT_BOX_WIDTH, height);
++    kf::render_model_keep = keep;
++}
++
++// What Confirm on the box's row comes to: accepted uses or equips the thing, cancelled goes back to
++// the list, pending stays in the box.
++static KfMenuResult menu_put_box_confirm(const MenuPutBox &box)
++{
++    if (box.cursor < box.first_slot_row) {
++        menu_play_input_sound(MENU_SOUND_CONFIRM);
++        return KF_MENU_RESULT_ACCEPTED;
++    }
++    const auto put = kf::hands_put(box.kind, box.cursor - box.first_slot_row, box.value);
++    const bool refused = put == kf::HandPut::Elsewhere || put == kf::HandPut::Nothing;
++    menu_play_input_sound(refused ? MENU_SOUND_CANCEL_OR_ERROR : MENU_SOUND_CONFIRM);
++    if (refused)
++        return KF_MENU_RESULT_PENDING;
++    return put == kf::HandPut::Equip ? KF_MENU_RESULT_ACCEPTED : KF_MENU_RESULT_CANCELLED;
++}
++
++template <typename DrawPreview>
++static KfMenuResult menu_put_box(const KfMenuList *list, kf::HandKind kind, kf::HandValue value, DrawPreview draw_preview)
++{
++    MenuPutBox box{kind, value, kind == kf::HandKind::Hotkey ? 1 : 0, 0};
++    KfMenuResult result = KF_MENU_RESULT_PENDING;
++    u32 input = 0;
++
++    kf::host_wait_buttons_released();
++    while (result == KF_MENU_RESULT_PENDING) {
++        menu_frame_begin();
++        draw_preview();
++        menu_list_render(list);
++        menu_put_box_draw(box);
++        menu_present_frame();
++        const u32 prev = input;
++        input = kf::host_read_buttons();
++        if (kf::button_pressed(input, prev, kf::Button::Up)) {
++            menu_play_input_sound(MENU_SOUND_CURSOR);
++            box.cursor = (box.cursor + box.row_count() - 1) % box.row_count();
++        } else if (kf::button_pressed(input, prev, kf::Button::Down)) {
++            menu_play_input_sound(MENU_SOUND_CURSOR);
++            box.cursor = (box.cursor + 1) % box.row_count();
++        } else if (kf::button_pressed(input, prev, kf::Button::Confirm)) {
++            result = menu_put_box_confirm(box);
++        } else if (kf::button_pressed(input, prev, kf::Button::Back)) {
++            menu_play_input_sound(MENU_SOUND_CANCEL_OR_ERROR);
++            result = KF_MENU_RESULT_CANCELLED;
++        } else if (const auto pointed = kf::host_menu_pointed_row(kf::MenuWidget::Choice)) {
++            menu_play_input_sound(MENU_SOUND_CURSOR);
++            box.cursor = std::clamp(*pointed, 0, box.row_count() - 1);
++        }
++    }
++    kf::host_wait_buttons_released();
++    return result;
++}
++
+ KfMenuResult menu_list_confirm(
+     const KfMenuList *list, KfMenuConfirmKind confirmation, KfMenuPreviewMode preview,
+     KfObjectId id, KfItemStockBank bank, KfTradeMode trade)
+ {
+-    return menu_list_confirm_impl(list, confirmation, [=] {
++    const auto draw_preview = [=] {
+         if (preview == KF_MENU_PREVIEW_ITEM_MODEL)
+             menu_item_model_preview(id);
+         else
+             menu_draw_item_detail(id, bank, trade);
+-    });
++    };
++    // PC extension (quick slots)
++    if (const auto kind = menu_put_kind(list, confirmation)) {
++        const kf::HandValue value = id == KF_OBJECT_NONE ? kf::HandValue{} : kf::HandValue{kf::HandHolds::Item, kf_enum_encode<u8>(id)};
++        return menu_put_box(list, *kind, value, draw_preview);
++    }
++    return menu_list_confirm_impl(list, confirmation, draw_preview);
+ }
+ 
+ KfMenuResult menu_list_confirm(
+     const KfMenuList *list, KfMenuConfirmKind confirmation, KfEffectKind id)
+ {
+-    return menu_list_confirm_impl(list, confirmation, [id] {
++    const auto draw_preview = [id] {
+         if (id != KF_MAGIC_NONE)
+             menu_add_magic_artwork_quad();
+-    });
++    };
++    // PC extension (quick slots)
++    if (const auto kind = menu_put_kind(list, confirmation)) {
++        const kf::HandValue value = id == KF_MAGIC_NONE ? kf::HandValue{} : kf::HandValue{kf::HandHolds::Magic, kf_enum_encode<u8>(id)};
++        return menu_put_box(list, *kind, value, draw_preview);
++    }
++    return menu_list_confirm_impl(list, confirmation, draw_preview);
+ }
+ 
+ void menu_runtime_reset_module_state(void)
 diff --git a/src/game/menu_select.cpp b/src/game/menu_select.cpp
 index 84568fbc30be24df408e7e38a1bfd6c1dcae8457..4ce1f0a0c0edbb1c337b086273e4c6872bbaabc8 100644
 --- a/src/game/menu_select.cpp
@@ -5731,10 +6047,10 @@ index 33680f578d7627d7bb43b29b77f58b843371198a..a92b6e14e4c0a96b6b1f0f07ba914f73
      player_state.previous_map_cell.z = entry->z;
      player_state.camera_position.vx = player_state.previous_map_cell.x * KF_MAP_TILE_SIZE + KF_MAP_TILE_CENTER;
 diff --git a/src/game/player_death.cpp b/src/game/player_death.cpp
-index a85c41405b551858ed7cb706b062dbee0826b2a9..dfdad935b995ccf80e213caf95884ed966348d98 100644
+index a85c41405b551858ed7cb706b062dbee0826b2a9..11e7b7079ca350e0f0aa40940e14fe3a5241b34e 100644
 --- a/src/game/player_death.cpp
 +++ b/src/game/player_death.cpp
-@@ -1,4 +1,10 @@
+@@ -1,4 +1,11 @@
  #include <kf/platform/prelude.h>
 +#include <kf/platform/coop.h>
 +#include <kf/platform/death_reload.h>
@@ -5742,10 +6058,11 @@ index a85c41405b551858ed7cb706b062dbee0826b2a9..dfdad935b995ccf80e213caf95884ed9
 +#include <kf/platform/mod_events.h>
 +#include <kf/platform/online_players.h>
 +#include <kf/platform/play_overrides.h>
++#include <kf/platform/hands.h>
  #include <kf/game/audio.h>
  #include <kf/game/game.h>
  #include <kf/game/graphics.h>
-@@ -51,7 +57,7 @@ s32 player_death_saved_fog_near;
+@@ -51,7 +58,7 @@ s32 player_death_saved_fog_near;
  
  MATRIX player_death_saved_color_matrix;
  
@@ -5754,7 +6071,7 @@ index a85c41405b551858ed7cb706b062dbee0826b2a9..dfdad935b995ccf80e213caf95884ed9
  
  void player_death_begin(void)
  {
-@@ -59,12 +65,17 @@ void player_death_begin(void)
+@@ -59,12 +66,18 @@ void player_death_begin(void)
      player_state.death_camera_pitch_step = 0;
      player_state.death_visual_blend = 0;
      sound_ref_play(audio_playback(), &player_sound_refs[KF_PLAYER_SOUND_DEATH], KF_AUDIO_MAX_VOLUME);
@@ -5767,12 +6084,13 @@ index a85c41405b551858ed7cb706b062dbee0826b2a9..dfdad935b995ccf80e213caf95884ed9
  void game_state_initialize(void)
  {
 +    kf::automap_reset();
++    kf::hands_reset();   // PC extension (quick slots)
 +    kf::death_reload_new_game();   // PC extension (reload on death)
 +    kf::mods_new_game();   // PC extension (mods): a new game's save data starts empty
      player_state.experience = 0;
      player_state.progress_state.level = 1;
      player_state.progress_state.current_floor = KF_FLOOR_1;
-@@ -107,6 +118,7 @@ void game_state_initialize(void)
+@@ -107,6 +120,7 @@ void game_state_initialize(void)
      player_state.darkness_timer = KF_PLAYER_STATUS_TIMER_INACTIVE;
      player_state.curse_timer = KF_PLAYER_STATUS_TIMER_INACTIVE;
      map_runtime_state.world_state = {};
@@ -5780,7 +6098,7 @@ index a85c41405b551858ed7cb706b062dbee0826b2a9..dfdad935b995ccf80e213caf95884ed9
      item_stock = {};
      item_stock[kf_enum_encode<u8>(KF_ITEM_STOCK_PLAYER)][kf_enum_encode<u8>(KF_ITEM_SHORT_SWORD)] = 1;
      item_stock[kf_enum_encode<u8>(KF_ITEM_STOCK_PLAYER)][kf_enum_encode<u8>(KF_ITEM_MEDICINAL_HERB)] = 1;
-@@ -155,6 +167,14 @@ void player_death_restart(void)
+@@ -155,6 +169,14 @@ void player_death_restart(void)
          player_state.vitals.current_mp = player_state.vitals.maximum_mp;
          player_state.camera_position.vz = PLAYER_REVIVAL_POSITION_Z;
          player_state.camera_rotation.vy = 0;
@@ -5795,7 +6113,7 @@ index a85c41405b551858ed7cb706b062dbee0826b2a9..dfdad935b995ccf80e213caf95884ed9
      } else {
          player_state.camera_position.vx = PLAYER_RESTART_POSITION_X;
          player_state.camera_position.vz = PLAYER_RESTART_POSITION_Z;
-@@ -188,6 +208,10 @@ void player_adjust_hp(s32 delta)
+@@ -188,6 +210,10 @@ void player_adjust_hp(s32 delta)
  {
      s32 value = player_state.vitals.current_hp;
  
@@ -5806,7 +6124,7 @@ index a85c41405b551858ed7cb706b062dbee0826b2a9..dfdad935b995ccf80e213caf95884ed9
      value += delta;
  
      if (value <= 0) {
-@@ -223,125 +247,136 @@ static void player_learn_trained_magic(KfEffectKind spell, s32 required_base_mag
+@@ -223,125 +249,136 @@ static void player_learn_trained_magic(KfEffectKind spell, s32 required_base_mag
      }
  }
  
@@ -6032,7 +6350,7 @@ index a85c41405b551858ed7cb706b062dbee0826b2a9..dfdad935b995ccf80e213caf95884ed9
  }
  
  void player_increment_physical_power_training(void)
-@@ -412,6 +447,7 @@ void player_add_experience(s16 amount)
+@@ -412,6 +449,7 @@ void player_add_experience(s16 amount)
          player_state.base_magic = std::min<s32>(player_state.base_magic, KF_PLAYER_POWER_MAX);
          player_recalculate_combat_stats();
          notify_enqueue(KF_NOTIFICATION_LEVEL_UP);
@@ -6040,7 +6358,7 @@ index a85c41405b551858ed7cb706b062dbee0826b2a9..dfdad935b995ccf80e213caf95884ed9
          sound_ref_play(audio_playback(), &player_sound_refs[KF_PLAYER_SOUND_LEVEL_UP], KF_AUDIO_MAX_VOLUME);
      }
  }
-@@ -447,6 +483,12 @@ void player_apply_damage(
+@@ -447,6 +485,12 @@ void player_apply_damage(
      s32 loss;
      s32 remaining;
  
@@ -6053,7 +6371,7 @@ index a85c41405b551858ed7cb706b062dbee0826b2a9..dfdad935b995ccf80e213caf95884ed9
      if ((status_effect_flags & KF_PLAYER_STATUS_CURSE) != KF_PLAYER_STATUS_NONE) {
          player_state.curse_timer = KF_CURSE_DURATION_UPDATES;
          player_state.status_effect_flags |= KF_PLAYER_STATUS_CURSE;
-@@ -495,6 +537,14 @@ void player_apply_damage(
+@@ -495,6 +539,14 @@ void player_apply_damage(
      damage += KF_DAMAGE_SUBUNITS_PER_HP / 2;
      damage = (scale_q12 * (damage / KF_DAMAGE_SUBUNITS_PER_HP)) >> KF_FIXED12_BITS;
      loss = (multiplier_tenths * damage) / KF_PLAYER_DAMAGE_MULTIPLIER_ONE;
@@ -6068,7 +6386,7 @@ index a85c41405b551858ed7cb706b062dbee0826b2a9..dfdad935b995ccf80e213caf95884ed9
      if (loss != 0) {
          remaining = player_state.vitals.current_hp - loss;
          remaining = std::max<s32>(remaining, 0);
-@@ -505,6 +555,28 @@ void player_apply_damage(
+@@ -505,6 +557,28 @@ void player_apply_damage(
      }
  }
  
@@ -6097,7 +6415,7 @@ index a85c41405b551858ed7cb706b062dbee0826b2a9..dfdad935b995ccf80e213caf95884ed9
  void player_apply_radial_damage(
      const VECTOR *origin,
      u32 radius,
-@@ -520,6 +592,9 @@ void player_apply_radial_damage(
+@@ -520,6 +594,9 @@ void player_apply_radial_damage(
      s32 distance;
      u16 attenuation;
  
@@ -6131,7 +6449,7 @@ index b90adbb1ec3e303bc920fd26705f1850209ad267..4e225c97c936afe0f29462ea8a8ae98d
          player_death_apply_visual_fade(&player_death_saved_color_matrix, blend);
      }
 diff --git a/src/game/player_update.cpp b/src/game/player_update.cpp
-index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa5e2b415f 100644
+index a30de1fda381916646ae0970dd325eae46425ce7..c8843785cdaf87e95842ffee0600254946717d3e 100644
 --- a/src/game/player_update.cpp
 +++ b/src/game/player_update.cpp
 @@ -1,4 +1,6 @@
@@ -6141,7 +6459,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa
  #include <kf/game/audio.h>
  #include <kf/game/collision.h>
  #include <kf/game/game.h>
-@@ -7,7 +9,13 @@
+@@ -7,7 +9,14 @@
  #include <kf/game/session.h>
  #include <kf/lib/null.h>
  #include <kf/lib/random.h>
@@ -6152,10 +6470,11 @@ index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa
 +#include <kf/platform/mod_events.h>
 +#include <kf/platform/quick_saves.h>
 +#include <kf/platform/save_state.h>
++#include <kf/platform/hands.h>
  
  #include <algorithm>
  #include <array>
-@@ -331,10 +339,20 @@ static void player_apply_armor_periodic_effects(const KfArmorRecord &armor)
+@@ -331,10 +340,20 @@ static void player_apply_armor_periodic_effects(const KfArmorRecord &armor)
      }
      if (armor.hp_drain_interval != 0
          && player_state.equipment_effect_ticks % armor.hp_drain_interval == 0) {
@@ -6177,7 +6496,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa
  static void player_update_movement_input(u32 input)
  {
      auto &motion = player_state.motion_state;
-@@ -348,10 +366,17 @@ static void player_update_movement_input(u32 input)
+@@ -348,10 +367,17 @@ static void player_update_movement_input(u32 input)
          player_movement_velocity_limit = PLAYER_SLOWED_MOVEMENT_LIMIT;
          player_turn_step_limit = PLAYER_SLOWED_TURN_LIMIT;
      } else {
@@ -6197,7 +6516,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa
          forward = motion.forward_velocity
              + (player_movement_velocity_limit >> PLAYER_FORWARD_ACCEL_SHIFT);
          motion.forward_velocity = std::min<s32>(forward, player_movement_velocity_limit);
-@@ -368,7 +393,10 @@ static void player_update_movement_input(u32 input)
+@@ -368,7 +394,10 @@ static void player_update_movement_input(u32 input)
              player_movement_velocity_limit >> PLAYER_FORWARD_DECEL_SHIFT;
          motion.forward_velocity = std::min<s32>(motion.forward_velocity, 0);
      }
@@ -6209,7 +6528,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa
          strafe = motion.strafe_velocity
              + (player_movement_velocity_limit >> PLAYER_STRAFE_ACCEL_DECEL_SHIFT);
          motion.strafe_velocity = std::min<s32>(strafe, player_movement_velocity_limit);
-@@ -404,18 +432,23 @@ static void player_update_movement_input(u32 input)
+@@ -404,18 +433,23 @@ static void player_update_movement_input(u32 input)
          }
      }
      motion.movement_speed = kf::length_square_root(strafe * strafe + forward * forward);
@@ -6237,7 +6556,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa
      }
      player_update_view_bob();
  }
-@@ -424,7 +457,11 @@ static void player_update_view_input(u32 input)
+@@ -424,7 +458,11 @@ static void player_update_view_input(u32 input)
  {
      auto &motion = player_state.motion_state;
  
@@ -6250,7 +6569,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa
          motion.yaw_step += player_turn_step_limit >> PLAYER_YAW_ACCEL_DECEL_SHIFT;
          motion.yaw_step = std::min<s32>(motion.yaw_step, player_turn_step_limit);
      } else if (input & kf::Button::Right) {
-@@ -437,9 +474,14 @@ static void player_update_view_input(u32 input)
+@@ -437,9 +475,14 @@ static void player_update_view_input(u32 input)
          motion.yaw_step += player_turn_step_limit >> PLAYER_YAW_ACCEL_DECEL_SHIFT;
          motion.yaw_step = std::min<s32>(motion.yaw_step, 0);
      }
@@ -6268,7 +6587,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa
          motion.pitch_step += PLAYER_PITCH_ACCEL;
          motion.pitch_step = std::min<s32>(motion.pitch_step, PLAYER_PITCH_STEP_LIMIT);
      } else if (input & kf::Button::LookUp) {
-@@ -455,11 +497,11 @@ static void player_update_view_input(u32 input)
+@@ -455,11 +498,11 @@ static void player_update_view_input(u32 input)
      if (motion.pitch_step > 0) {
          player_state.camera_rotation.vx += motion.pitch_step;
          player_state.camera_rotation.vx =
@@ -6282,7 +6601,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa
      }
  }
  
-@@ -594,7 +636,11 @@ static void player_update_status_effects()
+@@ -594,7 +637,11 @@ static void player_update_status_effects()
              if (phase < POISON_FLASH_UPDATES) {
                  lighting_set_active_color_matrix(KF_GAME_COLOR_DAMAGE);
                  if (phase == 0) {
@@ -6295,7 +6614,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa
                  }
              }
          }
-@@ -642,6 +688,74 @@ static void player_restore_loaded_game()
+@@ -642,6 +689,74 @@ static void player_restore_loaded_game()
      player_select_magic(player_state.selected_magic_id);
  }
  
@@ -6370,10 +6689,12 @@ index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa
  void player_update(void)
  {
      auto &motion = player_state.motion_state;
-@@ -649,11 +763,35 @@ void player_update(void)
+@@ -649,11 +764,37 @@ void player_update(void)
  
      input = kf::host_read_buttons();
      const auto look = kf::host_take_look();
++    // PC extension (quick slots): pressed while the player is not in control, they are dropped.
++    const u32 hand_presses = kf::host_take_hand_presses();
 +    // Classic mode has no quick save or load (the request is still taken), and neither has a coop
 +    // world: its saves are the party's (PC extension, coop).
 +    const auto quick = kf::host_take_quick_request();
@@ -6406,7 +6727,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa
          player_death_update_reverse_fade();
          return;
      }
-@@ -662,14 +800,22 @@ void player_update(void)
+@@ -662,14 +803,22 @@ void player_update(void)
          (player_state.camera_rotation.vy + look.yaw) & KF_ANGLE_WRAP_MASK;
      player_state.camera_rotation.vx = std::clamp<s32>(
          player_state.camera_rotation.vx + look.pitch,
@@ -6431,7 +6752,7 @@ index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa
          && player_state.weapon_attack_phase == KF_WEAPON_ATTACK_INACTIVE) {
          const auto outcome = menu_open_root();
          if (const auto *item = std::get_if<KfObjectId>(&outcome)) {
-@@ -688,7 +834,15 @@ void player_update(void)
+@@ -688,7 +837,15 @@ void player_update(void)
          }
          player_previous_input = input;
      } else {
@@ -6447,6 +6768,14 @@ index a30de1fda381916646ae0970dd325eae46425ce7..c1a7e1dd5ccade20b7fcd7dd850bd3fa
              map_interaction_dispatch(&player_state.camera_position, &player_state.camera_rotation);
          }
          player_update_movement_input(input);
+@@ -700,6 +857,7 @@ void player_update(void)
+         player_update_weapon_magic();
+         player_previous_input = input;
+         player_update_vertical_motion();
++        kf::hands_update(hand_presses);   // PC extension (quick slots)
+     }
+     collision_adjust_cell_occupancy(motion.map_cell.x, motion.map_cell.z, 1);
+     player_update_weapon_attack();
 diff --git a/src/game/player_use_item.cpp b/src/game/player_use_item.cpp
 index b4dc15cd178b02cc492d80830474a514ddb80702..8d61ef4b311a0b9b411061663ff8278b042850e9 100644
 --- a/src/game/player_use_item.cpp
@@ -7120,10 +7449,10 @@ index b8ac6f7c1ac84d98b3f4eefc6597e1660bc296cd..8b4fe8978f13097638494c47354bb869
  }
  
 diff --git a/src/game/render_frame.cpp b/src/game/render_frame.cpp
-index 73c6900e478aa3769791136fbf65a88230b2c272..ae4d10e76ab16ef21391f2b474f4fa72393942c9 100644
+index 73c6900e478aa3769791136fbf65a88230b2c272..de68430962102d72e6fbbdf08e9d75c64f24439a 100644
 --- a/src/game/render_frame.cpp
 +++ b/src/game/render_frame.cpp
-@@ -1,16 +1,19 @@
+@@ -1,16 +1,20 @@
  #include <kf/platform/prelude.h>
  #include <kf/game/animation_cache.h>
  #include <kf/game/graphics.h>
@@ -7134,6 +7463,7 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..ae4d10e76ab16ef21391f2b474f4fa72
  #include <kf/game/render.h>
  #include <kf/game/state.h>
 +#include <kf/platform/coop.h>
++#include <kf/platform/hands.h>
  #include <kf/game/system.h>
  #include <kf/lib/geometry_types.h>
  #include <kf/lib/math.h>
@@ -7143,7 +7473,7 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..ae4d10e76ab16ef21391f2b474f4fa72
  
  enum {
      HUD_GAUGE_WIDTH = 50,
-@@ -71,9 +74,19 @@ std::array<MATRIX, KF_RENDER_LIGHT_COUNT> render_light_matrices = {
+@@ -71,9 +75,19 @@ std::array<MATRIX, KF_RENDER_LIGHT_COUNT> render_light_matrices = {
      },
  };
  
@@ -7163,7 +7493,7 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..ae4d10e76ab16ef21391f2b474f4fa72
      MATRIX model;
      SVECTOR spin;
      KfHudSprite *poison_icon;
-@@ -81,8 +94,20 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
+@@ -81,8 +95,20 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
      KfNotificationSprite *record;
      s16 i;
  
@@ -7184,7 +7514,7 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..ae4d10e76ab16ef21391f2b474f4fa72
      animation_cache_mark_stale();
      render_map_cells();
      poison_icon = &hud_sprites[KF_HUD_POISON_ICON];
-@@ -102,10 +127,10 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
+@@ -102,10 +128,10 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
          hud_sprites[KF_HUD_MAGIC_PANEL].state = KF_SPRITE_VISIBLE;
          hud_sprites[KF_HUD_HP_GAUGE].sprite.w = (player_state.vitals.current_hp * HUD_GAUGE_WIDTH
                                     + (player_state.vitals.maximum_hp - 1) / HUD_GAUGE_WIDTH)
@@ -7197,12 +7527,14 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..ae4d10e76ab16ef21391f2b474f4fa72
          hud_sprites[KF_HUD_ATTACK_GAUGE].sprite.w = player_state.attack_charge_state.current / HUD_CHARGE_UNITS_PER_PIXEL;
          hud_sprites[KF_HUD_MAGIC_GAUGE].sprite.w = player_state.magic_charge / HUD_CHARGE_UNITS_PER_PIXEL;
          flags = player_state.status_effect_flags;
-@@ -140,6 +165,12 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
+@@ -140,6 +166,14 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
      game_graphics_runtime.active_render_color.g = game_graphics_runtime.hud_brightness;
      game_graphics_runtime.active_render_color.r = game_graphics_runtime.hud_brightness;
      render_hud_sprites(compass_sprite - KF_HUD_COMPASS);
 +    // PC extension (coop): where the other players are, around the compass.
 +    render_online_compass_dots();
++    // PC extension (quick slots): the cards.
++    kf::hands_draw();
 +    // PC extension (coop): who in the party found, bought, sold or used what.
 +    menu_draw_pickup_feed();
 +    // PC extension (messages on the ground): the message being read.
@@ -7210,7 +7542,7 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..ae4d10e76ab16ef21391f2b474f4fa72
  
      notify_effect_update();
  
-@@ -153,24 +184,40 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
+@@ -153,24 +187,40 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
      kf::matrix_set_rotation_xyz(spin, model);
  
      game_graphics_runtime.active_render_material = game_graphics_runtime.notification_text_material;
@@ -7873,7 +8205,7 @@ index 35eede9c8c9e6ed7f63ea9e13b7bb3e9b626cba6..780a12f362d56b1f69a4b5e0a3635620
  
  u8 *map_resource_load_file(const char *filename, std::size_t *loaded_size)
 diff --git a/src/game/save_system.cpp b/src/game/save_system.cpp
-index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193cace65003 100644
+index d3474864ec0f4578414b005ecaa89eae266de167..9d237b24a42a2a75580275caafa9bd5ece01326f 100644
 --- a/src/game/save_system.cpp
 +++ b/src/game/save_system.cpp
 @@ -1,4 +1,7 @@
@@ -7884,7 +8216,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
  #include <kf/game/audio.h>
  #include <kf/game/game.h>
  #include <kf/game/graphics.h>
-@@ -7,13 +10,19 @@
+@@ -7,13 +10,20 @@
  #include <kf/lib/null.h>
  #include <kf/lib/resource_file.h>
  #include <kf/platform/assets.h>
@@ -7893,6 +8225,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
 +#include <kf/platform/quick_saves.h>
 +#include <kf/platform/save_state.h>
  #include <kf/platform/saves.h>
++#include <kf/platform/hands.h>
  
  #include <array>
  #include <cstdio>
@@ -7904,7 +8237,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
  
  namespace {
  constexpr int save_no_equipment_id = 255;
-@@ -54,15 +63,19 @@ void screen_show_image_until_input(const char *path);
+@@ -54,15 +64,19 @@ void screen_show_image_until_input(const char *path);
  struct SavedGameState {
      KfPlayerState player;
      KfMapSavedWorld world;
@@ -7925,7 +8258,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
  };
  
  template <typename T, typename Wire>
-@@ -102,6 +115,37 @@ static void save_padding(SaveCodec &io, std::size_t count) {
+@@ -102,6 +116,37 @@ static void save_padding(SaveCodec &io, std::size_t count) {
      }
  }
  
@@ -7963,7 +8296,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
  // Each floor slot starts with KF_MAP_SAVED_RECORDS_OFFSET script bytes.
  static void save_floor_script(SaveCodec &io, KfMapSavedWorld &world, KfFloorId floor) {
      std::size_t used = 0;
-@@ -131,8 +175,24 @@ static void save_floor_script(SaveCodec &io, KfMapSavedWorld &world, KfFloorId f
+@@ -131,8 +176,24 @@ static void save_floor_script(SaveCodec &io, KfMapSavedWorld &world, KfFloorId f
      save_padding(io, KF_MAP_SAVED_RECORDS_OFFSET - used);
  }
  
@@ -7990,7 +8323,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
  #define SAVE_FIELD(type, name) save_field<type>(io, p.name)
  #define SAVE_BYTES(name) save_bytes(io, p.name)
      SAVE_FIELD(s32, experience);
-@@ -182,14 +242,23 @@ static void save_state_fields(SaveCodec &io, SavedGameState &state) {
+@@ -182,14 +243,23 @@ static void save_state_fields(SaveCodec &io, SavedGameState &state) {
      SAVE_FIELD(u32, equipment_effect_ticks);
      SAVE_FIELD(u8, selected_magic_id);
      SAVE_BYTES(unknown_5d);
@@ -8014,7 +8347,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
      SAVE_FIELD(u8, equipped_head_armor_id);
      SAVE_FIELD(u8, equipped_body_armor_id);
      SAVE_FIELD(u8, equipped_shield_id);
-@@ -203,24 +272,25 @@ static void save_state_fields(SaveCodec &io, SavedGameState &state) {
+@@ -203,24 +273,25 @@ static void save_state_fields(SaveCodec &io, SavedGameState &state) {
      SAVE_FIELD(s16, view_rotation_offset.vx);
      SAVE_FIELD(s16, view_rotation_offset.vy);
      SAVE_FIELD(s16, view_rotation_offset.vz);
@@ -8044,7 +8377,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
      SAVE_BYTES(unknown_ce);
      SAVE_FIELD(s16, view_bob_offset);
      SAVE_FIELD(u16, view_bob_phase);
-@@ -231,14 +301,33 @@ static void save_state_fields(SaveCodec &io, SavedGameState &state) {
+@@ -231,14 +302,33 @@ static void save_state_fields(SaveCodec &io, SavedGameState &state) {
      SAVE_BYTES(unknown_df);
  #undef SAVE_FIELD
  #undef SAVE_BYTES
@@ -8081,7 +8414,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
  }
  
  static u32 save_checksum(const u8 *data, std::size_t size) {
-@@ -251,7 +340,9 @@ static u32 save_checksum(const u8 *data, std::size_t size) {
+@@ -251,7 +341,9 @@ static u32 save_checksum(const u8 *data, std::size_t size) {
      return ~crc;
  }
  
@@ -8092,7 +8425,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
      static_assert(sizeof(KfMapObjectLink) == 8, "Update the floor record boundary when the compact link representation changes");
      for (const auto &floor : world.floors) {
          if (floor.records[0] == 0)
-@@ -275,10 +366,11 @@ static bool save_world_valid(const KfMapSavedWorld &world) {
+@@ -275,10 +367,11 @@ static bool save_world_valid(const KfMapSavedWorld &world) {
          const u8 *object_ids = floor.records.data() + position;
          for (std::size_t i = 0; i < KF_MAP_OBJECT_CAPACITY; ++i) {
              const auto id = floor.records[position++];
@@ -8106,7 +8439,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
                      return false;
              }
          }
-@@ -297,7 +389,7 @@ static bool save_world_valid(const KfMapSavedWorld &world) {
+@@ -297,7 +390,7 @@ static bool save_world_valid(const KfMapSavedWorld &world) {
                  return false;
              KfMapObjectLink link{};
              std::memcpy(&link, floor.records.data() + position + 1, sizeof link);
@@ -8115,7 +8448,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
                  return false;
          }
          for (std::size_t group = 0; group < 3; ++group) {
-@@ -311,6 +403,13 @@ static bool save_world_valid(const KfMapSavedWorld &world) {
+@@ -311,6 +404,13 @@ static bool save_world_valid(const KfMapSavedWorld &world) {
      return true;
  }
  
@@ -8129,7 +8462,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
  static bool save_state_valid(const SavedGameState &state) {
      const auto &p = state.player;
      const auto floor = kf_enum_encode<u8>(p.progress_state.current_floor);
-@@ -318,7 +417,8 @@ static bool save_state_valid(const SavedGameState &state) {
+@@ -318,7 +418,8 @@ static bool save_state_valid(const SavedGameState &state) {
      const auto weapon = kf_enum_encode<u8>(p.equipped_weapon_id);
      const auto magic = kf_enum_encode<u8>(p.selected_magic_id);
      if (p.vitals.maximum_hp == 0 || p.vitals.maximum_mp == 0
@@ -8139,7 +8472,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
              || (weapon != save_no_equipment_id && weapon >= KF_WEAPON_RECORD_COUNT)
              || (magic != save_no_equipment_id && magic >= KF_MAGIC_PLAYER_COUNT)
              || p.camera_position.vx < 0 || p.camera_position.vx >= KF_MAP_COLUMNS * KF_MAP_TILE_SIZE
-@@ -326,6 +426,11 @@ static bool save_state_valid(const SavedGameState &state) {
+@@ -326,6 +427,11 @@ static bool save_state_valid(const SavedGameState &state) {
              || p.motion_state.map_cell.x >= KF_MAP_COLUMNS
              || p.motion_state.map_cell.z >= KF_MAP_ROWS)
          return false;
@@ -8151,7 +8484,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
      const std::array<KfObjectId, 5> armor = {p.equipped_head_armor_id, p.equipped_body_armor_id,
          p.equipped_shield_id, p.equipped_arm_armor_id, p.equipped_leg_armor_id};
      for (const auto id : armor) {
-@@ -368,41 +473,145 @@ static void save_state_apply(const SavedGameState &state) {
+@@ -368,41 +474,145 @@ static void save_state_apply(const SavedGameState &state) {
      // The existing load-return path reloads the floor, weapon and selected magic.
  }
  
@@ -8323,7 +8656,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
  }
  
  static KfSaveResult save_failure(kf::SaveFileResult result, bool writing) {
-@@ -418,76 +627,282 @@ static KfSaveResult save_failure(kf::SaveFileResult result, bool writing) {
+@@ -418,76 +628,288 @@ static KfSaveResult save_failure(kf::SaveFileResult result, bool writing) {
  
  KfSaveResult save_system_read_catalog(std::array<KfSaveSlotSummary, KF_SAVE_SLOT_COUNT> &summaries) {
      summaries = {};
@@ -8403,6 +8736,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
 +    // No live game state is touched until the slot is decoded and validated.
      save_state_apply(state);
 +    kf::automap_load(slot);
++    kf::hands_load(slot);   // PC extension (quick slots)
 +    kf::death_reload_note_save(slot);   // PC extension (reload on death)
 +    kf::mods_game_loaded(slot);   // PC extension (mods)
      return KF_SAVE_RESULT_OK;
@@ -8465,6 +8799,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
 +        save_catalog_read = true;
 +    }
 +    kf::automap_save(slot);
++    kf::hands_save(slot);   // PC extension (quick slots)
 +    kf::death_reload_note_save(slot);   // PC extension (reload on death)
 +    kf::mods_game_saved(slot);   // PC extension (mods): on_save
      return KF_SAVE_RESULT_OK;
@@ -8478,6 +8813,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
 +        std::printf("[quicksave] save failed (%d)\n", static_cast<int>(result));
 +    if (result == kf::SaveFileResult::Ok) {
 +        kf::automap_save(kf::SaveSlot::Quick);
++        kf::hands_save(kf::SaveSlot::Quick);   // PC extension (quick slots)
 +        kf::death_reload_note_save(kf::SaveSlot::Quick);   // PC extension (reload on death)
 +        kf::mods_game_saved(kf::SaveSlot::Quick);   // PC extension (mods): on_save
 +        kf::save_state_write_quick();   // PC extension: the exact state beside it
@@ -8514,6 +8850,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
 +    }
 +    save_state_apply(state);
 +    kf::automap_load(kf::SaveSlot::Quick);
++    kf::hands_load(kf::SaveSlot::Quick);   // PC extension (quick slots)
 +    kf::death_reload_note_save(kf::SaveSlot::Quick);   // PC extension (reload on death)
 +    kf::mods_game_loaded(kf::SaveSlot::Quick);   // PC extension (mods): on_load_game
 +    return true;
@@ -8586,6 +8923,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
 +        return false;
 +    }
 +    kf::automap_save(kf::SaveSlot::Aside);
++    kf::hands_save(kf::SaveSlot::Aside);   // PC extension (quick slots)
 +    kf::mods_game_saved(kf::SaveSlot::Aside);   // PC extension (mods): on_save
 +    return true;
 +}
@@ -8600,6 +8938,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
 +    }
 +    save_state_apply(state);
 +    kf::automap_load(kf::SaveSlot::Aside);
++    kf::hands_load(kf::SaveSlot::Aside);   // PC extension (quick slots)
 +    kf::mods_game_loaded(kf::SaveSlot::Aside);   // PC extension (mods): on_load_game
 +    return true;
 +}
@@ -8642,7 +8981,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
  void menu_play_input_sound(KfMenuSoundCue cue)
  {
      SoundRef sound;
-@@ -542,7 +957,7 @@ void screen_show_image_until_input(const char *path)
+@@ -542,7 +964,7 @@ void screen_show_image_until_input(const char *path)
      const auto alternate = comparison_image_read(path, game_graphics_runtime.display_state.asset_load_capacity);
      // Transparent glyph pixels need the original backdrop when replacing a page.
      kf::Image backdrop{};
@@ -8651,7 +8990,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
          kf::host_fail("Cannot capture the dialogue background.");
      bool showing_alternate = false;
      bool reported_unavailable = false;
-@@ -552,7 +967,7 @@ void screen_show_image_until_input(const char *path)
+@@ -552,7 +974,7 @@ void screen_show_image_until_input(const char *path)
          const bool compare = kf::host_action_held(kf::Action::compare_language);
          const bool show_alternate = compare && !alternate.empty();
          if (show_alternate != showing_alternate) {
@@ -8660,7 +8999,7 @@ index d3474864ec0f4578414b005ecaa89eae266de167..e7e843f85f2a3b77b172bbb1d037193c
                  kf::host_fail("Cannot restore the dialogue background.");
              if (show_alternate)
                  tim_upload_images(alternate.data(), alternate.size());
-@@ -597,11 +1012,13 @@ void talk_show_dialogue_page(KfFloorId floor, u8 stage, KfCharacterId character_
+@@ -597,11 +1019,13 @@ void talk_show_dialogue_page(KfFloorId floor, u8 stage, KfCharacterId character_
          kf_enum_encode<s32>(character_id) % 10 + '0';
      talk_image_path_template[talk_stage_offset] = stage + '0';
      talk_image_path_template[talk_page_offset] = page + '0';

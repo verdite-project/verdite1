@@ -267,7 +267,7 @@ centred sticks move nothing.
 
 `KF_TEST_INPUT=<poll>:<action>:<polls>,...` holds an action from that read of the buttons for that
 many reads: `up`, `down`, `left`, `right`, `confirm`, `back`, `inventory`, and `run` and `map`
-(`full_map`), which only mods read. `0:run:100000000` holds run throughout; checked 2026-10-31 with a run mod, since removed,
+(`full_map`), which only mods read, and `weapon`, `spell`, `next`, `previous`, `use` (the quick slots'). `0:run:100000000` holds run throughout; checked 2026-10-31 with a run mod, since removed,
 the player walks 1.58 times as far in 1.5 seconds from the start.
 
 `KF_TEST_NO_PAUSE=1` keeps the game running while its window is unfocused, which it otherwise
@@ -447,6 +447,7 @@ branch point.
 | analog tuning: curves, deadzones, ease, accel, tank, inverts | `Analog.cs` | done (2026-10-23): the shaping in libverdite (`verdite/stick.h`), the options and per-axis state in `port/platform/analog.cpp`, and a line in each of the player update's four velocity branches asking it for the velocity (`host_analog_velocity`), so nothing is pre-loaded to steer the game's own branch; centred, the D-pad's branches run. Twin stick by default; off in Classic mode. Not carried: `AnalogProbe` |
 | pad layout `jp`/`west` | `PadLayout.cs` | done (2026-10-23): two face-button tables, chosen by `controls.pad_layout` (West by default); only the gamepad's bindings change, so the keyboard, mouse and agent need no subtraction. Since 2026-11-21 the tables are in `port/platform/bindings.cpp` and set only the face buttons' defaults: pad actions the player changed keep their lists, and the unchanged ones follow the layout ("Control bindings" below) |
 | mouse on the menus | Verdite2's `patches/MenuMouse.cs` (KF2; KF1's main had none) | done (2026-10-25): `verdite/menu_pointer.h` in libverdite (game-agnostic, unit-tested), `port/platform/menu_pointer.cpp` (SDL to game pixels, the presses into `host_read_buttons`), Controls > *Mouse in menus* (`controls.menu_pointer`, on, kept in Classic mode as mouse look is). See "The mouse on the menus" below |
+| quick slots | Holyland's `game/hands.c` | done (2026-12-21): see "Quick slots" below |
 | reload on death | Verdite2's `AutoReload.cs`, Verdite3's `patches/AutoReload.cs` | done (2026-11-06): see "Reload on death" below |
 | enemy turn speed | Verdite2's `EnemyTurn.cs` (KF2, `81c02db` there) | done (2026-10-23), reworked for KF1: its enemies already turn 60-80 a tick (32, 48 and 10 for a few) against the D-pad's 28, so the turn rate alone was not what let a player circle them; the pursuit re-aims at the player on only one update in eight, and a retreat only as it starts. Gameplay > *Enemy turn speed* (x1-x4, x1.5 by default, x1 in Classic mode, `gameplay.enemy_turn`; since 2026-10-26 the Fixed mode beside the default Automatic, "Automatic enemy turn" below) multiplies the turn of a pursuit or a retreat, not a wander or the way home; above x1 the enemy keeps the player in sight (no setting since 2026-11-03), re-aiming both every update, the random draw kept so the sequence is the game's. Staged on floor 1 (an enemy of turn 80 put 2,500 ahead, the player strafing round it at 180 a tick, three runs each): at x1 it lost the player in every run and wandered off, with 4-5 melee attacks; at x1.5 with tracking it stayed at about 2,550 and started 8-10, at x2 7-15; x1.5 without tracking lost the player too. Not carried: V2's tracking while standing, since a KF1 enemy near the player is pursuing, not standing |
 | rumble, gyro aim | Verdite Core `Rumble.cs`, `GyroAim.cs` | SDL3 has both |
@@ -514,7 +515,7 @@ density) is not exercised by that and is the user's to judge in play.
 ## Control bindings
 
 Done 2026-11-21. F1 > Settings > Controls ends with two sections, *Keyboard and mouse* and
-*Gamepad buttons*, each listing the 21 actions with their controls, up to four a group, and a
+*Gamepad buttons*, each listing the 26 actions with their controls, up to four a group, and a
 row that resets the group. A control is added by [+] and pressing it, and removed from its
 chip's popup.
 
@@ -541,8 +542,8 @@ chip's popup.
   is the capture's cancel and the overlay's close, so it could never be captured back, and keeps a
   way out on the keyboard. F1, F11 and Alt+Enter stay the overlay's and fullscreen's; Guide is not
   bindable. A note row on the page names the reserved keys.
-- **Room proved at build time.** Six fixed bindings plus 2 groups × 21 actions × 4 controls is
-  174, within the input table's 192 (a `static_assert` in `bindings.cpp`). A new table replaces
+- **Room proved at build time.** Six fixed bindings plus 2 groups × 26 actions × 4 controls is
+  214, within the input table's 224 (a `static_assert` in `bindings.cpp`). A new table replaces
   the old in one step (`input_set_bindings`): a control held through the change stays held only
   if it keeps its action, so a key held while rebinding neither sticks nor presses its new action.
 - **Capture.** Keys rows take a key down (not a repeat), normalised as the game matches it, or a
@@ -900,6 +901,39 @@ them.
 The rule is `port/ext/creature_feedback_rule.cpp`, tested in `port/tests/creature_feedback.cpp`. Not judged
 in play: the red's strength and length, the hold and fade times, and how the see-through body looks in
 motion. The share changes once per game update, not per displayed frame.
+
+## Quick slots
+
+Gameplay > *Quick slots* (`hands.*` in `settings.json`; off, and off in Classic mode; QUICK SLOTS on the
+game menu's GAMEPLAY page). Holyland's hands: two weapons, two spells and five hotkeys, swapped and used
+without opening the menu, shown as three cards. The interface is `kf/platform/hands.h`.
+
+- **The slot in hand is what the game has equipped.** Every update the slot in use takes the game's weapon
+  and spell, so the menu, a save or a script changing them changes the slot. Equipping what the other slot
+  holds trades the two. A weapon or spell the player no longer has leaves its slot; a hotkey keeps an item
+  used up, for when more are found.
+- **Controls.** 1 and 2 swap weapon and spell, 3 and 4 step the hotkeys, E uses the one shown. On a pad, in
+  play only, the d-pad's right, left, down and up do the first four and Select the last
+  (`bindings_with_hands`), so Select no longer pauses and the d-pad no longer walks; the left stick does. A
+  button the player rebound keeps the player's action. Touch gets four buttons. On an AZERTY keyboard the
+  digits need Shift and want rebinding: the game matches letters by their place, digits by what they type.
+- **In play.** Presses count only while the player is in control; those made in a message, a scene or while
+  dying are dropped. A weapon swap in mid-swing waits for its end, 2 s at most. A refused press flashes the
+  card red with the menu's error sound.
+- **Hotkeys** run the ends of the game's own Use item and Use magic (`menu_consume_item`,
+  `menu_cast_magic`, taken out of their panels). Maps, mods' items and the port's own are not offered.
+- **"Put in"** (`menu_put_box`) takes the place of Use / No and Equip / No in the Use, Weapon and Magic
+  lists. A slot already holding the thing elsewhere refuses it; choosing a hotkey that holds it takes it out.
+- **Saves.** `slot1.hands`, `quick.hands`, `aside.hands`: one line of text beside the save
+  (`hands_rule.h`), read whole or not at all. No file, empty slots. A coop world's character starts with
+  empty slots, and they are not kept with the party's world.
+- **The cards** (`hands_hud.cpp`) are the menu's box sprite cut in nine round the item's own model, read
+  once as it comes to hand and drawn flat to the HUD. The disc's spell pictures are pages of text, so a
+  spell shows a sprite from the effects page instead (`spell_sprites`). They fade to a quarter after 4 s.
+
+The rules and the layout are tested in `port/tests/hands.cpp`. `hands` on the command channel shows the
+slots and presses their keys. Not judged in play: the cards' size, place and brightness, the pose of the
+models, the sprite chosen for each spell, and the "Put in" box.
 
 ## Open questions
 
