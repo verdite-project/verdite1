@@ -24,7 +24,8 @@
     }
   ],
   "start": {
-    "program": ["verdite1-launcher.exe", "Verdite1.app", "Verdite1-x86_64.AppImage"]
+    "program": ["verdite1-launcher.exe", "Verdite1.app", "Verdite1-x86_64.AppImage"],
+    "opens": "game"
   },
   "prepare": {
     "program": ["verdite1-launcher.exe", "Verdite1.app", "Verdite1-x86_64.AppImage"],
