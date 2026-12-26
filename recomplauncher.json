@@ -2,6 +2,7 @@
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
   "name": "Verdite1",
+  "handles_discord_presence": true,
   "repo": "verdite-project/verdite1",
   "inputs": [
     {
@@ -23,7 +24,8 @@
     }
   ],
   "start": {
-    "program": ["verdite1-launcher.exe", "Verdite1.app", "Verdite1-x86_64.AppImage"]
+    "program": ["verdite1-launcher.exe", "Verdite1.app", "Verdite1-x86_64.AppImage"],
+    "opens": "game"
   },
   "prepare": {
     "program": ["verdite1-launcher.exe", "Verdite1.app", "Verdite1-x86_64.AppImage"],
