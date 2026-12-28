@@ -495,23 +495,6 @@ slot keycap img {
 	height: 28dp;
 }
 
-/* ---- A narrow window or a phone: no help column, larger rows ------------------------------------------------------ */
-body.touch #help {
-	display: none;
-}
-
-body.touch row {
-	min-height: 46dp;
-}
-
-body.touch tab {
-	padding: 12dp 18dp 12dp 23dp;
-}
-
-body.touch #prompts {
-	display: none;
-}
-
 /* ---- The first-run setup (body.setup: port/ui/setup_screen.cpp) ------------------------------------------------------
    The same window: the step in the sidebar in place of the pages, the page's title and its few words, its rows (the
    Welcome's cards, then Back, Next, Finish as buttons). */
@@ -599,10 +582,6 @@ row.way label {
 
 row.way.focused {
 	border-color: #e8cc8a;
-}
-
-body.touch row.card {
-	padding: 14dp 18dp;
 }
 
 /* ---- The update notice (body.notice: port/ext/update_notice.cpp and mod_link.cpp) and the menu's badge ------------------------------ */

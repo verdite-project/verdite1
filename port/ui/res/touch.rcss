@@ -1,0 +1,768 @@
+/* The F1 menu on a phone or a tablet (touch.rml, port/ui/touch_menu.cpp), in kf1.rcss's colours. Nothing to press is
+   smaller than 44 dp. The whole screen is the menu's, but for the choices and the touch controls' page, which leave the
+   game in sight to show what they change. */
+
+div, h1, h2, p, header, row, words, label, about, note, choice, tile {
+	display: block;
+}
+
+body {
+	font-family: Cabin;
+	font-size: 17dp;
+	color: #e6e0cc;
+	width: 100%;
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+}
+
+#shade {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	decorator: vertical-gradient(#10121e #07080e); /* (solid: the gauges showed through the words) */
+}
+
+body.choices #shade, body.controls #shade {
+	display: none;
+}
+
+/* ---- The screen inside a camera's cutout and the system bars (their widths are written in) ---- */
+#across {
+	display: flex;
+	flex-direction: row;
+	flex: 1;
+	min-height: 0;
+}
+
+#screen {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+}
+
+#home-panel, #page-panel, #choices-panel, #setup-panel {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	right: 0;
+	display: flex;
+	flex-direction: column;
+	visibility: hidden;
+}
+
+body.home #home-panel, body.page #page-panel, body.choices #choices-panel, body.setup #setup-panel {
+	visibility: visible;
+}
+
+header {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	height: 52dp;
+	box-sizing: border-box;
+	padding: 0 16dp 0 28dp;
+	border-bottom: 1dp #262a3e;
+}
+
+#page-panel header, #choices-panel header {
+	padding-left: 12dp;
+}
+
+h1 {
+	font-size: 23dp;
+	letter-spacing: 1dp;
+	color: #e8cc8a;
+	white-space: nowrap;
+}
+
+.grow {
+	flex: 1;
+}
+
+icon {
+	display: block;
+	width: 48dp;
+	height: 48dp;
+	image-color: #e8cc8a;
+	cursor: pointer;
+}
+
+icon.close {
+	decorator: image(icon_close.alpha contain);
+}
+
+icon.back {
+	decorator: image(icon_back.alpha contain);
+}
+
+#version {
+	font-size: 13dp;
+	color: #8f8b9c;
+	margin-left: 16dp;
+}
+
+#update {
+	margin-left: 16dp;
+}
+
+badge {
+	display: inline-block;
+	padding: 12dp 14dp;
+	background-color: #d4b038;
+	color: #14120a;
+	font-size: 14dp;
+	cursor: pointer;
+}
+
+/* ---- Home ---- */
+#home {
+	display: flex;
+	flex-direction: row;
+	flex: 1;
+	min-height: 0;
+	padding: 12dp 28dp 12dp 28dp;
+}
+
+#home-actions {
+	display: flex;
+	flex-direction: column;
+	width: 34%;
+	max-width: 300dp;
+	margin-right: 18dp;
+	overflow-y: auto;
+}
+
+#home-pages {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-content: stretch;
+	flex: 1;
+	min-width: 0;
+	margin: -4dp;
+	overflow-y: auto;
+}
+
+tile {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	box-sizing: border-box;
+	border: 1dp #3d425c;
+	background-color: #0d0f19e0;
+	padding: 4dp 14dp;
+	cursor: pointer;
+}
+
+#home-actions tile {
+	flex: 1 0 auto;
+	min-height: 56dp;
+	margin-bottom: 8dp;
+}
+
+#home-pages tile {
+	flex: 1 0 auto;
+	width: 46%;
+	min-height: 54dp;
+	margin: 4dp;
+}
+
+#home-actions #home-3 {
+	margin-bottom: 0; /* (level with the pages' last) */
+}
+
+tile value {
+	width: 52dp;
+	font-size: 15dp;
+}
+
+/* what a finger is on */
+tile:hover, choice:hover {
+	background-color: #1d2032;
+}
+
+tile.resume:hover {
+	background-color: #e3cc7d;
+}
+
+tile.volume:hover, tile.disabled:hover {
+	background-color: #0d0f19;
+}
+
+row:hover {
+	background-color: #ffffff0a;
+}
+
+row.heading:hover, row.number:hover, row.status:hover, row.disabled:hover {
+	background-color: #00000000;
+}
+
+tile img {
+	width: 24dp;
+	height: 24dp;
+	margin-right: 14dp;
+	image-color: #e8cc8a;
+}
+
+tile words {
+	flex: 1;
+	min-width: 0;
+}
+
+tile about {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+tile.resume {
+	justify-content: center;
+	border-color: #d4b038;
+	background-color: #d4b038;
+	color: #14120a;
+	font-size: 21dp;
+}
+
+tile.volume {
+	cursor: auto;
+}
+
+tile.disabled {
+	color: #6f6c80;
+	border-color: #262a3e;
+}
+
+tile.disabled img {
+	image-color: #55536a;
+}
+
+body.pad tile.focused {
+	border-color: #f4eedc;
+	background-color: #2e2a1c;
+}
+
+body.pad tile.resume.focused {
+	background-color: #e3cc7d;
+}
+
+/* ---- A page's rows ---- */
+#page, #choices {
+	display: block;
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 0 28dp 20dp 28dp;
+}
+
+row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	min-height: 62dp;
+	padding: 6dp 0;
+	border-bottom: 1dp #262a3e;
+	cursor: pointer;
+}
+
+row.heading {
+	display: block;
+	min-height: 0;
+	padding: 18dp 0 6dp 0;
+	font-size: 15dp;
+	letter-spacing: 1.5dp;
+	color: #c8ae74;
+	cursor: auto;
+}
+
+/* (a slider, or a binding's slots, take a line of their own) */
+row.number, row.binding {
+	flex-wrap: wrap;
+}
+
+row.number, row.status, row.disabled {
+	cursor: auto;
+}
+
+row.action label {
+	color: #e8cc8a;
+}
+
+row.disabled, row.disabled label {
+	color: #6f6c80;
+}
+
+row.disabled more {
+	image-color: #55536a;
+}
+
+body.pad row.focused {
+	decorator: horizontal-gradient(#e8cc8a2c #e8cc8a00);
+}
+
+words {
+	flex: 1;
+	min-width: 0;
+	margin-right: 18dp;
+}
+
+about {
+	font-size: 14dp;
+	line-height: 1.3;
+	color: #a5a1b2;
+}
+
+row.disabled about {
+	color: #6f6c80;
+}
+
+note {
+	font-size: 14dp;
+	line-height: 1.3;
+	color: #c8ae74;
+}
+
+value {
+	display: block;
+	flex-shrink: 0;
+	color: #e8cc8a;
+	text-align: right;
+	white-space: nowrap;
+}
+
+row.status value {
+	flex-shrink: 1;
+	max-width: 420dp;
+	white-space: normal;
+}
+
+row.disabled value {
+	color: #6f6c80;
+}
+
+more {
+	display: block;
+	flex-shrink: 0;
+	width: 24dp;
+	height: 24dp;
+	margin-left: 8dp;
+	image-color: #e8cc8a;
+	decorator: image(icon_next.alpha contain);
+}
+
+switch {
+	display: block;
+	flex-shrink: 0;
+	position: relative;
+	box-sizing: border-box;
+	width: 58dp;
+	height: 32dp;
+	border: 1dp #545a7a;
+	border-radius: 16dp;
+	background-color: #262a3e;
+}
+
+switch knob {
+	display: block;
+	position: absolute;
+	left: 3dp;
+	top: 3dp;
+	width: 24dp;
+	height: 24dp;
+	border-radius: 12dp;
+	background-color: #a5a1b2;
+}
+
+row.on switch {
+	border-color: #d4b038;
+	background-color: #d4b038;
+}
+
+row.on switch knob {
+	left: 29dp;
+	background-color: #14120a;
+}
+
+row.disabled switch {
+	border-color: #262a3e;
+	background-color: #14161f;
+}
+
+row.disabled switch knob {
+	background-color: #55536a;
+}
+
+picks {
+	display: flex;
+	flex-shrink: 0;
+	flex-direction: row;
+	border: 1dp #545a7a;
+}
+
+pick {
+	display: block;
+	height: 44dp;
+	line-height: 44dp;
+	padding: 0 16dp;
+	color: #c4beaa;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+pick.chosen {
+	background-color: #d4b038;
+	color: #14120a;
+}
+
+/* (its content box is the track, so a finger's place along it is the value's; the padding is there to be grabbed) */
+slider {
+	display: block;
+	flex: 0 0 100%;
+	box-sizing: border-box;
+	height: 44dp;
+	padding: 19dp 16dp;
+	cursor: pointer;
+}
+
+tile slider {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+track {
+	display: block;
+	position: relative;
+	width: 100%;
+	height: 6dp;
+	background-color: #30354c;
+}
+
+fill {
+	display: block;
+	height: 6dp;
+	background-color: #e8cc8a;
+}
+
+slider knob {
+	display: block;
+	position: absolute;
+	top: -10dp;
+	margin-left: -13dp;
+	width: 26dp;
+	height: 26dp;
+	border-radius: 13dp;
+	background-color: #f4eedc;
+}
+
+row.disabled fill {
+	background-color: #55536a;
+}
+
+row.disabled slider knob {
+	background-color: #6f6c80;
+}
+
+fixed, chip, slot {
+	display: inline-block;
+}
+
+chip, slot {
+	min-width: 44dp;
+	height: 44dp;
+	line-height: 44dp;
+	box-sizing: border-box;
+	margin-left: 6dp;
+	padding: 0 10dp;
+	border: 1dp #3d425c;
+	text-align: center;
+	font-size: 15dp;
+}
+
+chip {
+	color: #8f8b9c;
+}
+
+slot {
+	cursor: pointer;
+}
+
+body.pad row.focused slot.chosen {
+	border-color: #e8cc8a;
+}
+
+slot.listening {
+	color: #f0b49a;
+	border-color: #d27a5a;
+	background-color: #4a2418;
+}
+
+/* ---- KF1's own pages: Online, Report (port/ui/menu_page.h) ---- */
+.hidden {
+	display: none;
+}
+
+#part p, .page-text {
+	line-height: 1.35;
+	margin: 10dp 0;
+}
+
+#part .dim {
+	font-size: 14dp;
+	color: #a5a1b2;
+}
+
+input {
+	display: block;
+	width: 320dp;
+	height: 44dp;
+	line-height: 44dp;
+	box-sizing: border-box;
+	padding: 0 12dp;
+	border: 1dp #545a7a;
+	background-color: #07080e;
+	cursor: text;
+}
+
+input:focus {
+	border-color: #e8cc8a;
+}
+
+/* their rows are buttons, side by side */
+buttons {
+	display: block;
+	margin: 14dp 0 10dp 0;
+}
+
+buttons row, #ways row {
+	display: inline-block;
+	min-height: 0;
+	height: 48dp;
+	line-height: 48dp;
+	box-sizing: border-box;
+	margin-right: 12dp;
+	padding: 0 26dp;
+	border: 1dp #a88f5c;
+	background-color: #0d0f19;
+	color: #e8cc8a;
+}
+
+buttons row:hover, #ways row:hover {
+	background-color: #2e2a1c;
+}
+
+body.pad buttons row.focused, body.pad #ways row.focused {
+	border-color: #f4eedc;
+	background-color: #2e2a1c;
+}
+
+/* ---- The first-run setup (setup_touch.rml) ---- */
+#steps {
+	font-size: 15dp;
+	color: #a5a1b2;
+}
+
+body.setup header {
+	padding: 0 28dp;
+}
+
+body.setup #heading {
+	padding-top: 12dp;
+	font-size: 15dp;
+	line-height: 1.35;
+	color: #c4beaa;
+}
+
+body.setup #heading p {
+	margin-bottom: 6dp;
+}
+
+#ways {
+	display: flex;
+	flex-direction: row-reverse; /* Next is first for a pad, and right for a thumb */
+	justify-content: space-between;
+	flex-shrink: 0;
+	padding: 8dp 28dp 10dp 28dp;
+	border-top: 1dp #262a3e;
+}
+
+#ways row {
+	min-width: 150dp;
+	margin: 0;
+	text-align: center;
+}
+
+#ways row.main {
+	border-color: #d4b038;
+	background-color: #d4b038;
+	color: #14120a;
+}
+
+#ways row.main:hover {
+	background-color: #e3cc7d;
+}
+
+body.setup list {
+	display: block;
+	padding: 8dp 0 4dp 0;
+}
+
+body.welcome #rows {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	margin: 4dp -4dp 0 -4dp;
+}
+
+row.card {
+	display: block;
+	flex: 1 0 auto;
+	width: 46%;
+	box-sizing: border-box;
+	margin: 4dp;
+	padding: 10dp 16dp;
+	border: 1dp #3d425c;
+	background-color: #0d0f19;
+}
+
+row.card:hover {
+	background-color: #1d2032;
+}
+
+row.card label {
+	font-size: 19dp;
+	color: #e8cc8a;
+}
+
+row.card about {
+	margin-top: 2dp;
+}
+
+arrow {
+	display: block;
+	width: 44dp;
+	height: 44dp;
+	line-height: 44dp;
+	font-size: 22dp;
+	text-align: center;
+	color: #e8cc8a;
+	cursor: pointer;
+}
+
+/* ---- The choices, right of the game ---- */
+#choices-panel {
+	left: auto;
+	width: 52%;
+	border-left: 1dp #545a7a;
+	decorator: vertical-gradient(#10121ef4 #07080ef7);
+}
+
+#choices about {
+	margin: 12dp 0;
+}
+
+/* (not a flex box: RmlUi draws no words straight inside one) */
+choice {
+	box-sizing: border-box;
+	min-height: 52dp;
+	margin-bottom: 8dp;
+	padding: 13dp 16dp;
+	border: 1dp #3d425c;
+	background-color: #0d0f19;
+	font-size: 18dp;
+	cursor: pointer;
+}
+
+/* (discs, not borders: RmlUi draws a thick round border square-cornered) */
+radio {
+	display: inline-block;
+	position: relative;
+	width: 20dp;
+	height: 20dp;
+	margin-right: 14dp;
+	border-radius: 10dp;
+	background-color: #545a7a;
+	vertical-align: -3dp;
+}
+
+dot {
+	display: block;
+	position: absolute;
+	left: 2dp;
+	top: 2dp;
+	width: 16dp;
+	height: 16dp;
+	border-radius: 8dp;
+	background-color: #0d0f19;
+}
+
+choice.chosen radio {
+	background-color: #e8cc8a;
+}
+
+choice.chosen dot {
+	left: 6dp;
+	top: 6dp;
+	width: 8dp;
+	height: 8dp;
+	border-radius: 4dp;
+}
+
+choice.chosen {
+	border-color: #e8cc8a;
+	background-color: #2e2a1c;
+	color: #e8cc8a;
+}
+
+body.pad choice.highlighted {
+	border-color: #f4eedc;
+}
+
+/* ---- The touch controls' page, between the stick and the buttons it changes ----
+   The stick reaches 0.45 of the screen's height from the left (port/platform/touch.cpp), which is what vh counts. */
+body.controls #page-panel {
+	left: 47vh;
+	right: auto;
+	bottom: auto;
+	width: 360dp;
+	max-height: 100%;
+	border: 1dp #545a7a;
+	border-top-width: 0;
+	box-sizing: border-box;
+	decorator: vertical-gradient(#10121ef4 #07080ef7);
+}
+
+body.controls #page {
+	flex: 0 1 auto;
+	padding: 8dp 20dp 8dp 20dp;
+}
+
+body.controls row {
+	min-height: 0;
+	border-bottom-width: 0;
+}
+
+body.controls row.heading, body.controls about {
+	display: none;
+}
+
+/* A scroll area's bar: RmlUi gives it no size of its own, so unstyled it covers the content. */
+scrollbarvertical {
+	width: 5dp;
+}
+
+scrollbarvertical slidertrack {
+	background-color: #00000000;
+}
+
+scrollbarvertical sliderbar {
+	background-color: #3d425c;
+}
+
+scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc, scrollbarhorizontal {
+	width: 0;
+	height: 0;
+}

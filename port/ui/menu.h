@@ -2,7 +2,8 @@
 #define KF_UI_MENU_H
 // The F1 menu (port/ui/res/menu.rml): the option table's pages as tabs, moved
 // about by keys, a pad, the pointer or a finger (verdite/menu_model.h), with
-// the Bindings page's rows through the capture (binding_capture.cpp).
+// the Bindings page's rows through the capture (binding_capture.cpp). On a
+// phone or a tablet it is drawn as touch_menu.h's screens instead.
 // Game thread.
 #include <SDL3/SDL.h>
 
@@ -14,6 +15,8 @@ struct Action;
 
 namespace kf::ext {
 [[nodiscard]] bool menu_open();
+// A phone's touch controls are to be drawn behind the menu, as its page changes them.
+[[nodiscard]] bool menu_shows_touch_controls();
 void menu_set_open(bool open);
 // Opens on the page of that title (KF_TEST_SETTINGS), or its first.
 void menu_open_page(std::string_view title);

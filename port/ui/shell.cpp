@@ -104,6 +104,8 @@ bool touch_event(const SDL_Event &event, verdite::ui::Screen &screen) {
         const bool over = screen.pointer_over_document();
         if (over)
             screen.touch_down(static_cast<std::int64_t>(event.tfinger.fingerID), x, y);
+        else
+            screen.pointer_leave(); // (or what opens under it next, by the gear, starts lit)
         return over;
     }
     case SDL_EVENT_FINGER_MOTION:
@@ -112,6 +114,9 @@ bool touch_event(const SDL_Event &event, verdite::ui::Screen &screen) {
     case SDL_EVENT_FINGER_UP:
         screen.touch_up(static_cast<std::int64_t>(event.tfinger.fingerID), x, y);
         return false;   // (the game lets go of its own fingers)
+    case SDL_EVENT_FINGER_CANCELED:
+        screen.touch_cancel(static_cast<std::int64_t>(event.tfinger.fingerID));
+        return false;
     default:
         return false;
     }
@@ -180,6 +185,7 @@ bool interface_event(const SDL_Event &event) {
     case SDL_EVENT_FINGER_DOWN:
     case SDL_EVENT_FINGER_MOTION:
     case SDL_EVENT_FINGER_UP:
+    case SDL_EVENT_FINGER_CANCELED:
         return touch_event(event, screen);
     case SDL_EVENT_KEY_DOWN:
     case SDL_EVENT_TEXT_INPUT:

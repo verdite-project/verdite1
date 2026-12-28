@@ -4,7 +4,8 @@ so the game needs no PNG decoder: holyland's format (verdite/ui.h: alpha_mask). 
 (image-color). Run after changing a picture; the masks are committed. Needs Pillow.
 
 The pictures: logo.png and logo_one.png are "Verdite" and its 1 cut from Verdite1's logo (the README's, without
-the knight), at one scale; the corners are holyland's (its tools/ui_ornaments.py)."""
+the knight), at one scale; the corners are holyland's (its tools/ui_ornaments.py). icons/*.png are icons/*.svg drawn by ImageMagick:
+magick -background none icon.svg icon.png."""
 import struct
 import sys
 from pathlib import Path
@@ -19,7 +20,9 @@ MASKS = [
     ("corner_tr.png", "corner_tr.alpha"),
     ("corner_bl.png", "corner_bl.alpha"),
     ("corner_br.png", "corner_br.alpha"),
-]
+] + [(f"icons/{name}.png", f"icon_{name}.alpha") for name in (
+    "back", "box", "close", "finger", "flag", "keys", "load", "next", "pad", "people", "save", "screen", "sliders",
+    "sun", "sword", "volume")]   # the touch menu's, 24 dp (back and close in a 48 dp button)
 
 
 def make_mask(source: Path, target: Path) -> None:

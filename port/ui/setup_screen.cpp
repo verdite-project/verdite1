@@ -2,7 +2,9 @@
 #include "setup_screen.h"
 
 #include "game_window_art.h"
+#include "internal.hpp"
 #include "menu_input.h"
+#include "safe_area.h"
 #include "shell.h"
 
 #include <verdite/menu_model.h>
@@ -20,7 +22,11 @@
 
 namespace kf::ext {
 namespace {
-constexpr const char *document_path = "setup.rml";
+constexpr const char *desktop_document = "setup.rml";
+constexpr const char *touch_document = "setup_touch.rml";
+const char *document_path() {
+    return has_touch_screen() ? touch_document : desktop_document;
+}
 constexpr const char *keep_label = "Keep as is";
 constexpr const char *keep_help = "Set by hand. Choose one of these to replace it, or keep it as it is.";
 constexpr const char *gpu_cost_note = "Higher GPU cost.";
@@ -51,7 +57,7 @@ struct Line {
 
 verdite::ui::Document *document() {
     verdite::ui::Screen *screen = interface_screen();
-    return screen ? screen->load(document_path) : nullptr;
+    return screen ? screen->load(document_path()) : nullptr;
 }
 
 std::string text_rml(const std::string &text) {
@@ -78,6 +84,7 @@ struct SetupMenuScreen::State final : verdite::MenuRows {
     MenuInputs inputs;
     bool new_page = false;   // the next frame starts at the page's first row
     int shown_row = -1;
+    bool shown_list = false; // whether its list was open when last scrolled to
 
     // ---- MenuRows: the list is one tab ----
     int tab_count() const override { return view ? 1 : 0; }
@@ -111,7 +118,11 @@ struct SetupMenuScreen::State final : verdite::MenuRows {
     void go_on();   // Next, or Finish on the summary
     void go_back();
 
-    std::string heading_rml() const;
+    std::string title() const;
+    std::string words_rml() const;
+    std::string touch_control_rml(int index, const Line &line, const MenuRowShape &shape) const;
+    std::string touch_row_rml(int index, const Line &line) const;
+    void write_touch(verdite::ui::Document &page) const;
     std::string steps_rml() const;
     std::string rows_rml() const;
     std::string row_rml(int index, const Line &line) const;
@@ -278,25 +289,38 @@ void SetupMenuScreen::State::input(verdite::MenuInput input) {
 
 // ---- the document ----
 
-std::string SetupMenuScreen::State::heading_rml() const {
+std::string SetupMenuScreen::State::title() const {
+    const verdite::SetupPageView &page = shown();
+    switch (page.step) {
+    case SetupStep::Welcome:
+        return page.welcome ? page.welcome->title : std::string();
+    case SetupStep::Page:
+        return page.spec_page ? page.spec_page->title : std::string();
+    case SetupStep::Summary:
+        return "Ready";
+    }
+    return {};
+}
+
+std::string SetupMenuScreen::State::words_rml() const {
     const verdite::SetupPageView &page = shown();
     switch (page.step) {
     case SetupStep::Welcome:
         if (!page.welcome)
             return {};
-        return "<h1>" + verdite::rml_escaped(page.welcome->title) + "</h1>" + text_rml(page.welcome->text) +
-               "<p class=\"prompt\">" + verdite::rml_escaped(page.welcome->prompt) + "</p>";
+        return text_rml(page.welcome->text) + "<p class=\"prompt\">" +
+               verdite::rml_escaped(page.welcome->prompt) + "</p>";
     case SetupStep::Page: {
         if (!page.spec_page)
             return {};
         // A one-paragraph intro is secondary, so dim; a page explaining at length is meant to be read.
         const std::string &text = page.spec_page->text;
         const bool long_text = text.find("\n\n") != std::string::npos;
-        return "<h1>" + verdite::rml_escaped(page.spec_page->title) + "</h1>" + "<div class=\"" +
-               (long_text ? "read" : "dim") + "\">" + text_rml(text) + "</div>";
+        return std::string("<div class=\"") + (long_text ? "read" : "dim") + "\">" +
+               text_rml(text) + "</div>";
     }
     case SetupStep::Summary:
-        return "<h1>Ready</h1><p class=\"dim\">These choices will be applied:</p>";
+        return "<p class=\"dim\">These choices will be applied:</p>";
     }
     return {};
 }
@@ -366,7 +390,7 @@ std::string SetupMenuScreen::State::value_rml(int index, const Line &line, const
 std::string SetupMenuScreen::State::list_rml(const Line &line) const {
     const std::vector<std::string> names = answers(line);
     const int current = shape(0, model.row()).current;
-    std::string out = "<list>";
+    std::string out = "<list id=\"open-list\">";
     for (std::size_t i = 0; i < names.size(); ++i) {
         const int choice = static_cast<int>(i);
         std::string classes = choice == model.list_choice() ? "highlighted" : "";
@@ -374,6 +398,8 @@ std::string SetupMenuScreen::State::list_rml(const Line &line) const {
             classes += classes.empty() ? "chosen" : " chosen";
         out += "<choice data-action=\"choice\" data-value=\"" + std::to_string(i) + "\"";
         out += classes.empty() ? ">" : " class=\"" + classes + "\">";
+        if (has_touch_screen())
+            out += "<radio><dot/></radio>";
         out += verdite::rml_escaped(names[i]) + "</choice>";
     }
     return out + "</list>";
@@ -467,10 +493,103 @@ std::string SetupMenuScreen::State::help_rml() const {
     return {};
 }
 
+// ---- on a phone (setup_touch.rml, in the touch menu's rows: verdite/option_menu.h) ----
+
+std::string SetupMenuScreen::State::touch_control_rml(int index, const Line &line,
+                                                      const MenuRowShape &shape) const {
+    const std::string here = std::to_string(index);
+    switch (shape.kind) {
+    case MenuRowKind::Toggle:
+        return "<switch><knob/></switch>";
+    case MenuRowKind::Choice: {
+        const std::vector<std::string> names = answers(line);
+        const bool named =
+            shape.current >= 0 && static_cast<std::size_t>(shape.current) < names.size();
+        return "<value>" +
+               verdite::rml_escaped(named ? names[static_cast<std::size_t>(shape.current)]
+                                          : "Custom") +
+               "</value><more/>";
+    }
+    case MenuRowKind::Number: {
+        const verdite::OptionRowView &each = option(line).row;
+        return "<arrow data-action=\"step\" data-value=\"" + here + ":-1\">-</arrow><value>" +
+               verdite::rml_escaped(verdite::option_value_label(*each.row, each.value)) +
+               "</value><arrow data-action=\"step\" data-value=\"" + here + ":1\">+</arrow>";
+    }
+    case MenuRowKind::Status:
+        return "<value>" + verdite::rml_escaped(line.value) + "</value>";
+    case MenuRowKind::Heading:
+    case MenuRowKind::Binding:
+    case MenuRowKind::Action:
+        break;
+    }
+    return {};
+}
+
+std::string SetupMenuScreen::State::touch_row_rml(int index, const Line &line) const {
+    if (line.kind == LineKind::Heading)
+        return "<row class=\"heading\">" + verdite::rml_escaped(line.label) + "</row>";
+    const MenuRowShape row_shape = shape(0, index);
+    const auto about = [](const std::string &text) {
+        return text.empty() ? text : "<about>" + verdite::rml_escaped(text) + "</about>";
+    };
+    std::string classes = line.kind == LineKind::Preset           ? "card"
+                          : row_shape.kind == MenuRowKind::Status ? "status"
+                                                                  : "";
+    if (line.kind == LineKind::Way && line.value != "back" && line.value != "skip")
+        classes = "main";
+    if (row_shape.kind == MenuRowKind::Toggle && row_shape.current == 1)
+        classes += " on";
+    if (model.row() == index)
+        classes += " focused";
+    const std::string here = std::to_string(index);
+    std::string out = "<row id=\"row-" + here + "\" data-action=\"row\" data-value=\"" + here +
+                      "\" class=\"" + classes + "\">";
+    if (line.kind == LineKind::Way)
+        return out + verdite::rml_escaped(line.label) + "</row>";
+    out += "<words><label>" + verdite::rml_escaped(line.label) + "</label>";
+    if (line.kind == LineKind::Preset) {
+        const verdite::SetupPreset &preset = *shown().presets[line.index];
+        return out + about(preset.help) + about(preset.summary) + "</words></row>";
+    }
+    if (line.kind == LineKind::Group) {
+        const verdite::SetupGroupView &each = group(line);
+        if (each.chosen) {
+            const verdite::SetupChoice &choice = each.group->choices[*each.chosen];
+            out += about(choice.help) +
+                   (choice.higher_gpu_cost ? about(gpu_cost_note) : std::string());
+        } else {
+            out += about(each.group->help);
+        }
+    } else if (line.kind == LineKind::Option) {
+        out += about(option(line).row.row->help);
+    }
+    out += "</words>" + touch_control_rml(index, line, row_shape) + "</row>";
+    return model.row() == index && model.list_open() ? out + list_rml(line) : out;
+}
+
+void SetupMenuScreen::State::write_touch(verdite::ui::Document &page) const {
+    page.set_body_classes(shown().step == SetupStep::Welcome ? "setup welcome" : "setup");
+    write_safe_area(page);
+    page.set_text("title", title());
+    page.set_rml("steps", shown().step == SetupStep::Welcome ? std::string() : steps_rml());
+    page.set_rml("heading", words_rml());
+    std::string rows, ways;
+    for (std::size_t i = 0; i < lines.size(); ++i)
+        (lines[i].kind == LineKind::Way ? ways : rows) +=
+            touch_row_rml(static_cast<int>(i), lines[i]);
+    page.set_rml("rows", rows);
+    page.set_rml("ways", ways);
+}
+
 void SetupMenuScreen::State::write(verdite::ui::Document &page) {
+    if (has_touch_screen()) {
+        write_touch(page);
+        return;
+    }
     page.set_body_classes(game_window_art().available() ? "setup game-art" : "setup");
     page.set_rml("steps", steps_rml());
-    page.set_rml("heading", heading_rml());
+    page.set_rml("heading", "<h1>" + verdite::rml_escaped(title()) + "</h1>" + words_rml());
     page.set_rml("rows", rows_rml());
     page.set_rml("help", help_rml());
     using verdite::ui::keycap_rml;
@@ -529,7 +648,7 @@ bool SetupMenuScreen::event(const SDL_Event &event) {
 
 void SetupMenuScreen::action(const verdite::ui::Action &action) {
     State &s = *state_;
-    if (!s.view || action.document != document_path)
+    if (!s.view || action.document != document_path())
         return;
     if (action.kind == verdite::ui::ActionKind::Hover)
         verdite::menu_hover(s.model, action.name, action.value);
@@ -546,10 +665,12 @@ void SetupMenuScreen::frame() {
         s.input(*input);
     if (!s.view)
         return;   // (finished by that input)
+    bool opened = false;
     if (s.new_page) {
         s.new_page = false;
         s.model.open_at(0);
         s.shown_row = -1;
+        opened = true;
     }
     s.model.rows_changed();
     verdite::ui::Document *page = document();
@@ -558,8 +679,13 @@ void SetupMenuScreen::frame() {
     s.write(*page);
     if (s.model.row() != s.shown_row) {
         s.shown_row = s.model.row();
-        page->scroll_into_view("row-" + std::to_string(s.shown_row));
+        // A page opens at its words, which a phone scrolls with the rows.
+        page->scroll_into_view(opened && has_touch_screen() ? "page-top"
+                                                            : "row-" + std::to_string(s.shown_row));
     }
+    if (s.model.list_open() && !s.shown_list && has_touch_screen())
+        page->scroll_into_view("open-list");
+    s.shown_list = s.model.list_open();
 }
 
 } // namespace kf::ext

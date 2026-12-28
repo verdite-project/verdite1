@@ -529,29 +529,51 @@ OptionSection controls_bindings(BindingGroup group) {
     return section;
 }
 
+// A share kept as 0 to 1, shown in percent.
+OptionRow in_percent(OptionRow row) {
+    row.describe = [](const verdite::OptionValue &value) {
+        const double *share = std::get_if<double>(&value);
+        return share ? std::to_string(std::lround(*share * 100)) + "%" : std::string();
+    };
+    return row;
+}
+
+// What shows on the buttons as it changes comes first.
 OptionSection controls_touch() {
     TouchOptions &t = settings().touch;
-    OptionSection section{"Touch screen", {
-        toggle("controls.touch_haptics", "Touch vibration",
-               "On-screen buttons give a short click when pressed. Follows your phone's touch feedback setting.",
-               settings().touch_haptics, apply_control_settings),
-        number("controls.touch_look_speed", "Look speed",
-               "How far a drag on the right of the screen turns the view. Raise it on a tablet.", t.look_speed,
-               {0.25, 4, 0.25, "%.2fx"}, apply_control_settings),
-        number("controls.touch_control_size", "Button size",
-               "Shrinks the on-screen buttons and stick toward their corners, leaving more room to look around.",
-               t.control_size, {0.5, 1, 0.05, "%.2fx"}, apply_control_settings),
-        number("controls.touch_control_opacity", "Button opacity", "How solid the on-screen controls are drawn.",
-               t.control_opacity, {0.2, 1, 0.05, "%.2f"}, apply_control_settings),
-    }};
+    OptionSection section{
+        "Touch screen",
+        {
+            in_percent(number("controls.touch_control_size", "Button size",
+                              "Shrinks the on-screen buttons and stick toward their corners, "
+                              "leaving more room to look around.",
+                              t.control_size, {0.5, 1, 0.05, "%.2fx"}, apply_control_settings)),
+            in_percent(number("controls.touch_control_opacity", "Button opacity",
+                              "How solid the on-screen controls are drawn.", t.control_opacity,
+                              {0.2, 1, 0.05, "%.2f"}, apply_control_settings)),
+            number(
+                "controls.touch_look_speed", "Look speed",
+                "How far a drag on the right of the screen turns the view. Raise it on a tablet.",
+                t.look_speed, {0.25, 4, 0.25, "%.2fx"}, apply_control_settings),
+            toggle("controls.touch_haptics", "Touch vibration",
+                   "On-screen buttons give a short click when pressed. Follows your phone's touch "
+                   "feedback setting.",
+                   settings().touch_haptics, apply_control_settings),
+        }};
     for (OptionRow &each : section.rows)
         each = needs(std::move(each), PlatformFeature::Touch);
     return section;
 }
 
 OptionPage controls_page() {
-    return {"Controls", {OptionSection{"", {classic_note("controls")}}, controls_camera(), controls_analog(),
-                         controls_fine_tuning(), controls_touch()}};
+    return {"Controls",
+            {OptionSection{"", {classic_note("controls")}}, controls_camera(), controls_analog(),
+             controls_fine_tuning()}};
+}
+
+// Only where there is a touch screen: elsewhere none of its rows show, so nor does the page.
+OptionPage touch_controls_page() {
+    return {touch_controls_page_title, {controls_touch()}};
 }
 
 // ---- Bindings ----
@@ -1058,7 +1080,8 @@ OptionPage mods_page() {
 } // namespace
 
 static std::vector<verdite::OptionPage> all_pages() {
-    return {gameplay_page(), display_page(), graphics_page(), controls_page(), bindings_page(), general_page(),
+    return {gameplay_page(),    display_page(),  graphics_page(), touch_controls_page(),
+            controls_page(),    bindings_page(), general_page(),
 #if KF_ONLINE
             multiplayer_page(),
 #endif
@@ -1075,14 +1098,25 @@ void options_rebuild() {
 }
 
 verdite::PlatformFeatures platform_features() {
-    verdite::PlatformFeatures has = feature(PlatformFeature::Gamepad) | feature(PlatformFeature::FileDialog);
-#ifdef __ANDROID__
-    has |= feature(PlatformFeature::Touch);
+    constexpr verdite::PlatformFeatures anywhere =
+        feature(PlatformFeature::Gamepad) | feature(PlatformFeature::FileDialog);
+    constexpr verdite::PlatformFeatures phone = anywhere | feature(PlatformFeature::Touch);
+    constexpr verdite::PlatformFeatures computer =
+        anywhere | feature(PlatformFeature::Window) | feature(PlatformFeature::Keyboard) |
+        feature(PlatformFeature::Mouse) | feature(PlatformFeature::Discord);
+#if defined(__ANDROID__)
+    return phone;
+#elif defined(KF_IOS)
+    return computer | phone; // (an iPad may have a keyboard and a mouse)
 #else
-    has |= feature(PlatformFeature::Window) | feature(PlatformFeature::Keyboard) | feature(PlatformFeature::Mouse) |
-           feature(PlatformFeature::Discord);
+    // KF_TEST_PHONE=1: a phone's settings and menus, to try them on a computer.
+    static const bool as_phone = std::getenv("KF_TEST_PHONE") != nullptr;
+    return as_phone ? phone : computer;
 #endif
-    return has;
+}
+
+bool has_touch_screen() {
+    return (platform_features() & feature(PlatformFeature::Touch)) != 0;
 }
 
 void options_poll() {

@@ -137,6 +137,7 @@ struct TouchScreen {
     verdite::TouchControls controls;
     TouchOptions options;
     Layout layout = Layout::None;
+    bool preview = false; // drawn, and no finger presses them
     SafeArea area;
     bool classic = false;
     bool hands = false;        // the quick slots' buttons are laid out
@@ -177,6 +178,7 @@ void set_wanted(bool on) {
 Layout layout_for(TouchCover cover) {
     switch (cover) {
     case TouchCover::Overlay: return Layout::None;
+    case TouchCover::Preview: return Layout::Walking;
     case TouchCover::FullMap: return classic_mode ? Layout::None : Layout::FullMap;
     case TouchCover::None: break;
     }
@@ -327,7 +329,7 @@ void fade() {
     const std::uint64_t now_ns = SDL_GetTicksNS();
     const std::uint64_t since_ns = screen.faded_at_ns ? now_ns - screen.faded_at_ns : 0;
     screen.faded_at_ns = now_ns;
-    if (wanted())
+    if (wanted() || screen.preview)
         screen.opacity = std::min(1.0f, screen.opacity + static_cast<float>(since_ns) / fade_in_ns);
     else
         screen.opacity = std::max(0.0f, screen.opacity - static_cast<float>(since_ns) / fade_out_ns);
@@ -393,6 +395,8 @@ void finger_event(SDL_Window *window, const SDL_Event &event) {
     switch (event.type) {
     case SDL_EVENT_FINGER_DOWN:
         set_wanted(true);
+        if (screen.preview)
+            break;
         if (screen.layout == Layout::Menu && host_menu_has_rows()) {
             screen.menu_finger = finger.fingerID;
             host_menu_touch_down(window, at.x_points, at.y_points);
@@ -470,6 +474,10 @@ TouchLook host_touch_poll(SDL_Window *window, TouchCover cover) {
     const Layout layout = layout_for(cover);
     if (layout != screen.layout)
         screen.menu_finger.reset();
+    const bool preview = cover == TouchCover::Preview;
+    if (preview != screen.preview)
+        screen.controls.release_all(); // (a finger still down when it opened)
+    screen.preview = preview;
     lay_out(layout, safe_area(window));
     return read_frame();
 }

@@ -22,8 +22,9 @@ union SDL_Event;
 namespace kf {
 
 // What covers the game: the overlay takes every finger; the full map leaves
-// only its own button, to close it.
-enum class TouchCover : u8 { None, FullMap, Overlay };
+// only its own button, to close it; a preview shows gameplay's controls, for
+// their settings to be seen on them, and takes no finger.
+enum class TouchCover : u8 { None, FullMap, Overlay, Preview };
 
 // Port commands with no game button, for the overlay to carry out.
 enum class TouchCommand : u8 { None, Settings };

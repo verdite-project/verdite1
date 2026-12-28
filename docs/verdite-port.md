@@ -669,6 +669,17 @@ frame instead of the rules and corners (`port/ui/game_window_art.cpp`: the statu
 `COM/STAT.DAT` and `COM/MIX.TIM`, served as images and never carried). Vulkan draws the frame
 last, in the swapchain's pass (`vulkan_ui.cpp`); a deko3d or citro3d backend draws the same frame.
 
+- **On a phone or a tablet** (`has_touch_screen()`: Android and iOS) the F1 menu is `touch_menu.cpp`
+  over `res/touch.rml` and `touch.rcss`, since 2026-12-27: a first screen with Resume, quick save and
+  load (load asks for a second tap), the volume and a tile for each page; the pages' rows as switches,
+  sliders and buttons with their help always shown; and a long list's choices beside the game, applied
+  as they are tapped. `MenuTabs` (`menu_tabs.h`) gives both menus the same tabs, so a new option page
+  needs nothing here but, if wanted, an icon in `page_looks`. The Touch controls page draws the
+  controls behind it (`TouchCover::Preview`) so its sliders show on them. A slider is `data-slide`
+  (`verdite/ui.h`): sideways slides it, up and down scrolls the page. The icons are
+  `port/ui/art/icons/*.svg`. `KF_TEST_PHONE=1` gives a computer a phone's settings and menus, worked
+  with the mouse. The first-run setup has its phone screen in the same style (`res/setup_touch.rml`),
+  with Back and Next outside what scrolls. `port/tests/touch_layout.cpp` taps the documents all over at phone sizes.
 - **A new page of the F1 menu** is an option table page (rows in `port/ext/options.cpp`, which
   the agent and every platform get too), or, for what is not a setting, a `MenuPage`
   (`port/ui/menu_page.h`): rows for the pad, and a part written once when its tab shows, where its

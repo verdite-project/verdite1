@@ -27,6 +27,8 @@ void shutdown();
 // Returns true when the overlay consumed the event (the game must not see it).
 bool process_event(const SDL_Event &event);
 bool overlay_open();
+// The overlay is open on the touch controls' own page, which wants them drawn behind it.
+bool overlay_shows_touch_controls();
 // The game clock and audio stop while this is true.
 bool pause_requested();
 // Between two world updates: a warp the mods queued with kf.warp.

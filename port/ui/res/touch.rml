@@ -1,0 +1,52 @@
+<rml>
+<head>
+	<title>Verdite1</title>
+	<link type="text/rcss" href="touch.rcss"/>
+</head>
+<!-- The F1 menu on a phone or a tablet (port/ui/touch_menu.cpp fills the parts with an id and nothing in them).
+     Body classes: home, page or choices; controls (the touch controls' page); pad (its focus shows) -->
+<body class="home">
+	<div id="shade"></div>
+	<div id="safe-top"></div>
+	<div id="across">
+		<div id="safe-left"></div>
+		<div id="screen">
+			<div id="home-panel">
+				<header>
+					<h1>Paused</h1>
+					<div id="version"></div>
+					<div id="update"></div>
+					<div class="grow"></div>
+					<icon class="close" data-action="close" data-value="0"></icon>
+				</header>
+				<div id="home">
+					<div id="home-actions"></div>
+					<div id="home-pages"></div>
+				</div>
+			</div>
+			<div id="page-panel">
+				<header>
+					<icon class="back" data-action="back" data-value="0"></icon>
+					<h1 id="heading"></h1>
+					<div class="grow"></div>
+					<icon class="close" data-action="close" data-value="0"></icon>
+				</header>
+				<div id="page">
+					<div id="page-top"></div>
+					<div id="part"></div>
+					<div id="rows"></div>
+				</div>
+			</div>
+			<div id="choices-panel">
+				<header>
+					<icon class="back" data-action="back" data-value="0"></icon>
+					<h1 id="choices-heading"></h1>
+				</header>
+				<div id="choices"></div>
+			</div>
+		</div>
+		<div id="safe-right"></div>
+	</div>
+	<div id="safe-bottom"></div>
+</body>
+</rml>
