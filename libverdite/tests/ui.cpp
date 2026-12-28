@@ -166,6 +166,108 @@ TEST_CASE("ui: a tap presses, a drag scrolls and does not") {
     }
 }
 
+namespace {
+
+std::vector<Action> taken_slides(Screen &screen) {
+    std::vector<Action> out;
+    while (std::optional<Action> action = screen.take_action()) {
+        if (action->kind == ActionKind::Slide || action->kind == ActionKind::SlideEnd) {
+            out.push_back(*action);
+        }
+    }
+    return out;
+}
+
+// A slider 200 px wide from x 100, in a list that scrolls.
+constexpr std::string_view slider_rml = R"(<rml><head><style>
+body { font-family: Test; font-size: 16px; }
+#list { position: absolute; left: 0; top: 0; width: 400px; height: 100px; overflow-y: auto; }
+#rows, .tall { display: block; }
+.tall { height: 500px; }
+slider { display: block; margin-left: 90px; padding: 0 10px; width: 200px; height: 40px; }
+scrollbarvertical { width: 4px; }
+</style></head><body><div id="list"><div id="rows"><slider data-slide="slide" data-value="3"/></div>
+<div class="tall"/></div></body></rml>)";
+
+struct SliderFixture : Fixture {
+    SliderFixture() {
+        assets.push_back({"slider.rml", bytes_of(slider_rml)});
+        screen.reset(); // (one Screen at a time)
+        screen = Screen::open({&host, assets, fonts, nullptr});
+        REQUIRE(screen != nullptr);
+        screen->resize(640, 480, 1);
+        Document *document = screen->load("slider.rml");
+        REQUIRE(document != nullptr);
+        document->show();
+        screen->draw();
+    }
+};
+
+} // namespace
+
+TEST_CASE("ui: a sideways drag from a slider slides it, past its ends too") {
+    SliderFixture f;
+    f.screen->touch_down(1, 150, 20);
+    CHECK(taken_slides(*f.screen).empty()); // it may yet be a scroll
+    f.screen->touch_move(1, 200, 24);
+    f.screen->load("slider.rml")
+        ->set_rml("rows", "<slider data-slide=\"slide\" data-value=\"3\"/> ");
+    f.screen->draw(); // rewritten under the finger
+    f.screen->touch_move(1, 900, 90);
+    f.screen->touch_up(1, 50, 90);
+    const std::vector<Action> slides = taken_slides(*f.screen);
+    REQUIRE(slides.size() == 3);
+    CHECK(slides[0].name == "slide");
+    CHECK(slides[0].value == "3");
+    CHECK(slides[0].document == "slider.rml");
+    CHECK(slides[0].share == doctest::Approx(0.5));
+    CHECK(slides[1].share == doctest::Approx(1));
+    CHECK(slides[2].kind == ActionKind::SlideEnd);
+    CHECK(slides[2].share == doctest::Approx(0));
+}
+
+TEST_CASE("ui: a drag down from a slider scrolls and does not slide it") {
+    SliderFixture f;
+    f.screen->touch_down(1, 200, 30);
+    f.screen->touch_move(1, 204, 5);
+    f.screen->touch_move(1, 280, 5);
+    f.screen->touch_up(1, 280, 5);
+    CHECK(taken_slides(*f.screen).empty());
+}
+
+TEST_CASE("ui: a tap or the mouse on a slider places it") {
+    SliderFixture f;
+    f.screen->touch_down(1, 250, 20);
+    f.screen->touch_up(1, 250, 20);
+    std::vector<Action> slides = taken_slides(*f.screen);
+    REQUIRE_FALSE(slides.empty());
+    CHECK(slides.back().kind == ActionKind::SlideEnd);
+    CHECK(slides.back().share == doctest::Approx(0.75));
+
+    f.screen->pointer_down(100, 20);
+    f.screen->pointer_move(300, 400);
+    f.screen->pointer_up(300, 400);
+    f.screen->pointer_move(120, 20); // let go: it no longer follows
+    slides = taken_slides(*f.screen);
+    CHECK(slides.front().share == doctest::Approx(0));
+    CHECK(slides.back().kind == ActionKind::SlideEnd);
+    CHECK(slides.back().share == doctest::Approx(1));
+}
+
+TEST_CASE("ui: a cancelled finger does not tap, and the next one is taken") {
+    SliderFixture f;
+    f.screen->touch_down(1, 200, 20);
+    f.screen->touch_cancel(1);
+    CHECK(taken_slides(*f.screen).empty());
+    f.screen->touch_down(2, 200, 20);
+    f.screen->touch_move(2, 250, 20);
+    f.screen->touch_cancel(2);
+    const std::vector<Action> slides = taken_slides(*f.screen);
+    REQUIRE(slides.size() == 2);
+    CHECK(slides[1].kind == ActionKind::SlideEnd);
+    CHECK(slides[1].share == doctest::Approx(0.75));
+}
+
 TEST_CASE("ui: scrolling to a part just rewritten keeps its place") {
     Fixture f;
     Document &page = f.page();
