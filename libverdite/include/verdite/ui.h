@@ -20,6 +20,11 @@
 //   data-hover="name" data-value="x"    the pointer coming over it gives
 //                                        {Hover, name, value}
 //   data-enter="name"                    Enter in a text field gives {Enter}
+//   data-slide="name" data-value="x"    a slider: a press, a tap or a sideways drag from it
+//                                        gives {Slide, name, value, share} for each move and
+//                                        {SlideEnd, ...} when it is let go; share is how far
+//                                        along the element's content box, 0 to 1. A finger
+//                                        moved up or down from it scrolls instead.
 // A press acts on the button going down, not on release, because a menu
 // rewrites its RML between the two.
 //
@@ -87,13 +92,14 @@ struct ScreenSetup {
     const ImageSource *images = nullptr;        // may be null; outlives the Screen
 };
 
-enum class ActionKind : unsigned char { Press, Hover, Enter };
+enum class ActionKind : unsigned char { Press, Hover, Enter, Slide, SlideEnd };
 
 struct Action {
     ActionKind kind = ActionKind::Press;
     std::string document;   // the asset path it was loaded from
     std::string name;
     std::string value;
+    float share = 0; // Slide, SlideEnd
 };
 
 // The keys text fields and their selection use; the platform maps its own.
@@ -176,6 +182,8 @@ public:
     void touch_down(std::int64_t finger, float x_px, float y_px);
     void touch_move(std::int64_t finger, float x_px, float y_px);
     void touch_up(std::int64_t finger, float x_px, float y_px);
+    // The system took the finger (a gesture, a notification): no tap.
+    void touch_cancel(std::int64_t finger);
     void key(TextKey key, KeyMods mods);
     void text_input(std::string_view utf8);
     // Whether a text field has the keyboard focus (start the platform's text

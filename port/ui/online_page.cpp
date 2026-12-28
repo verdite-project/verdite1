@@ -46,10 +46,12 @@ public:
     }
 
     std::string part_rml() const override {
-        return std::string("<div class=\"page-text\">") + intro + "</div>"
+        return std::string("<div class=\"page-text\">") + intro +
+               "</div>"
                "<p id=\"online-note\" class=\"dim\"></p>"
                "<div id=\"online-room\"></div>"
-               "<div id=\"online-join\"><input type=\"text\" id=\"room-code\" maxlength=\"64\" "
+               "<div id=\"online-join\"><input type=\"text\" id=\"room-code\" placeholder=\"Room "
+               "code\" maxlength=\"64\" "
                "data-enter=\"join\"/></div>"
                "<p id=\"online-status\" class=\"dim\"></p>"
                "<p id=\"online-service\" class=\"dim\"></p>";

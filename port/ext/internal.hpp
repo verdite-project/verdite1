@@ -56,6 +56,9 @@ void apply_render_settings();   // also on window resize
 verdite::OptionTable &options();
 void options_rebuild();   // the table again, for rows that changed: invalidates every view of it
 verdite::PlatformFeatures platform_features();   // what this build's platform has
+bool has_touch_screen();                         // a phone or a tablet: menus made for a finger
+// The option page of the on-screen controls, which a phone's menu draws behind it.
+inline constexpr const char *touch_controls_page_title = "Touch controls";
 
 // ---- the Bindings page's rows (binding_rows.cpp) ----
 // A binding row's id is controls.bindings.<keys|pad>.<action>.
@@ -295,7 +298,7 @@ void title_coop_setting_step(TitleCoopRows rows, std::size_t row, int delta);
 const char *item_english_name(std::uint8_t id);
 
 // ---- touch controls ----
-void touch_controls_draw(verdite::ui::Canvas &canvas);   // the interface's front canvas
+void touch_controls_draw(verdite::ui::Canvas &canvas);
 void touch_commands_poll();   // the gear and the map button, on every host poll
 
 // ---- mods ----

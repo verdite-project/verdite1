@@ -1,0 +1,32 @@
+<rml>
+<head>
+	<title>Setup</title>
+	<link type="text/rcss" href="touch.rcss"/>
+</head>
+<!-- The first-run setup on a phone or a tablet (port/ui/setup_screen.cpp fills the parts). Back and Next are #ways,
+     outside what scrolls, so no page's words can push them off the screen. Body classes: setup, welcome -->
+<body class="setup">
+	<div id="shade"></div>
+	<div id="safe-top"></div>
+	<div id="across">
+		<div id="safe-left"></div>
+		<div id="screen">
+			<div id="setup-panel">
+				<header>
+					<h1 id="title"></h1>
+					<div class="grow"></div>
+					<div id="steps"></div>
+				</header>
+				<div id="page">
+					<div id="page-top"></div>
+					<div id="heading"></div>
+					<div id="rows"></div>
+				</div>
+				<div id="ways"></div>
+			</div>
+		</div>
+		<div id="safe-right"></div>
+	</div>
+	<div id="safe-bottom"></div>
+</body>
+</rml>

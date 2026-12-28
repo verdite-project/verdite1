@@ -568,7 +568,9 @@ static void test_background_poll() {
 static void poll_touch() {
     TouchCover cover = TouchCover::None;
 #if KF_EXT
-    if (ext::overlay_open())
+    if (ext::overlay_shows_touch_controls())
+        cover = TouchCover::Preview;
+    else if (ext::overlay_open())
         cover = TouchCover::Overlay;
     else if (ext::wants_cursor())
         cover = TouchCover::FullMap;

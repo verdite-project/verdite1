@@ -50,6 +50,9 @@ static bool covered() {
 
 bool overlay_open() { return covered(); }
 bool overlay_captures_input() { return covered(); }
+bool overlay_shows_touch_controls() {
+    return menu_shows_touch_controls();
+}
 // A text field on a mod's page that has the keyboard takes the keys too, but not the mouse.
 bool overlay_captures_keys() {
     const verdite::ui::Screen *screen = interface_screen();
@@ -281,7 +284,8 @@ const verdite::ui::Frame *build_interface(int width_px, int height_px) {
     verdite::ui::Canvas &front = screen->canvas(verdite::ui::Layer::Front);
     item_description_draw(screen->canvas(verdite::ui::Layer::Back));
     mods_draw_hud();
-    touch_controls_draw(front);
+    touch_controls_draw(menu_shows_touch_controls() ? screen->canvas(verdite::ui::Layer::Back)
+                                                    : front);
     draw_message(front, width_px, height_px);
     if (settings().show_fps)
         draw_fps(front, screen->px_per_dp());

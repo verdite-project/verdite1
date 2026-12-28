@@ -396,7 +396,6 @@ public:
         }
     }
 
-private:
     std::string document_of(Rml::Element *element) const {
         if (element == nullptr) {
             return {};
@@ -404,6 +403,8 @@ private:
         auto found = names.find(element->GetOwnerDocument());
         return found != names.end() ? found->second : std::string();
     }
+
+private:
     void add(ActionKind kind, const std::string &document, Rml::Element *target, const char *name) {
         auto [value, element] = attribute_up(target, name);
         if (element == nullptr || value.empty()) {
@@ -413,13 +414,30 @@ private:
     }
 };
 
+// A slider (data-slide) being moved. Its place is kept, not its element: the menu rewrites its RML
+// as the value changes.
+struct SliderHold {
+    std::string document;
+    std::string name;
+    std::string value;
+    float left_px = 0;
+    float width_px = 1;
+
+    Action at(ActionKind kind, float x_px) const {
+        return {kind, document, name, value, std::clamp((x_px - left_px) / width_px, 0.0f, 1.0f)};
+    }
+};
+
 struct Touch {
     bool down = false;
     std::int64_t finger = 0;
     float start_x = 0, start_y = 0;
+    float last_x = 0;
     bool scrolling = false;
     Rml::Element *scroller = nullptr;
     float scroll_start = 0;
+    std::optional<SliderHold> slider;   // under where it went down
+    bool sliding = false;
 };
 
 // The game's images, the keycaps (ui_keycaps.h), then the carried alpha masks (alpha_mask).
@@ -465,6 +483,7 @@ struct Screen::State {
     int width_px = 1, height_px = 1;
     float px_per_dp = 1;
     Touch touch;
+    std::optional<SliderHold> slider;   // held by the mouse, or tapped
 
     explicit State(const ScreenSetup &setup)
         : host(setup.host), ties(*setup.host),
@@ -482,7 +501,21 @@ struct Screen::State {
     [[nodiscard]] bool load_fonts(std::span<const FontFace> faces);
     [[nodiscard]] bool open_canvases();
     CanvasElement *canvas_document(Rml::ElementDocument *&document);
+    std::optional<SliderHold> slider_under_pointer() const;
 };
+
+std::optional<SliderHold> Screen::State::slider_under_pointer() const {
+    auto [name, element] = attribute_up(context->GetHoverElement(), "data-slide");
+    if (element == nullptr || name.empty()) {
+        return std::nullopt;
+    }
+    const float width_px = element->GetBox().GetSize(Rml::BoxArea::Content).x;
+    if (width_px <= 0) {
+        return std::nullopt;
+    }
+    return SliderHold{actions.document_of(element), std::move(name), attribute_of(element, "data-value"),
+                      element->GetAbsoluteOffset(Rml::BoxArea::Content).x, width_px};
+}
 
 bool Screen::State::load_fonts(std::span<const FontFace> faces) {
     for (const FontFace &face : faces) {
@@ -610,16 +643,26 @@ float Screen::px_per_dp() const {
 
 void Screen::pointer_move(float x_px, float y_px) {
     state_->context->ProcessMouseMove(static_cast<int>(x_px), static_cast<int>(y_px), 0);
+    if (state_->slider) {
+        state_->actions.taken.push_back(state_->slider->at(ActionKind::Slide, x_px));
+    }
 }
 
 void Screen::pointer_down(float x_px, float y_px) {
     pointer_move(x_px, y_px);
     state_->context->ProcessMouseButtonDown(0, 0);
+    state_->slider = state_->slider_under_pointer();
+    if (state_->slider) {
+        state_->actions.taken.push_back(state_->slider->at(ActionKind::Slide, x_px));
+    }
 }
 
 void Screen::pointer_up(float x_px, float y_px) {
     pointer_move(x_px, y_px);
     state_->context->ProcessMouseButtonUp(0, 0);
+    if (std::optional<SliderHold> held = std::exchange(state_->slider, std::nullopt)) {
+        state_->actions.taken.push_back(held->at(ActionKind::SlideEnd, x_px));
+    }
 }
 
 void Screen::pointer_leave() {
@@ -635,8 +678,9 @@ void Screen::touch_down(std::int64_t finger, float x_px, float y_px) {
     if (touch.down) {
         return;
     }
-    touch = Touch{true, finger, x_px, y_px, false, nullptr, 0};
+    touch = Touch{true, finger, x_px, y_px, x_px, false, nullptr, 0, std::nullopt, false};
     pointer_move(x_px, y_px);
+    touch.slider = state_->slider_under_pointer();
     touch.scroller = scroller_up(state_->context->GetHoverElement());
     if (touch.scroller != nullptr) {
         touch.scroll_start = touch.scroller->GetScrollTop();
@@ -648,9 +692,18 @@ void Screen::touch_move(std::int64_t finger, float x_px, float y_px) {
     if (!touch.down || touch.finger != finger) {
         return;
     }
+    touch.last_x = x_px;
     float moved = std::hypot(x_px - touch.start_x, y_px - touch.start_y);
-    if (!touch.scrolling && moved > touch_drag_dp * state_->px_per_dp) {
-        touch.scrolling = true;
+    if (!touch.scrolling && !touch.sliding && moved > touch_drag_dp * state_->px_per_dp) {
+        touch.sliding = touch.slider && std::abs(x_px - touch.start_x) > std::abs(y_px - touch.start_y);
+        touch.scrolling = !touch.sliding;
+        if (touch.scrolling) {
+            pointer_leave();   // (what it went down on is no longer about to be pressed)
+        }
+    }
+    if (touch.sliding && touch.slider) {
+        state_->actions.taken.push_back(touch.slider->at(ActionKind::Slide, x_px));
+        return;
     }
     if (touch.scrolling && touch.scroller != nullptr) {
         touch.scroller->SetScrollTop(touch.scroll_start - (y_px - touch.start_y));
@@ -662,13 +715,23 @@ void Screen::touch_up(std::int64_t finger, float x_px, float y_px) {
     if (!touch.down || touch.finger != finger) {
         return;
     }
-    bool tap = !touch.scrolling;
-    touch = Touch{};
-    if (tap) {
+    const Touch lifted = std::exchange(touch, Touch{});
+    if (lifted.sliding && lifted.slider) {
+        state_->actions.taken.push_back(lifted.slider->at(ActionKind::SlideEnd, x_px));
+    } else if (!lifted.scrolling && !lifted.sliding) {
         pointer_down(x_px, y_px);
         pointer_up(x_px, y_px);
     }
     pointer_leave();   // (no finger stays hovering)
+}
+
+void Screen::touch_cancel(std::int64_t finger) {
+    Touch &touch = state_->touch;
+    if (!touch.down || touch.finger != finger) {
+        return;
+    }
+    touch.scrolling = !touch.sliding;   // (never a tap)
+    touch_up(finger, touch.last_x, touch.start_y);
 }
 
 void Screen::key(TextKey key, KeyMods mods) {

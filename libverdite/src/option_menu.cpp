@@ -65,6 +65,7 @@ OptionMenu::OptionMenu(OptionTable &table, PlatformFeatures has, BindingSlots *b
 
 void OptionMenu::refresh() {
     pages_ = table_.view(has_);
+    show_held();
     lines_.clear();
     lines_.reserve(pages_.size());
     for (const OptionPageView &page : pages_) {
@@ -75,6 +76,21 @@ void OptionMenu::refresh() {
             }
             for (const OptionRowView &row : section.rows) {
                 lines.push_back({{}, &row});
+            }
+        }
+    }
+}
+
+void OptionMenu::show_held() {
+    if (!held_) {
+        return;
+    }
+    for (OptionPageView &page : pages_) {
+        for (OptionSectionView &section : page.sections) {
+            for (OptionRowView &row : section.rows) {
+                if (row.row->id == held_->id) {
+                    row.value = held_->value;
+                }
             }
         }
     }
@@ -155,6 +171,35 @@ void OptionMenu::step(int tab, int row, int delta) {
     }
     double step = option.step > 0 ? option.step : (option.max - option.min) / continuous_steps;
     table_.set(option.id, OptionValue(*now + step * delta));
+    refresh();
+}
+
+void OptionMenu::place(int tab, int row, double share, SlideStep step) {
+    if (const OptionRowView *view = row_at(tab, row)) {
+        std::string id = view->row->id; // (the views go on refresh)
+        place(id, share, step);
+    }
+}
+
+void OptionMenu::place(std::string_view id, double share, SlideStep step) {
+    const OptionRowView *view = find(id);
+    if (view == nullptr || view->row->kind != OptionKind::Number || !view->state.enabled) {
+        return;
+    }
+    const OptionRow &option = *view->row;
+    const double along = std::clamp(share, 0.0, 1.0);
+    const std::optional<OptionValue> wanted =
+        table_.check(id, OptionValue(option.min + (option.max - option.min) * along));
+    if (!wanted) {
+        return;
+    }
+    held_.reset();
+    if (option.settle && step == SlideStep::Moving) {
+        held_ = Held{option.id, *wanted};
+    } else if (option.settle ||
+               view->value != *wanted) { // (a drag gives many moves within one step)
+        table_.set(id, *wanted);
+    }
     refresh();
 }
 
@@ -261,6 +306,25 @@ std::string OptionMenu::list_rml(const MenuModel &model, const OptionRowView &ro
     return out + "</list>";
 }
 
+std::string OptionMenu::row_classes(const MenuModel &model, int tab, int row_index,
+                                    int index) const {
+    MenuRowShape shape = this->shape(tab, row_index);
+    std::string classes = kind_class(shape.kind);
+    if (model.row() == index) {
+        classes += " focused";
+    }
+    if (!shape.enabled) {
+        classes += " disabled";
+    }
+    if (model.row() == index && model.list_open()) {
+        classes += " open";
+    }
+    if (shape.kind == MenuRowKind::Toggle && shape.current == 1) {
+        classes += " on";
+    }
+    return classes;
+}
+
 std::string OptionMenu::row_rml(const MenuModel &model, int tab, int row_index, int index,
                                 const Line &line) const {
     if (line.row == nullptr) {
@@ -268,21 +332,8 @@ std::string OptionMenu::row_rml(const MenuModel &model, int tab, int row_index, 
     }
     const OptionRowView &row = *line.row;
     MenuRowShape shape = this->shape(tab, row_index);
-    bool focused = model.row() == index;
-    bool open = focused && model.list_open();
-    std::string classes = kind_class(shape.kind);
-    if (focused) {
-        classes += " focused";
-    }
-    if (!row.state.enabled) {
-        classes += " disabled";
-    }
-    if (open) {
-        classes += " open";
-    }
-    if (shape.kind == MenuRowKind::Toggle && shape.current == 1) {
-        classes += " on";
-    }
+    bool open = model.row() == index && model.list_open();
+    std::string classes = row_classes(model, tab, row_index, index);
     std::string here = std::to_string(index);
     std::string out = "<row id=\"row-" + here + "\" data-action=\"row\" data-hover=\"row\" "
                       "data-value=\"" + here + "\" class=\"" + classes + "\">";
@@ -335,9 +386,40 @@ std::string OptionMenu::help_rml(const MenuModel &model, int tab, int first_row)
     return out;
 }
 
+std::vector<std::string> OptionMenu::section_titles(int tab) const {
+    std::vector<std::string> out;
+    if (tab < 0 || tab >= tab_count()) {
+        return out;
+    }
+    for (const OptionSectionView &section : pages_[static_cast<size_t>(tab)].sections) {
+        if (!section.title.empty()) {
+            out.emplace_back(section.title);
+        }
+    }
+    return out;
+}
+
+const OptionRowView *OptionMenu::find(std::string_view id) const {
+    for (const OptionPageView &page : pages_) {
+        for (const OptionSectionView &section : page.sections) {
+            for (const OptionRowView &row : section.rows) {
+                if (row.row->id == id) {
+                    return &row;
+                }
+            }
+        }
+    }
+    return nullptr;
+}
+
 std::string OptionMenu::focused_id(const MenuModel &model) const {
     const OptionRowView *row = row_at(model.tab(), model.row());
     return row != nullptr ? row->row->id : std::string();
+}
+
+std::string OptionMenu::label(int tab, int row) const {
+    const OptionRowView *view = row_at(tab, row);
+    return view != nullptr ? view->row->label : std::string();
 }
 
 int OptionMenu::tab_of(std::string_view title) const {

@@ -12,6 +12,8 @@ bool MenuRows::choice_enabled(int, int, int) const {
     return true;
 }
 
+void MenuRows::place(int, int, double, SlideStep) {}
+
 bool MenuModel::usable(int row) const {
     if (row < 0 || row >= rows_.row_count(tab_)) {
         return false;
@@ -292,6 +294,39 @@ void MenuModel::press_choice(int choice) {
     settle();
 }
 
+void MenuModel::press_pick(int row, int choice) {
+    settle();
+    if (!usable(row)) {
+        return;
+    }
+    MenuRowShape shape = rows_.shape(tab_, row);
+    if (shape.kind != MenuRowKind::Choice || choice < 0 || choice >= shape.choice_count) {
+        return;
+    }
+    if (!rows_.choice_enabled(tab_, row, choice)) {
+        cue(MenuCue::Refused);
+        return;
+    }
+    list_open_ = list_open_ && row == row_;
+    row_ = row;
+    list_choice_ = choice;
+    rows_.choose(tab_, row, choice);
+    cue(MenuCue::Confirm);
+    settle();
+}
+
+void MenuModel::slide_row(int row, double share, SlideStep step) {
+    settle();
+    if (!usable(row) || rows_.shape(tab_, row).kind != MenuRowKind::Number) {
+        return;
+    }
+    list_open_ = false;
+    row_ = row;
+    rows_.place(tab_, row, share, step);
+    cue(step == SlideStep::Done ? MenuCue::Move : MenuCue::None);
+    settle();
+}
+
 void MenuModel::press_slot(int row, int slot) {
     settle();
     list_open_ = false;
@@ -358,13 +393,15 @@ bool menu_press(MenuModel &model, std::string_view action, std::string_view valu
         }
         return true;
     }
-    if (action == "step" || action == "slot") {
+    if (action == "step" || action == "slot" || action == "pick") {
         std::optional<std::pair<int, int>> at = parse_pair(value);
         if (!at) {
             return false;
         }
         if (action == "step") {
             model.press_step(at->first, at->second);
+        } else if (action == "pick") {
+            model.press_pick(at->first, at->second);
         } else {
             model.press_slot(at->first, at->second);
         }
@@ -382,6 +419,19 @@ bool menu_hover(MenuModel &model, std::string_view action, std::string_view valu
         return false;
     }
     model.point_at_row(*at);
+    return true;
+}
+
+bool menu_slide(MenuModel &model, std::string_view action, std::string_view value, double share,
+                SlideStep step) {
+    if (action != "slide") {
+        return false;
+    }
+    std::optional<int> at = parse_int(value);
+    if (!at) {
+        return false;
+    }
+    model.slide_row(*at, share, step);
     return true;
 }
 

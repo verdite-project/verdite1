@@ -23,8 +23,24 @@
 //              </row>
 //              and under an open Choice: <list><choice data-action="choice"
 //              data-value="C" class="highlighted chosen dimmed">Label</choice></list>
+//   touch_rows_rml   the rows as controls for a finger, each with its help:
+//              <row class="heading">Title</row>, and per row
+//              <row id="row-N" data-action="row" data-value="N" class="as above">
+//                <words><label>Label</label><about>help</about><note>note</note></words>, then
+//                a Toggle: <switch><knob/></switch>
+//                a Choice of few short choices: <picks><pick data-action="pick"
+//                  data-value="N:C" class="chosen">Label</pick></picks>
+//                another Choice: <value>Label</value><more/>, pressed for choices_rml
+//                a Number: <value>0.85x</value><slider data-slide="slide" data-value="N">
+//                  <track><fill/><knob/></track></slider> (fill's width and knob's left: P%)
+//                a Status: <value>; a Binding: its <fixed> and <slot>s
+//              </row>, a Number's and a disabled row's without the data-action
+//   choices_rml   the focused Choice's choices, to pick with its list left open:
+//              <about>help</about><choice data-action="pick" data-value="N:C"
+//              id="choice-C" class="highlighted chosen"><radio><dot/></radio>Label</choice>
 //   help_rml   <h2>Label</h2><p>help</p><p class="note">note</p> for the focused row
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -70,8 +86,17 @@ public:
     // the RML's row numbers and the focus count from first_row.
     [[nodiscard]] std::string rows_rml(const MenuModel &model, int tab, int first_row) const;
     [[nodiscard]] std::string help_rml(const MenuModel &model, int tab, int first_row) const;
+    // A tab's rows, and the focused Choice's choices, for a finger; first_row as above.
+    [[nodiscard]] std::string touch_rows_rml(const MenuModel &model, int tab, int first_row) const;
+    [[nodiscard]] std::string choices_rml(const MenuModel &model, int tab, int first_row) const;
+    // A tab's section titles in order, untitled ones left out.
+    [[nodiscard]] std::vector<std::string> section_titles(int tab) const;
+    // The row of that id as shown now, or null; valid until the next refresh or change.
+    [[nodiscard]] const OptionRowView *find(std::string_view id) const;
     // The row's id under the menu's focus, or empty.
     [[nodiscard]] std::string focused_id(const MenuModel &model) const;
+    // A row's label, or empty for a heading or past the last.
+    [[nodiscard]] std::string label(int tab, int row) const;
     // A tab by its page title, or -1.
     [[nodiscard]] int tab_of(std::string_view title) const;
     // A tab's page title, or empty past the last.
@@ -88,6 +113,9 @@ public:
     MenuRowShape shape(int tab, int row) const override;
     void choose(int tab, int row, int choice) override;
     void step(int tab, int row, int delta) override;
+    // A row that settles (options.h) shows its new value while moving and is set when let go.
+    void place(int tab, int row, double share, SlideStep step) override;
+    void place(std::string_view id, double share, SlideStep step);
     void activate(int tab, int row) override;
     void listen(int tab, int row, int slot) override;
     void clear(int tab, int row, int slot) override;
@@ -105,6 +133,13 @@ private:
                                         const OptionRowView &row) const;
     [[nodiscard]] std::string slots_rml(const MenuModel &model, int index,
                                         const OptionRowView &row) const;
+    // "toggle focused disabled open on", as the RML above.
+    [[nodiscard]] std::string row_classes(const MenuModel &model, int tab, int row_index,
+                                          int index) const;
+    [[nodiscard]] std::string touch_row_rml(const MenuModel &model, int tab, int row_index,
+                                            int index, const Line &line) const;
+    [[nodiscard]] std::string touch_control_rml(const MenuModel &model, int index, MenuRowKind kind,
+                                                const OptionRowView &row) const;
     [[nodiscard]] std::string list_rml(const MenuModel &model, const OptionRowView &row) const;
 
     OptionTable &table_;
@@ -112,6 +147,12 @@ private:
     BindingSlots *bindings_;
     std::vector<OptionPageView> pages_;
     std::vector<std::vector<Line>> lines_;   // per tab
+    struct Held {
+        std::string id;
+        OptionValue value;
+    };
+    void show_held();
+    std::optional<Held> held_; // a settling row's value while its slider moves
 };
 
 // A Choice row's place among its choices for a value, or -1.

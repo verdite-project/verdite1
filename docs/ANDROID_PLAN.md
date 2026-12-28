@@ -320,9 +320,9 @@ the Pixel (it was locked):
 - A button going down clicks the phone's vibrator (2026-10-26): `VerditeActivity.feelButtonPress`
   plays the system's `VIRTUAL_KEY` haptic, the crisp key click PPSSPP uses, not SDL's haptic,
   which runs the vibrator for a length of time and buzzes. It follows the phone's own touch
-  feedback setting. On by default; "Touch vibration" under Controls > Touch screen.
+  feedback setting. On by default; "Touch vibration" under Touch controls.
 - Not yet: a left-handed layout, the overlay scaled for a phone, the long press for the overlay.
-- For tablets (2026-12-07, issue #3, not played on a tablet): Controls > Touch screen has *Look
+- For tablets (2026-12-07, issue #3, not played on a tablet): Touch controls has *Look
   speed* (x0.25 to x4 the 110 degrees a height, `controls.touch_look_speed`), *Button size* (x0.5
   to x1, `controls.touch_control_size`) and *Button opacity* (0.2 to 1,
   `controls.touch_control_opacity`). Size shrinks every button and the stick toward its bottom

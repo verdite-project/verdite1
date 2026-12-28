@@ -18,7 +18,8 @@
 //   Next / Previous tab   the tab after / before (round), on its first usable row
 // The pointer: over a row gives it the focus, a press on it is Confirm, on a
 // row's arrow Left or Right, on a list's choice chooses it, on a tab shows it,
-// on a binding's slot listens there.
+// on a binding's slot listens there. For a finger: a slider dragged places a
+// number, and a choice shown on its row, or in a list that stays open, is picked.
 //
 // Each input leaves a cue, the sound a game's menu makes for it (take_cue):
 // Move for the focus, a highlight, a tab or a value that changed; Confirm for a
@@ -50,6 +51,9 @@ struct MenuRowShape {
     int current = -1;       // Choice: the chosen one (-1: none); Toggle: 0 or 1
 };
 
+// A slider under a finger, or just let go.
+enum class SlideStep : unsigned char { Moving, Done };
+
 class MenuRows {
 public:
     virtual ~MenuRows() = default;
@@ -60,6 +64,8 @@ public:
     virtual void choose(int tab, int row, int choice) = 0;
     // A Number: delta steps up (or down).
     virtual void step(int tab, int row, int delta) = 0;
+    // A Number: put at this share of its range, 0 to 1. Nothing by default.
+    virtual void place(int tab, int row, double share, SlideStep step);
     virtual void activate(int tab, int row) = 0;
     // A Binding: the next control pressed goes into the slot.
     virtual void listen(int tab, int row, int slot) = 0;
@@ -91,6 +97,9 @@ public:
     void press_row(int row);
     void press_step(int row, int delta);
     void press_choice(int choice);
+    // The row's choice, with its list left as it is: open, the next one can be tried.
+    void press_pick(int row, int choice);
+    void slide_row(int row, double share, SlideStep step);
     void press_tab(int tab);
     void press_slot(int row, int slot);
 
@@ -127,10 +136,13 @@ private:
 
 // A press or hover on a menu's RML, by its data-action and data-value
 // (verdite/option_menu.h's convention: "tab" N, "row" N, "choice" N, "step"
-// N:delta, "slot" N:slot); false for any other name or a value that does not
-// read.
+// N:delta, "slot" N:slot, "pick" N:choice); false for any other name or a value
+// that does not read.
 bool menu_press(MenuModel &model, std::string_view action, std::string_view value);
 bool menu_hover(MenuModel &model, std::string_view action, std::string_view value);
+// A slider of the RML ("slide" N).
+bool menu_slide(MenuModel &model, std::string_view action, std::string_view value, double share,
+                SlideStep step);
 
 } // namespace verdite
 
