@@ -391,6 +391,7 @@ void settings_load() {
     current.quick_slot = std::clamp(static_cast<int>(read_number(saves, "quick_slot", current.quick_slot)), 0, 9);
     current.tick_rate = static_cast<int>(read_number(gameplay, "tick_rate", current.tick_rate));
     current.enemy_turn_auto = read_bool(gameplay, "enemy_turn_auto", current.enemy_turn_auto);
+    current.fast_forward_speed = std::clamp(static_cast<float>(read_number(gameplay, "fast_forward_speed", current.fast_forward_speed)), 1.0f, 8.0f);
     current.enemy_turn = std::clamp(static_cast<float>(read_number(gameplay, "enemy_turn", current.enemy_turn)), 1.0f, 4.0f);
     current.enemy_hit_flash = read_bool(gameplay, "enemy_hit_flash", current.enemy_hit_flash);
     current.enemy_death_fade = read_bool(gameplay, "enemy_death_fade", current.enemy_death_fade);
@@ -488,6 +489,7 @@ void settings_save() {
     write_value(object_entry(document, "saves"), "quick_slot", cJSON_CreateNumber(current.quick_slot));
     write_value(gameplay, "tick_rate", cJSON_CreateNumber(current.tick_rate));
     write_value(gameplay, "enemy_turn_auto", cJSON_CreateBool(current.enemy_turn_auto));
+    write_value(gameplay, "fast_forward_speed", cJSON_CreateNumber(current.fast_forward_speed));
     write_value(gameplay, "enemy_turn", cJSON_CreateNumber(current.enemy_turn));
     write_value(gameplay, "enemy_hit_flash", cJSON_CreateBool(current.enemy_hit_flash));
     write_value(gameplay, "enemy_death_fade", cJSON_CreateBool(current.enemy_death_fade));
@@ -559,6 +561,7 @@ const Settings &effective_settings() {
     classic.shadows = false;
     classic.frame_rate = 20;
     classic.tick_rate = 20;
+    classic.fast_forward_speed = 1;
     classic.look_limit = 17;
     classic.head_bob = true;
     classic.auto_keys = false;
@@ -688,6 +691,7 @@ void apply_control_settings() {
     auto_use_keys = e.auto_keys;
     host_set_enemy_turn({e.enemy_turn_auto ? EnemyTurnMode::Automatic : EnemyTurnMode::Fixed, e.enemy_turn,
                          stick_turn_reach(e.analog)});
+    host_set_fast_forward_speed(e.fast_forward_speed);
     hands_set_options(e.hands);   // before the bindings: the pad's in play depend on it
     host_set_bindings(bindings_resolve(e.bindings, pad_layout_of(e.pad_layout)));
     touch_button_haptics = e.touch_haptics;
@@ -712,6 +716,7 @@ void crash_write_settings(verdite::CrashWriter &out) {
     out.line("tick rate", s.tick_rate);
     out.line("frame rate", s.frame_rate);
     out.line("enemy turn automatic", s.enemy_turn_auto);
+    out.line("fast forward percent", static_cast<std::int64_t>(s.fast_forward_speed * 100.0f));
     out.line("enemy turn percent", static_cast<std::int64_t>(s.enemy_turn * 100.0f));
     out.line("fix ceiling fall", s.fix_ceiling_fall);
     out.line("enemy hit flash", s.enemy_hit_flash);

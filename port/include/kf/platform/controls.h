@@ -33,7 +33,8 @@ enum class Action : u8 {
     quick_save,
     quick_load,
     compare_language,
-    full_map,   // no game meaning: for mods (kf.action_down)
+    full_map,     // no game meaning: for mods (kf.action_down)
+    fast_forward, // not the game's: the host runs its clock faster (fast_forward.h)
     // The quick slots' (kf/platform/hands.h): nothing while they are off.
     weapon_swap,
     spell_swap,
@@ -79,6 +80,9 @@ void input_button(InputState *input, Control control, bool down);
 void input_motion(InputState *input, double x, double y);
 void input_disconnect(InputState *input, InputDevice device);
 void input_clear(InputState *input);
+// Whether a control of this device holds the action, and whether one is bound to it.
+[[nodiscard]] bool input_held_on(const InputState &input, InputDevice device, Action action);
+[[nodiscard]] bool input_bound_on(const InputState &input, InputDevice device, Action action);
 InputFrame input_take(InputState *input);
 } // namespace kf
 

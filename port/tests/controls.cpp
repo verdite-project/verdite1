@@ -16,6 +16,7 @@ TEST_CASE("every action's name reads back as that action") {
     }
     CHECK(action_name(Action::attack) == "attack");
     CHECK(action_name(Action::full_map) == "full_map");
+    CHECK(action_name(Action::fast_forward) == "fast_forward");
     CHECK(action_name(Action::count).empty());
     CHECK_FALSE(action_from_name("nope").has_value());
     CHECK_FALSE(action_from_name("Attack").has_value());
@@ -130,4 +131,27 @@ TEST_CASE("a full table fits") {
         full[i] = {{InputDevice::keyboard, static_cast<u32>(1000 + i)}, Action::forward, false};
     CHECK(input_set_bindings(&input, full));
     CHECK(input.binding_count == input_binding_capacity);
+}
+
+TEST_CASE("an action's hold and binding are known by device") {
+    constexpr auto action = Action::fast_forward;
+    constexpr Control pad_button{InputDevice::gamepad, 8};
+    InputState input{};
+    const std::array<InputBinding, 2> both{{{key_i, action, false}, {pad_button, action, false}}};
+    REQUIRE(input_set_bindings(&input, both));
+    CHECK(input_bound_on(input, InputDevice::keyboard, action));
+    CHECK(input_bound_on(input, InputDevice::gamepad, action));
+    CHECK_FALSE(input_bound_on(input, InputDevice::mouse, action));
+    CHECK_FALSE(input_bound_on(input, InputDevice::keyboard, Action::attack));
+    CHECK_FALSE(input_held_on(input, InputDevice::keyboard, action));
+
+    input_button(&input, pad_button, true);
+    CHECK(input_held_on(input, InputDevice::gamepad, action));
+    CHECK_FALSE(input_held_on(input, InputDevice::keyboard, action));
+    input_button(&input, key_i, true);
+    input_button(&input, pad_button, false);
+    CHECK_FALSE(input_held_on(input, InputDevice::gamepad, action));
+    CHECK(input_held_on(input, InputDevice::keyboard, action));
+    input_clear(&input);
+    CHECK_FALSE(input_held_on(input, InputDevice::keyboard, action));
 }

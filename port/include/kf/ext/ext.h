@@ -29,6 +29,8 @@ bool process_event(const SDL_Event &event);
 bool overlay_open();
 // The overlay is open on the touch controls' own page, which wants them drawn behind it.
 bool overlay_shows_touch_controls();
+// In a co-op room, where everyone runs at the host's speed.
+bool in_room();
 // The game clock and audio stop while this is true.
 bool pause_requested();
 // Between two world updates: a warp the mods queued with kf.warp.

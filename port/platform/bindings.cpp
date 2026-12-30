@@ -19,7 +19,7 @@ constexpr InputBinding pad_axis(u32 code, Action action) {
     return {{InputDevice::gamepad, code}, action, false};
 }
 
-constexpr std::array<InputBinding, 28> key_defaults{
+constexpr std::array<InputBinding, 29> key_defaults{
     key(SDLK_W, Action::forward), key(SDLK_UP, Action::forward),
     key(SDLK_S, Action::backward), key(SDLK_DOWN, Action::backward),
     key(SDLK_A, Action::strafe_left), key(SDLK_D, Action::strafe_right),
@@ -32,12 +32,13 @@ constexpr std::array<InputBinding, 28> key_defaults{
     key(SDLK_LSHIFT, Action::run), key(SDLK_RSHIFT, Action::run),
     key(SDLK_F2, Action::quick_save), key(SDLK_F4, Action::quick_load),
     key(SDLK_R, Action::compare_language), key(SDLK_M, Action::full_map),
+    key(SDLK_GRAVE, Action::fast_forward),
     key(SDLK_1, Action::weapon_swap), key(SDLK_2, Action::spell_swap),
     key(SDLK_3, Action::hotkey_next), key(SDLK_4, Action::hotkey_previous),
     key(SDLK_E, Action::hotkey_use)};
 constexpr std::array<InputBinding, 2> mouse_defaults{
     mouse_button(SDL_BUTTON_LEFT, Action::attack), mouse_button(SDL_BUTTON_RIGHT, Action::magic)};
-constexpr std::array<InputBinding, 9> pad_common{
+constexpr std::array<InputBinding, 10> pad_common{
     pad_button(SDL_GAMEPAD_BUTTON_DPAD_UP, Action::forward),
     pad_button(SDL_GAMEPAD_BUTTON_DPAD_DOWN, Action::backward),
     pad_button(SDL_GAMEPAD_BUTTON_DPAD_LEFT, Action::turn_left),
@@ -46,9 +47,11 @@ constexpr std::array<InputBinding, 9> pad_common{
     pad_button(SDL_GAMEPAD_BUTTON_BACK, Action::pause),
     pad_button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, Action::strafe_left),
     pad_button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, Action::strafe_right),
-    pad_button(SDL_GAMEPAD_BUTTON_LEFT_STICK, Action::run)};
-// R3 is left free: it is half of the L3 + R3 menu chord, and holding it to compare languages
-// while the HUD's pages are swapped took the HUD away (issue #21). Compare stays on the keys.
+    pad_button(SDL_GAMEPAD_BUTTON_LEFT_STICK, Action::run),
+    pad_button(SDL_GAMEPAD_BUTTON_RIGHT_STICK, Action::fast_forward)};
+// R3 is also half of the L3 + R3 menu chord, so what it does must not begin on the press: fast
+// forward toggles when it is let go. Holding it to compare languages while the HUD's pages are
+// swapped took the HUD away (issue #21), so compare stays on the keys.
 // The face buttons by position (SDL's south is Cross on a PlayStation pad).
 // Japanese is this disc's own; West is the US King's Field's: Square attacks,
 // Cross examines and confirms, Circle opens the menu and backs out, Triangle

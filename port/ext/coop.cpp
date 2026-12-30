@@ -1037,6 +1037,10 @@ bool coop_follows_host() {
     return coop.role == Role::Guest;
 }
 
+bool in_room() {
+    return coop_hosting() || coop_follows_host();
+}
+
 void coop_room_settings_changed() {
     if (coop.role == Role::Host && coop.in_play)
         broadcast(host_rules());

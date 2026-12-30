@@ -40,7 +40,7 @@ struct NamedBinding {
     Action action;
 };
 // Today's bind_inputs by name: every key, mouse button, pad button, stick direction and trigger.
-constexpr std::array<NamedBinding, 43> shared_snapshot{{
+constexpr std::array<NamedBinding, 45> shared_snapshot{{
     {BindingGroup::keys, "W", Action::forward},
     {BindingGroup::keys, "Up", Action::forward},
     {BindingGroup::keys, "S", Action::backward},
@@ -66,6 +66,7 @@ constexpr std::array<NamedBinding, 43> shared_snapshot{{
     {BindingGroup::keys, "R", Action::compare_language},
     {BindingGroup::keys, "ACBack", Action::pause_or_back},
     {BindingGroup::keys, "M", Action::full_map},
+    {BindingGroup::keys, "`", Action::fast_forward},
     {BindingGroup::keys, "1", Action::weapon_swap},
     {BindingGroup::keys, "2", Action::spell_swap},
     {BindingGroup::keys, "3", Action::hotkey_next},
@@ -82,6 +83,7 @@ constexpr std::array<NamedBinding, 43> shared_snapshot{{
     {BindingGroup::pad, "L1", Action::strafe_left},
     {BindingGroup::pad, "R1", Action::strafe_right},
     {BindingGroup::pad, "L3", Action::run},
+    {BindingGroup::pad, "R3", Action::fast_forward},
     {BindingGroup::pad, "L2", Action::look_up},
     {BindingGroup::pad, "R2", Action::look_down},
 }};
@@ -157,13 +159,27 @@ TEST_CASE("the quick slots leave a pad button the player moved") {
     CHECK(hands.pad[at(Action::hotkey_use)] == list(BindingGroup::pad, "Select"));
 }
 
-TEST_CASE("the defaults and fixed controls are today's 51 bindings") {
+TEST_CASE("the defaults and fixed controls are today's 53 bindings") {
     const auto west = default_set(PadLayout::West);
-    CHECK(west.size() == 51);
+    CHECK(west.size() == 53);
     CHECK(west == expected_bindings(west_snapshot));
     const auto japanese = default_set(PadLayout::Japanese);
-    CHECK(japanese.size() == 51);
+    CHECK(japanese.size() == 53);
     CHECK(japanese == expected_bindings(japanese_snapshot));
+}
+
+TEST_CASE("fast forward is on the backtick and R3, and can be left unbound") {
+    BindingChanges none;
+    none.keys[at(Action::fast_forward)] = ActionControls{};
+    none.pad[at(Action::fast_forward)] = ActionControls{};
+    for (const auto layout : {PadLayout::West, PadLayout::Japanese}) {
+        const Bindings plain = bindings_resolve({}, layout);
+        CHECK(plain.keys[at(Action::fast_forward)] == list(BindingGroup::keys, "`"));
+        CHECK(plain.pad[at(Action::fast_forward)] == list(BindingGroup::pad, "R3"));
+        const Bindings unbound = bindings_resolve(none, layout);
+        CHECK(unbound.keys[at(Action::fast_forward)].count == 0);
+        CHECK(unbound.pad[at(Action::fast_forward)].count == 0);
+    }
 }
 
 TEST_CASE("every default and fixed control's name reads back as that control") {

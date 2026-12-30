@@ -5,10 +5,10 @@
 namespace kf {
 namespace {
 // In Action's order.
-constexpr std::array<std::string_view, 26> action_names{
+constexpr std::array<std::string_view, 27> action_names{
     "forward", "backward", "strafe_left", "strafe_right", "turn_left", "turn_right", "look_up", "look_down",
     "attack", "magic", "interact", "inventory", "pause", "pause_or_back", "confirm", "back", "run",
-    "quick_save", "quick_load", "compare_language", "full_map",
+    "quick_save", "quick_load", "compare_language", "full_map", "fast_forward",
     "weapon_swap", "spell_swap", "hotkey_next", "hotkey_previous", "hotkey_use"};
 static_assert(action_names.size() == static_cast<std::size_t>(Action::count));
 
@@ -111,6 +111,20 @@ void input_clear(InputState *input) {
     for (std::size_t i = 0; i < input->binding_count; ++i)
         input->bindings[i].down = false;
     input->pending = {};
+}
+bool input_held_on(const InputState &input, InputDevice device, Action action) {
+    for (std::size_t i = 0; i < input.binding_count; ++i) {
+        const InputBinding &binding = input.bindings[i];
+        if (binding.down && binding.control.device == device && binding.action == action)
+            return true;
+    }
+    return false;
+}
+bool input_bound_on(const InputState &input, InputDevice device, Action action) {
+    for (std::size_t i = 0; i < input.binding_count; ++i)
+        if (input.bindings[i].control.device == device && input.bindings[i].action == action)
+            return true;
+    return false;
 }
 InputFrame input_take(InputState *input) {
     const auto result = input->pending;
