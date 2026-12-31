@@ -608,6 +608,10 @@ OptionSection gameplay_world() {
                s.tick_rate, {{30, "30 a second (fast)"}, {20, "20 a second (the game's limit)"},
                              {15, "15 a second (default)"}, {12, "12 a second (slower)"}},
                apply_tick_rate),
+        number("gameplay.fast_forward_speed", "Fast forward speed",
+               "How many times faster the game runs while you fast forward: hold ` on the keyboard, or press R3 on a "
+               "pad and again to stop. Controls changes the buttons. It is off in a co-op room.",
+               s.fast_forward_speed, {2, 8, 0.5, "%.1fx"}, apply_control_settings),
         toggle("gameplay.auto_use_keys", "Auto-use keys",
                "Opens locked doors and chests automatically if you have the right key.",
                s.auto_keys, apply_control_settings),

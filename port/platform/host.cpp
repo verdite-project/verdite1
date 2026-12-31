@@ -8,6 +8,7 @@
 #include <kf/platform/input.h>
 #include <kf/platform/analog.h>
 #include <kf/platform/enemy_turn.h>
+#include <kf/platform/fast_forward.h>
 #include <kf/platform/menu_pointer.h>
 #include <kf/platform/touch.h>
 #include <kf/platform/frame_schedule.h>
@@ -90,8 +91,12 @@ struct HostState {
     std::vector<LightSet> frame_light_sets;
     std::uint64_t frames_presented;
     Uint64 turbo_ns;   // the game clock under turbo
-    // The game clock runs at game_speed times real time from the point where it was last rebased.
-    double game_speed = 1;
+    // The game clock runs at clock_speed times real time from the point where it was last rebased.
+    double clock_speed = 1;
+    double game_speed = 1;           // the mods' part of clock_speed
+    double fast_forward_speed = 1;   // the player's, while fast_forwarding
+    bool fast_forwarding = false;
+    FastForward fast_forward;
     std::uint64_t speed_from_elapsed_ns = 0;
     std::uint64_t speed_from_clock_ns = 0;
     LookDelta look_consumed;   // by the game update being drawn
@@ -110,6 +115,7 @@ static constexpr double mouse_degrees_per_pixel = 0.12;
 static constexpr std::size_t frame_light_set_capacity = 4096;
 static constexpr double angle_units_per_turn = 4096;
 static constexpr double degrees_per_turn = 360;
+static constexpr double max_clock_speed = 8;   // of fast forward and the mods' speed together
 
 static void frontend_present(Uint64 now);
 
@@ -388,6 +394,12 @@ static bool title_took_key(const SDL_KeyboardEvent &key) {
     return false;
 }
 
+// Where the releases will not be seen: the window loses the keyboard, or the overlay takes the input.
+static void release_controls() {
+    input_clear(&host.input);
+    fast_forward_cancel_press(&host.fast_forward);
+}
+
 static void process_event(const SDL_Event &event) {
 #if KF_EXT
     if (ext::process_event(event))
@@ -458,6 +470,7 @@ static void process_event(const SDL_Event &event) {
             SDL_CloseGamepad(host.gamepad);
             host.gamepad = nullptr;
             input_disconnect(&host.input, InputDevice::gamepad);
+            host.fast_forward = {};
             open_available_gamepad();
         }
         break;
@@ -475,7 +488,7 @@ static void process_event(const SDL_Event &event) {
             host.focused = false;
             host.resume_mouse_capture = false;
             host_menu_pointer_gone();
-            input_clear(&host.input);
+            release_controls();
             host.pressed_keys.fill(SDLK_UNKNOWN);
             host.look_remainder_x = host.look_remainder_y = 0;
             SDL_SetWindowRelativeMouseMode(host.window, false);
@@ -533,7 +546,7 @@ static void sync_overlay_input() {
     const bool open = ext::overlay_open();
     if (open != host.overlay_was_open) {
         host.overlay_was_open = open;
-        input_clear(&host.input);
+        release_controls();
         host.pressed_keys.fill(SDLK_UNKNOWN);
         host.look_remainder_x = host.look_remainder_y = 0;
     }
@@ -580,6 +593,54 @@ static void poll_touch() {
         input_motion(&host.input, look.yaw_degrees / mouse_degrees_per_pixel, look.pitch_degrees / mouse_degrees_per_pixel);
 }
 
+// Real time since start, without the pauses.
+static std::uint64_t host_elapsed_ns() {
+    const auto now = host.paused ? host.pause_start : SDL_GetTicksNS();
+    return now - host.epoch - host.paused_ns;
+}
+
+static void update_clock_speed() {
+    const double fast = host.fast_forwarding ? host.fast_forward_speed : 1.0;
+    // The limit is fast forward's: a mod's own speed stands.
+    const double speed = std::min(host.game_speed * fast, std::max(host.game_speed, max_clock_speed));
+    if (host.clock_speed == speed)
+        return;
+    // Rebased at the clock's current value, so the game clock does not jump.
+    host.speed_from_clock_ns = host_clock_ns();
+    host.speed_from_elapsed_ns = host_elapsed_ns();
+    host.clock_speed = speed;
+}
+
+void host_set_game_speed(float multiple) {
+    host.game_speed = multiple;
+    update_clock_speed();
+}
+
+void host_set_fast_forward_speed(float multiple) {
+    host.fast_forward_speed = multiple;
+    update_clock_speed();
+}
+
+static bool fast_forward_allowed() {
+#if KF_EXT
+    if (ext::in_room())
+        return false;
+#endif
+    return (host.overrides.blocked & action_bit(Action::fast_forward)) == 0;
+}
+
+static void update_fast_forward() {
+    constexpr auto action = Action::fast_forward;
+    const bool held = input_held_on(host.input, InputDevice::keyboard, action) ||
+                      input_held_on(host.input, InputDevice::mouse, action) ||
+                      ((host.test_held | host.overrides.held) & action_bit(action)) != 0;
+    const bool on = fast_forward_update(&host.fast_forward,
+                                        {held, input_held_on(host.input, InputDevice::gamepad, action),
+                                         input_bound_on(host.input, InputDevice::gamepad, action)});
+    host.fast_forwarding = on && fast_forward_allowed();
+    update_clock_speed();
+}
+
 void host_poll() {
     test_background_poll();
     // Only platform work runs here. In the browser each yield suspends the existing
@@ -598,6 +659,7 @@ void host_poll() {
         sync_overlay_input();
 #endif
         poll_touch();
+        update_fast_forward();
         update_pause();
         if (!host.paused)
             return;
@@ -612,26 +674,11 @@ void host_poll() {
     }
 }
 
-// Real time since start, without the pauses.
-static std::uint64_t host_elapsed_ns() {
-    const auto now = host.paused ? host.pause_start : SDL_GetTicksNS();
-    return now - host.epoch - host.paused_ns;
-}
-
 std::uint64_t host_clock_ns() {
     if (options.turbo)
         return host.turbo_ns;
-    const auto scaled = static_cast<double>(host_elapsed_ns() - host.speed_from_elapsed_ns) * host.game_speed;
+    const auto scaled = static_cast<double>(host_elapsed_ns() - host.speed_from_elapsed_ns) * host.clock_speed;
     return host.speed_from_clock_ns + static_cast<std::uint64_t>(scaled);
-}
-
-void host_set_game_speed(float multiple) {
-    if (host.game_speed == static_cast<double>(multiple))
-        return;
-    // Rebased at the clock's current value, so the game clock does not jump.
-    host.speed_from_clock_ns = host_clock_ns();
-    host.speed_from_elapsed_ns = host_elapsed_ns();
-    host.game_speed = multiple;
 }
 
 std::uint64_t host_clock_tick() {
@@ -733,7 +780,7 @@ void host_wait_update(UpdatePacer &pacer) {
 // KF_TEST_INPUT="poll:action:polls,...": holds an action from a given
 // host_read_buttons call for a number of calls, for automated menu tests.
 // Actions: up, down, left, right, confirm, back, inventory, run, map (full_map),
-// weapon, spell, next, previous, use (the quick slots').
+// weapon, spell, next, previous, use (the quick slots'), fast (fast_forward).
 static u32 test_input_actions() {
     struct Step { int start, length; Action action; };
     static std::vector<Step> steps;
@@ -746,7 +793,8 @@ static u32 test_input_actions() {
             {"right", Action::turn_right}, {"confirm", Action::confirm}, {"back", Action::back},
             {"inventory", Action::inventory}, {"run", Action::run}, {"map", Action::full_map},
             {"weapon", Action::weapon_swap}, {"spell", Action::spell_swap}, {"next", Action::hotkey_next},
-            {"previous", Action::hotkey_previous}, {"use", Action::hotkey_use}};
+            {"previous", Action::hotkey_previous}, {"use", Action::hotkey_use},
+            {"fast", Action::fast_forward}};
         while (script && *script) {
             int start = 0, length = 0;
             char name[16] = {};

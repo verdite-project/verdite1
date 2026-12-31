@@ -48,6 +48,8 @@ constexpr auto action_texts = std::to_array<ActionText>({
     {"Compare language", "Hold while reading to see the text in the other language.",
      "Hold while reading to see the text in the other language."},
     {"Full map", "For mods that add a map.", "For mods that add a map."},
+    {"Fast forward", "Hold to run the game faster. Gameplay > World sets how fast.",
+     "Press to run the game faster, and again to stop. Gameplay > World sets how fast."},
     {"Swap weapon", hands_help, "The d-pad's right in play, with Quick slots on."},
     {"Swap spell", hands_help, "The d-pad's left in play, with Quick slots on."},
     {"Next hotkey", hands_help, "The d-pad's down in play, with Quick slots on."},

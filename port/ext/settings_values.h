@@ -47,6 +47,7 @@ struct Settings {
     int crt_scanlines = 72;     // Hyllian's scanline strength, percent
     int crt_brightness = 100;   // Hyllian's brightness boost, percent
     int frame_rate = 0;         // 20: original (no smoothing), 0: display refresh, -1: unlimited, else cap
+    float fast_forward_speed = 5.0f;   // game time over real time while fast forwarding; 1: off
     int tick_rate = 15;         // world updates a second: 12, 15, 20 (the gate's) or 30
     int look_limit = 70;        // degrees the camera may tilt up or down (original: 17)
     float enemy_turn = 1.5f;        // fixed: an enemy's turn toward the player, times its own (1: original)

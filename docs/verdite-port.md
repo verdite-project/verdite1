@@ -739,6 +739,14 @@ What each tier picks is a first judgement, to be played: Balanced keeps the orig
 on smoothed pixels, with no AO or anti-aliasing, and its HUD in the 4:3 box; Modern is the
 defaults. Android's defaults are still to be measured on the phones (`ANDROID_PLAN.md`, B6).
 
+## Fast forward
+
+`Action::fast_forward` (backtick, R3) multiplies the game's clock by Gameplay > *Fast forward speed*
+(`gameplay.fast_forward_speed`, 5 by default, 2 to 8). A key or a mouse button is held; a pad's
+button toggles (`port/platform/fast_forward.cpp`), on its release, so that the R3 of the L3+R3 menu
+chord is not also a toggle. It multiplies a mod's `kf.game.speed`, and the two together stop at x8.
+It is off in a co-op room, where the machines share one clock, and in Classic.
+
 ## Automatic enemy turn
 
 Gameplay > *Enemy turn speed* (`gameplay.enemy_turn_speed`): Automatic (default) or a fixed multiple. The fights

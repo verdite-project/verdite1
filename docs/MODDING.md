@@ -432,8 +432,11 @@ The actions are `forward`, `backward`, `strafe_left`, `strafe_right`,
 `interact`, `inventory`, `pause`, `pause_or_back`, `confirm`, `back`, `run`
 (by default Shift, the left stick's click, the touch Run button), `quick_save`,
 `quick_load`, `compare_language`, `full_map` (by default M, the touch Map
-button), and the quick slots' `weapon_swap`, `spell_swap`, `hotkey_next`,
-`hotkey_previous` and `hotkey_use`, which do nothing while the slots are off. `run` and `full_map` mean nothing to the game: they are there for mods.
+button), `fast_forward` (backtick, R3), and the quick slots' `weapon_swap`,
+`spell_swap`, `hotkey_next`, `hotkey_previous` and `hotkey_use`, which do nothing while
+the slots are off. `run` and `full_map` mean nothing to the game: they are there for mods.
+`fast_forward` speeds the game up by itself (Gameplay > Fast forward speed), on top of
+`kf.game.speed`; a mod that holds the action speeds it up, and one that blocks it stops that.
 An action's press in `on_draw` is seen while the game is paused, so a mod that
 pauses can unpause on one. The player can rebind the actions in F1 > Settings >
 Controls, so read an action rather than its default key; `kf.key_*` hotkeys are
@@ -447,7 +450,7 @@ block, and a mod's go when it unloads or fails, and in coop. A blocked
 
 On a touch screen, `run` and `full_map` have no button until a mod reads them with
 `kf.action_down` or `kf.action_pressed`, since the game itself gives them no meaning. The button
-then stays until the game exits.
+then stays until the game exits. `fast_forward` has no touch button.
 
 `kf.player` fields (integers): `hp max_hp mp max_mp gold experience next_level_experience
 level physical_power magic base_physical_power base_magic
