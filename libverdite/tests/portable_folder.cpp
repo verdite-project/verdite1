@@ -24,38 +24,56 @@ struct TestFolder {
     TestFolder &operator=(const TestFolder &) = delete;
 };
 
+void mark_portable(const fs::path &folder) { std::ofstream(folder / "portable.txt").close(); }
+
 } // namespace
 
-TEST_CASE("only a folder named portable makes a program portable") {
+TEST_CASE("portable.txt puts everything in data beside it") {
     const TestFolder games;
     CHECK(portable_folder(games.path, {}).folder.empty());
-    std::ofstream(games.path / "portable") << "a file";
+    CHECK(fs::is_empty(games.path));   // not portable: nothing made
+    mark_portable(games.path);
+    CHECK(portable_folder(games.path, {}).folder == games.path / "data");
+    CHECK(fs::is_empty(games.path / "data"));
+}
+
+TEST_CASE("what is in data already stays") {
+    const TestFolder games;
+    mark_portable(games.path);
+    fs::create_directories(games.path / "data" / "en");
+    CHECK(portable_folder(games.path, {}).folder == games.path / "data");
+    CHECK(fs::is_directory(games.path / "data" / "en"));
+}
+
+TEST_CASE("a folder named portable.txt is not the file") {
+    const TestFolder games;
+    fs::create_directory(games.path / "portable.txt");
     CHECK(portable_folder(games.path, {}).folder.empty());
     CHECK(portable_folder(games.path, {}).why_not.empty());
-    fs::remove(games.path / "portable");
-    fs::create_directory(games.path / "portable");
-    CHECK(portable_folder(games.path, {}).folder == games.path / "portable");
-    CHECK(fs::is_empty(games.path / "portable"));
 }
 
 TEST_CASE("an AppImage and a Mac app look beside themselves, not inside") {
     const TestFolder games;
-    fs::create_directory(games.path / "portable");
+    mark_portable(games.path);
     const fs::path mount = games.path / "mount" / "usr" / "bin";
     fs::create_directories(mount);
     CHECK(portable_folder(mount, {}).folder.empty());
-    CHECK(portable_folder(mount, games.path / "Verdite1.AppImage").folder == games.path / "portable");
+    CHECK(portable_folder(mount, games.path / "Verdite1.AppImage").folder == games.path / "data");
     const fs::path resources = games.path / "Verdite1.app" / "Contents" / "Resources" / "";   // SDL ends it with a separator
     fs::create_directories(resources);
-    CHECK(portable_folder(resources, {}).folder == games.path / "portable");
+    CHECK(portable_folder(resources, {}).folder == games.path / "data");
 }
 
-TEST_CASE("a portable folder that cannot be written is not used, and says so") {
+TEST_CASE("a data folder that cannot be made or written is not used, and says so") {
     const TestFolder games;
-    fs::create_directories(games.path / "portable" / ".write-test");   // the probe's name taken by a folder
-    const auto found = portable_folder(games.path, {});
-    CHECK(found.folder.empty());
-    CHECK_FALSE(found.why_not.empty());
+    mark_portable(games.path);
+    std::ofstream(games.path / "data") << "a file";
+    CHECK(portable_folder(games.path, {}).folder.empty());
+    CHECK_FALSE(portable_folder(games.path, {}).why_not.empty());
+    fs::remove(games.path / "data");
+    fs::create_directories(games.path / "data" / ".write-test");   // the probe's name taken by a folder
+    CHECK(portable_folder(games.path, {}).folder.empty());
+    CHECK_FALSE(portable_folder(games.path, {}).why_not.empty());
 }
 
 TEST_CASE("no program folder is not portable") { CHECK(portable_folder({}, {}).folder.empty()); }

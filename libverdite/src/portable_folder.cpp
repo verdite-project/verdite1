@@ -41,9 +41,13 @@ PortableFolder portable_folder(const fs::path &program_folder, const fs::path &a
     if (beside.empty())
         return {};
     std::error_code error;
-    const fs::path folder = fs::absolute(beside / "portable", error);
-    if (error || !fs::is_directory(folder, error))
+    if (!fs::is_regular_file(beside / "portable.txt", error))
         return {};
+    const fs::path folder = fs::absolute(beside, error) / "data";
+    if (!error)
+        fs::create_directories(folder, error);
+    if (error)
+        return {{}, "cannot make " + utf8(folder) + ": " + error.message()};
     if (!can_write(folder))
         return {{}, utf8(folder) + " cannot be written"};
     return {folder, {}};
