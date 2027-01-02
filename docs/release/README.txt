@@ -96,6 +96,9 @@ FILES
 Saves, settings, mods and kf.log are in:
   Windows: %APPDATA%\Verdite\Verdite1
   Linux:   ~/.local/share/Verdite/Verdite1
+  Portable: make a folder named "portable" beside verdite1-launcher.exe or the
+           .AppImage, and all of it goes there instead. To keep playing your
+           saves, copy the files from the folder above into it.
   RecompLauncher: the "recompdata" folder in the game's folder there, with the
            game files in "data". Saves from before are not moved: to keep
            playing them, copy the files from the folder above into it.

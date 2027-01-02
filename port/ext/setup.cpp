@@ -1,6 +1,7 @@
 // KF1's first-run setup (verdite/setup.h): its pages and tiers over the option table, and which
 // screen shows them: setup_screen.cpp's RmlUi page.
 #include "internal.hpp"
+#include "picture_shape.h"
 #include "setup_screen.h"
 #include "shell.h"
 #include <verdite/setup.h>
@@ -53,11 +54,7 @@ std::string suggested_aspect() {
         return default_aspect;
     if (!mode)
         return "16:9";
-    const double ratio = static_cast<double>(mode->w) / mode->h;
-    constexpr std::array<std::pair<const char *, double>, 4> aspects = {
-        {{"4:3", 4.0 / 3.0}, {"16:10", 1.6}, {"16:9", 16.0 / 9.0}, {"21:9", 64.0 / 27.0}}};
-    const auto nearest = std::ranges::min_element(aspects, {}, [ratio](const auto &each) { return std::abs(each.second - ratio); });
-    return nearest->first;
+    return nearest_picture_shape(static_cast<double>(mode->w) / mode->h).name;
 }
 
 std::string monitor_line() {

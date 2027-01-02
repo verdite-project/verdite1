@@ -2,14 +2,22 @@
 
 #include <SDL3/SDL.h>
 
+#include <verdite/portable_folder.h>
 #include <verdite/recomplauncher.h>
 
+#include <cstdlib>
 #include <string>
 #include <system_error>
 
 namespace kf {
 namespace {
 std::string note;
+bool portable = false;
+
+std::string utf8(const std::filesystem::path &path) {
+    const auto text = path.u8string();
+    return {text.begin(), text.end()};
+}
 
 // RecompLauncher's folder for the game, made if missing; empty when it named none.
 std::filesystem::path launcher_folder() {
@@ -21,6 +29,23 @@ std::filesystem::path launcher_folder() {
     if (error)
         note = "Cannot make RecompLauncher's folder " + told + ": " + error.message();
     return folder;
+}
+
+// The portable folder beside the game, which the note names; empty when there is none to use.
+std::filesystem::path find_portable_folder() {
+#if defined(__ANDROID__) || defined(KF_IOS) || defined(__EMSCRIPTEN__)
+    return {};
+#else
+    const auto path_of = [](const char *text) {
+        return text ? std::filesystem::path(reinterpret_cast<const char8_t *>(text)) : std::filesystem::path();
+    };
+    const verdite::PortableFolder found = verdite::portable_folder(path_of(SDL_GetBasePath()), path_of(std::getenv("APPIMAGE")));
+    if (!found.folder.empty())
+        note = "Portable: settings, saves and mods are in " + utf8(found.folder);
+    else if (!found.why_not.empty())
+        note = "Not portable: " + found.why_not;
+    return found.folder;
+#endif
 }
 
 std::filesystem::path pref_path() {
@@ -36,11 +61,6 @@ std::filesystem::path pref_path() {
     SDL_free(pref);
     return path;
 #endif
-}
-
-std::string utf8(const std::filesystem::path &path) {
-    const auto text = path.u8string();
-    return {text.begin(), text.end()};
 }
 
 // SDL's pref paths are <base>/<org>/<app>/ on every desktop platform, so the earlier
@@ -73,12 +93,21 @@ const std::filesystem::path &user_folder() {
     static const std::filesystem::path folder = [] {
         if (auto given = launcher_folder(); !given.empty())
             return given;
+        if (auto beside = find_portable_folder(); !beside.empty()) {
+            portable = true;
+            return beside;
+        }
         auto path = pref_path();
         if (!path.empty())
             copy_earlier_folder(path);
         return path;
     }();
     return folder;
+}
+
+bool user_folder_portable() {
+    user_folder();
+    return portable;
 }
 
 const std::string &user_folder_note() {

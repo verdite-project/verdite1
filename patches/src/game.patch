@@ -7658,7 +7658,7 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..6fce608da9241d3637252e2ce0315ae3
      animation_cache_release_stale();
      // World rendering also advances floor sprites and notifications. Pace every
 diff --git a/src/game/render_map_cells.cpp b/src/game/render_map_cells.cpp
-index 593214a7ac4add44a720ecb8a2b5dc6b038659c0..ca1bc7c195c42a2a237d82ced7167495a406ac59 100644
+index 593214a7ac4add44a720ecb8a2b5dc6b038659c0..cee8f779543276a19d22d5be2d769498af1c2de4 100644
 --- a/src/game/render_map_cells.cpp
 +++ b/src/game/render_map_cells.cpp
 @@ -3,6 +3,14 @@
@@ -7704,7 +7704,7 @@ index 593214a7ac4add44a720ecb8a2b5dc6b038659c0..ca1bc7c195c42a2a237d82ced7167495
      if (orientation == kf_enum_encode<u8>(KF_MAP_ORIENT_QUARTER_TURN) - 1) {
          position.vz += KF_MAP_TILE_SIZE;
      } else if (orientation == kf_enum_encode<u8>(KF_MAP_ORIENT_HALF_TURN) - 1) {
-@@ -88,7 +98,128 @@ void render_map_cell(s32 col, s32 row, KfCellVisibility visibility)
+@@ -88,7 +98,136 @@ void render_map_cell(s32 col, s32 row, KfCellVisibility visibility)
      kf::render_place_model(cell_matrix, game_graphics_runtime.render_state.view_matrix, position);
      kf::matrix_multiply_rotation(game_graphics_runtime.render_state.view_matrix, game_graphics_runtime.render_state.quadrant_matrices[orientation], cell_matrix);
      tmd_select_object_vertices(tmd_context(), object_index);
@@ -7754,8 +7754,8 @@ index 593214a7ac4add44a720ecb8a2b5dc6b038659c0..ca1bc7c195c42a2a237d82ced7167495
 +// PC extension: a widescreen picture shows more to each side than the original
 +// 4:3 cone, and every map cell, object, actor and effect is culled through the
 +// active cell window. Each of the 16 yaw windows covers 1/16 turn, so merging a
-+// window with reach neighbours each side covers any aspect the renderer allows
-+// (reach 1). Smoothing turns the shown view by look input the game has not
++// window with reach neighbours each side covers a wider picture: one up to 16:9,
++// two up to 32:9 (render_wide_picture_reach). Smoothing turns the shown view by look input the game has not
 +// taken yet, as far as the player spins before the next update, so it merges
 +// every window. The cells right around the camera are always included too:
 +// looking down past the original limit shows the floor beside and behind the
@@ -7830,10 +7830,18 @@ index 593214a7ac4add44a720ecb8a2b5dc6b038659c0..ca1bc7c195c42a2a237d82ced7167495
 +        built = true;
 +    }
 +    return &window;
++}
++
++// PC extension (widescreen): how many neighbours each side the picture's width needs, measured
++// against COM.DAT's windows (docs/verdite-port.md, "32:9").
++static int render_wide_picture_reach()
++{
++    constexpr int columns_16_9 = 54;   // either side of the original 320
++    return kf::host_extra_columns() > columns_16_9 ? 2 : 1;
  }
  
  void render_map_cells(void)
-@@ -103,15 +234,22 @@ void render_map_cells(void)
+@@ -103,15 +242,22 @@ void render_map_cells(void)
      if ((u16)(game_graphics_runtime.render_state.view_rotation.vx + (KF_ANGLE_EIGHTH_TURN - 1))
          >= 2 * KF_ANGLE_EIGHTH_TURN - 1) {
          game_graphics_runtime.active_cell_window = &render_fixed_cell_window;
@@ -7850,7 +7858,7 @@ index 593214a7ac4add44a720ecb8a2b5dc6b038659c0..ca1bc7c195c42a2a237d82ced7167495
 +            game_graphics_runtime.active_cell_window = render_widen_cell_window(yaw_index, KF_CELL_WINDOW_YAW_COUNT / 2);
 +        else if (kf::host_extra_columns() > 0 || kf::player_pitch_limit > KF_PLAYER_CAMERA_PITCH_LIMIT
 +                 || kf::render_draw_distance > 1.0f)
-+            game_graphics_runtime.active_cell_window = render_widen_cell_window(yaw_index, 1);
++            game_graphics_runtime.active_cell_window = render_widen_cell_window(yaw_index, render_wide_picture_reach());
      }
  
      row = (u16)game_graphics_runtime.render_state.view_cell.z - game_graphics_runtime.active_cell_window->origin_z;

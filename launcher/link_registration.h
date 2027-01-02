@@ -5,7 +5,7 @@
 namespace launcher {
 
 // Makes this launcher what the player's system gives the links to, for this player only. Nothing when it already is,
-// and nothing in a developer's build. A failure is logged: the links are a convenience. At every start, since the
+// and nothing in a developer's build. A failure is logged: the links are a convenience. At every start of a copy that is not portable, since the
 // player may have moved the file.
 void register_install_links();
 

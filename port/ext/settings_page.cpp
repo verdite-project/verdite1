@@ -129,6 +129,7 @@ const std::vector<Page> &pages() {
             {"display.aspect", {"ASPECT", "がめんのひりつ"},
              {{std::string("4:3"), {"4/3", "4/3"}}, {std::string("16:9"), {"16/9", "16/9"}},
               {std::string("16:10"), {"16/10", "16/10"}}, {std::string("21:9"), {"21/9", "21/9"}},
+              {std::string("32:9"), {"32/9", "32/9"}},
               {std::string("window"), {"WINDOW", "ウインドウ"}}}, {}},
             {"display.hud_at_edges", {"HUD AT EDGES", "ゲージのいち"}, {}, {}},
             {"display.frame_rate", {"FRAME RATE", "フレームレート"},

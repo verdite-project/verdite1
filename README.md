@@ -13,7 +13,7 @@ Verdite1 is a port of King's Field (JP) to Windows, Linux and Android, built as 
 ## Features
 
 - Built in support for English translation
-- Widescreen support (16:9, 16:10, 21:9)
+- Widescreen support (16:9, 16:10, 21:9, 32:9, or the shape of your window)
 - Perspective-correct textures and corrected vertex wobbling
 - Anisotropic filtering
 - Ambient occlusion (screen-space, and baked into the map's corners)
@@ -24,6 +24,8 @@ Verdite1 is a port of King's Field (JP) to Windows, Linux and Android, built as 
 - Smooth fog
 - Keyboard and mouse support
 - Mod support
+- HUD that fades when idle (optional)
+- Portable mode
 - Discord Rich Presence
 
 ## Status
@@ -41,6 +43,8 @@ Get the package for your system from the [latest release](https://github.com/Voi
 - **Windows:** run `Verdite1-*-setup.exe` (no administrator needed), or unpack the `.zip` anywhere.
 - **Linux:** make the `.AppImage` executable and run it. It adds itself to your desktop's menu.
 - **Android:** install the `.apk` (arm64, Android 10 or later), then choose your disc image in the game.
+
+**Portable:** make a folder named `portable` beside what you start (`verdite1-launcher.exe`, the `.AppImage` or `Verdite1.app`), and settings, saves and mods go in it instead of your user folder.
 
 ## Credits
 
