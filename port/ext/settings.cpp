@@ -1,6 +1,7 @@
 // settings.json: display/audio/overlay options plus a "mods" object holding each
 // mod's enabled flag and config table. Unknown keys are preserved.
 #include "internal.hpp"
+#include "picture_shape.h"
 #include <cJSON.h>
 #include <kf/audio/sound.h>
 #include <kf/lib/map_types.h>
@@ -653,13 +654,7 @@ void apply_render_settings() {
     if (width <= 0 || height <= 0)
         return;
     // Logical columns for 240 rows: 4:3 is the original 320.
-    double aspect = 4.0 / 3.0;
-    if (e.aspect == "16:9") aspect = 16.0 / 9.0;
-    else if (e.aspect == "16:10") aspect = 16.0 / 10.0;
-    else if (e.aspect == "21:9") aspect = 64.0 / 27.0;
-    else if (e.aspect == "window") aspect = static_cast<double>(width) / height;
-    int columns = static_cast<int>(std::lround(render_height * aspect));
-    columns = std::clamp(columns + (columns & 1), render_width, 640);
+    const int columns = picture_columns(e.aspect, width, height);
     int scale = e.resolution;
     if (scale <= 0) {
         // Native: enough pixels to cover the picture's height in the window.

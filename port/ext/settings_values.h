@@ -25,7 +25,7 @@ inline constexpr int frame_rate_unlimited = -1;
 
 struct Settings {
     // Widest first, so the fields pack.
-    std::string aspect = default_aspect; // "4:3", "16:9", "16:10", "21:9" or "window"
+    std::string aspect = default_aspect; // "4:3", "16:9", "16:10", "21:9", "32:9" or "window"
     std::string pad_layout = "west";   // gamepad face buttons: "west" (the US game's) or "jp"
     std::string language = "en";   // game language when both are set up: "en" or "ja"
     AnalogOptions analog;       // the sticks, saved as "analog"

@@ -13,11 +13,13 @@
 #include <SDL3/SDL.h>
 
 #include <verdite/mod_link.h>
+#include <verdite/portable_folder.h>
 #include <verdite/recomplauncher.h>
 #include <verdite/release_update.h>
 #include <verdite/running_lock.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <memory>
 #include <optional>
@@ -154,13 +156,22 @@ int play(const LaunchOptions &options, const FoundInstallation &found, const std
     }
 }
 
-// This copy made the one install links open, then its way of updating itself, its last update's leftovers removed; the game told it may offer Update
+// A portable copy, which writes only in its own folders (the game works out the same: port/platform/user_folder.cpp).
+bool runs_portable() {
+    const auto path_of = [](const char *text) {
+        return text ? std::filesystem::path(reinterpret_cast<const char8_t *>(text)) : std::filesystem::path();
+    };
+    return !verdite::portable_folder(path_of(SDL_GetBasePath()), path_of(std::getenv("APPIMAGE"))).folder.empty();
+}
+
+// This copy made the one install links open (not a portable one), then its way of updating itself, its last update's leftovers removed; the game told it may offer Update
 // (port/ext/update_notice.cpp), through the C environment the game's is made from (game_process.cpp). Before any
 // thread starts.
 FoundInstallation prepare_installation() {
     if (verdite::recomplauncher_read([](const char *name) { return SDL_getenv(name); }).started)
         return {nullptr, "RecompLauncher installs the updates"};
-    register_install_links();
+    if (!runs_portable())
+        register_install_links();
     FoundInstallation found = this_installation();
     if (!found.installation)
         return found;

@@ -119,8 +119,24 @@ A release makes itself what the links open at each start, for this player only (
   `KF_ICON_INSTALL=0` turns it off, with the menu entry.
 - Windows: `HKEY_CURRENT_USER\Software\Classes\verdite1`. The installer writes the same keys and removes them.
 
-A developer's build registers nothing. Nor does one started by RecompLauncher: its settings and mods are in
+A developer's build registers nothing, nor does a portable one ("Portable mode"). Nor does one started by RecompLauncher: its settings and mods are in
 RecompLauncher's folder, which a link opened by the system would miss.
+
+## Portable mode
+
+A file named `portable.txt` beside what the player starts (`verdite1-launcher.exe`, the AppImage, `Verdite1.app`) puts
+the user folder in `data` beside it: settings, saves, mods, the log and crash reports. Only its name matters. These are
+Verdite2's and Verdite3's rules. The game finds it itself (`user_folder()`, by `verdite/portable_folder.h`, tested in
+`libverdite/tests/portable_folder.cpp`), since the Mac app has no launcher, and the launcher learns the folder from
+`--data-status`. Nothing is copied in.
+
+- **Game files**: in the same `data`, as `ja` and `en`; on Windows they were there already. Or in `data/data`, when the
+  player copied an AppImage's usual folder in whole. Updates leave `data` and `portable.txt` alone.
+- **Nothing outside**: no menu entry (`desktop_entry_install`) and no install links (`register_install_links`), so a
+  mod's Install button on verdite.org does not reach a portable copy.
+- RecompLauncher's folder comes before it. A `data` that cannot be written is not used, and the log says so.
+- macOS runs a downloaded app from a read-only copy elsewhere until it has been moved in Finder; `portable.txt` is not
+  beside that copy.
 
 ## Updates
 

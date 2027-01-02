@@ -249,7 +249,7 @@ OptionSection display_picture() {
     return classic_locked({"Picture", {
         choice<std::string>("display.aspect", "Aspect ratio",
                             "Wider aspects show more of the world to each side. Menus stay in the centre.", s.aspect,
-                            {{"4:3", "4:3 (original)"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"},
+                            {{"4:3", "4:3 (original)"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}, {"32:9", "32:9"},
                              {"window", "Match window"}},
                             apply_render_settings),
         enabled_if(toggle("display.hud_at_edges", "HUD at edges",

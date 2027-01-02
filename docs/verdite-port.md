@@ -966,6 +966,24 @@ quarter (Dim) or to nothing (Hide), and are back in an eighth of a second. The i
 
 The command channel's `state` has `hudOpacity`. Not judged in play: the times and how dim Dim is.
 
+## 32:9
+
+Display > *Aspect ratio* has 32:9 (2027-01-01, `port/ext/picture_shape.h`), and *Match window* goes as wide; both
+stopped at 640 columns (2.67:1). 32:9 is 854 columns, 267 either side of the original 320.
+
+The map is drawn through COM.DAT's 16 yaw windows, merged with their neighbours for a wide picture. Tried against
+the disc's windows, for every facing and place in a cell (the most cells in view that are left out):
+
+| picture | half angle | no neighbour | 1 each side | 2 each side |
+|---|---|---|---|---|
+| 4:3 | 38.7 | 4 | 0 | 0 |
+| 16:9 | 46.8 | 9 | 0 | 0 |
+| 21:9 | 54.8 | 15 | 3 | 0 |
+| 32:9 | 64.9 | 22 | 9 | 0 |
+
+So past 16:9 two neighbours a side are merged, which also mends 21:9. It matters only at the original frame rate:
+with frame smoothing every window is merged. Not judged by eye.
+
 ## Open questions
 
 - ~~Merge `sushi-shi/port` before porting, or stay on `enhanced`?~~ Merged:

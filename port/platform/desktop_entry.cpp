@@ -45,7 +45,7 @@ void desktop_entry_install() {
     const char *appimage = std::getenv("APPIMAGE");
     const char *appdir = std::getenv("APPDIR");
     const char *off = std::getenv("KF_ICON_INSTALL");
-    if (!appimage || !appdir || (off && std::string(off) == "0"))
+    if (!appimage || !appdir || (off && std::string(off) == "0") || user_folder_portable())
         return;
     const auto home = data_home();
     if (home.empty())

@@ -261,9 +261,23 @@ std::filesystem::path user_library() {
     return library;
 }
 
+// The portable folder is "data" itself. A player who copied the usual folder's contents into it has the
+// game files one further down.
+std::filesystem::path portable_library() {
+    auto copied = kf::user_folder() / "data";
+    std::error_code error;
+    for (const char *language : {"ja", "en"}) {
+        if (std::filesystem::is_regular_file(copied / language / "GAME.EXE", error))
+            return copied;
+    }
+    return kf::user_folder();
+}
+
 // "data" beside the game, or in the user folder for an AppImage, under RecompLauncher (which
 // replaces what is beside the game) or when the game's folder cannot be written (Program Files).
 std::filesystem::path release_library() {
+    if (kf::user_folder_portable())
+        return portable_library();
 #ifdef __APPLE__
     // Keep disc data outside the signed app bundle, across rebuilds and app updates.
     return user_library();
@@ -310,6 +324,8 @@ std::string ask_for_disc(const std::filesystem::path &library) {
 
 // Earlier versions kept one language directly in "data".
 void move_single_language_data(const std::filesystem::path &library) {
+    if (library == kf::user_folder())
+        return;   // portable: the settings and saves are in it too, and would move with it
     std::error_code error;
     if (!std::filesystem::is_regular_file(library / "GAME.EXE", error))
         return;
@@ -750,7 +766,7 @@ int main(int argc, char **argv) {
         kf::languages_configure(utf8(release_library()));
 #else
         const bool beside = !std::getenv("APPIMAGE") && kf::recomplauncher().data_folder.empty();
-        kf::languages_configure(utf8(beside ? release_directory() / "data" : release_library()));
+        kf::languages_configure(utf8(beside && !kf::user_folder_portable() ? release_directory() / "data" : release_library()));
 #endif
     }
 #else
