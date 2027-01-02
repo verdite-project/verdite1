@@ -186,6 +186,8 @@ const std::vector<Page> &pages() {
             {"hands.enabled", {"QUICK SLOTS", "もちかえ"}, {}, {}},
             {"gameplay.enemy_hit_flash", {"HIT FLASH", "あたりのいろ"}, {}, {}},
             {"gameplay.enemy_death_fade", {"DEATH FADE", "てきのきえかた"}, {}, {}},
+            {"display.hud_fade", {"HUD FADE", "ゲージのきえかた"},
+             {{0.0, off_text}, {1.0, {"DIM", "うすく"}}, {2.0, {"HIDE", "けす"}}}, {}},
         }});
         made.push_back({"sound", {"SOUND", "おと"}, {
             {"audio.volume", {"VOLUME", "おとのおおきさ"}, {},

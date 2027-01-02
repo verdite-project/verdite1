@@ -448,6 +448,7 @@ branch point.
 | pad layout `jp`/`west` | `PadLayout.cs` | done (2026-10-23): two face-button tables, chosen by `controls.pad_layout` (West by default); only the gamepad's bindings change, so the keyboard, mouse and agent need no subtraction. Since 2026-11-21 the tables are in `port/platform/bindings.cpp` and set only the face buttons' defaults: pad actions the player changed keep their lists, and the unchanged ones follow the layout ("Control bindings" below) |
 | mouse on the menus | Verdite2's `patches/MenuMouse.cs` (KF2; KF1's main had none) | done (2026-10-25): `verdite/menu_pointer.h` in libverdite (game-agnostic, unit-tested), `port/platform/menu_pointer.cpp` (SDL to game pixels, the presses into `host_read_buttons`), Controls > *Mouse in menus* (`controls.menu_pointer`, on, kept in Classic mode as mouse look is). See "The mouse on the menus" below |
 | quick slots | Holyland's `game/hands.c` | done (2026-12-21): see "Quick slots" below |
+| HUD fade | Holyland's `port/platform/hud_fade.c`, Citadel, Zeptar | done (2027-01-01): see "HUD fade" below |
 | reload on death | Verdite2's `AutoReload.cs`, Verdite3's `patches/AutoReload.cs` | done (2026-11-06): see "Reload on death" below |
 | enemy turn speed | Verdite2's `EnemyTurn.cs` (KF2, `81c02db` there) | done (2026-10-23), reworked for KF1: its enemies already turn 60-80 a tick (32, 48 and 10 for a few) against the D-pad's 28, so the turn rate alone was not what let a player circle them; the pursuit re-aims at the player on only one update in eight, and a retreat only as it starts. Gameplay > *Enemy turn speed* (x1-x4, x1.5 by default, x1 in Classic mode, `gameplay.enemy_turn`; since 2026-10-26 the Fixed mode beside the default Automatic, "Automatic enemy turn" below) multiplies the turn of a pursuit or a retreat, not a wander or the way home; above x1 the enemy keeps the player in sight (no setting since 2026-11-03), re-aiming both every update, the random draw kept so the sequence is the game's. Staged on floor 1 (an enemy of turn 80 put 2,500 ahead, the player strafing round it at 180 a tick, three runs each): at x1 it lost the player in every run and wandered off, with 4-5 melee attacks; at x1.5 with tracking it stayed at about 2,550 and started 8-10, at x2 7-15; x1.5 without tracking lost the player too. Not carried: V2's tracking while standing, since a KF1 enemy near the player is pursuing, not standing |
 | rumble, gyro aim | Verdite Core `Rumble.cs`, `GyroAim.cs` | SDL3 has both |
@@ -945,6 +946,25 @@ without opening the menu, shown as three cards. The interface is `kf/platform/ha
 The rules and the layout are tested in `port/tests/hands.cpp`. `hands` on the command channel shows the
 slots and presses their keys. Not judged in play: the cards' size, place and brightness, the pose of the
 models, the sprite chosen for each spell, and the "Put in" box.
+
+## HUD fade
+
+Display > *HUD fade* (`display.hud_fade`: 0 off, 1 dim, 2 hide; off, and off in Classic mode; HUD FADE on the
+game menu's GAMEPLAY page), after Holyland's. After 4 s in which nothing the HUD shows happened, the gauges,
+status icon, compass, the other players' dots on it and the quick slots' cards fade together over 0.8 s, to a
+quarter (Dim) or to nothing (Hide), and are back in an eighth of a second. The interface is
+`kf/platform/hud_fade.h`; the rule is `port/ext/hud_fade_rule.cpp`, tested in `port/tests/hud_fade.cpp`.
+
+- **What brings it back**: HP or MP moving by more than a point (slow healing and draining armour move one at a
+  time), either charge gauge moving, a quick slot's key, and play going on after a menu or a load. KF1's gauges
+  move only for a swing or a spell, so watching them keeps the HUD until they are full again.
+- **What holds it**: a swing, a status icon, HP at a quarter or less (the last two are Zeptar's).
+- **Drawing**: the HUD is enqueued with `render_model_keep`, the share a slain monster's body fades by, so it
+  is real alpha. It is worked out once per game update, not per displayed frame, as the cards' fade is.
+- **The quick slots' own Fade** is set aside while this is on, as the cards go with the HUD.
+- Not faded: the item notices, the party feed, messages, and the automap mod's minimap (mods draw their own).
+
+The command channel's `state` has `hudOpacity`. Not judged in play: the times and how dim Dim is.
 
 ## Open questions
 

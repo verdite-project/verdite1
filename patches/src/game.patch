@@ -7494,10 +7494,10 @@ index b8ac6f7c1ac84d98b3f4eefc6597e1660bc296cd..8b4fe8978f13097638494c47354bb869
  }
  
 diff --git a/src/game/render_frame.cpp b/src/game/render_frame.cpp
-index 73c6900e478aa3769791136fbf65a88230b2c272..de68430962102d72e6fbbdf08e9d75c64f24439a 100644
+index 73c6900e478aa3769791136fbf65a88230b2c272..6fce608da9241d3637252e2ce0315ae36c65ed16 100644
 --- a/src/game/render_frame.cpp
 +++ b/src/game/render_frame.cpp
-@@ -1,16 +1,20 @@
+@@ -1,16 +1,22 @@
  #include <kf/platform/prelude.h>
  #include <kf/game/animation_cache.h>
  #include <kf/game/graphics.h>
@@ -7509,16 +7509,18 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..de68430962102d72e6fbbdf08e9d75c6
  #include <kf/game/state.h>
 +#include <kf/platform/coop.h>
 +#include <kf/platform/hands.h>
++#include <kf/platform/hud_fade.h>
  #include <kf/game/system.h>
  #include <kf/lib/geometry_types.h>
  #include <kf/lib/math.h>
  
  #include <array>
++#include <cmath>
 +#include <kf/lib/map_data.h>
  
  enum {
      HUD_GAUGE_WIDTH = 50,
-@@ -71,9 +75,19 @@ std::array<MATRIX, KF_RENDER_LIGHT_COUNT> render_light_matrices = {
+@@ -71,9 +77,35 @@ std::array<MATRIX, KF_RENDER_LIGHT_COUNT> render_light_matrices = {
      },
  };
  
@@ -7530,6 +7532,22 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..de68430962102d72e6fbbdf08e9d75c6
 +    kf::render_entity_identity = game_graphics_runtime.notification_state.control.queue_tail;
 +}
 +
++// PC extension (HUD fade): the HUD's share over the picture this frame (render_model_keep).
++static u8 render_hud_keep(void)
++{
++    const KfPlayerStatusFlags icons = KF_PLAYER_STATUS_CURSE | KF_PLAYER_STATUS_DARKNESS | KF_PLAYER_STATUS_POISON
++        | KF_PLAYER_STATUS_SLOWED;
++    kf::HudSighting seen;
++    seen.hp = player_state.vitals.current_hp;
++    seen.hp_most = player_state.vitals.maximum_hp;
++    seen.mp = player_state.vitals.current_mp;
++    seen.attack_charge = player_state.attack_charge_state.current;
++    seen.magic_charge = player_state.magic_charge;
++    seen.attacking = player_state.weapon_attack_phase != KF_WEAPON_ATTACK_INACTIVE;
++    seen.ailing = (player_state.status_effect_flags & icons) != KF_PLAYER_STATUS_NONE;
++    return static_cast<u8>(std::lround(kf::hud_fade_update(seen) * 255.0f));
++}
++
  void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_null)
  {
      game_update_language_comparison();
@@ -7538,7 +7556,7 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..de68430962102d72e6fbbdf08e9d75c6
      MATRIX model;
      SVECTOR spin;
      KfHudSprite *poison_icon;
-@@ -81,8 +95,20 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
+@@ -81,8 +113,20 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
      KfNotificationSprite *record;
      s16 i;
  
@@ -7559,7 +7577,7 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..de68430962102d72e6fbbdf08e9d75c6
      animation_cache_mark_stale();
      render_map_cells();
      poison_icon = &hud_sprites[KF_HUD_POISON_ICON];
-@@ -102,10 +128,10 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
+@@ -102,10 +146,10 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
          hud_sprites[KF_HUD_MAGIC_PANEL].state = KF_SPRITE_VISIBLE;
          hud_sprites[KF_HUD_HP_GAUGE].sprite.w = (player_state.vitals.current_hp * HUD_GAUGE_WIDTH
                                     + (player_state.vitals.maximum_hp - 1) / HUD_GAUGE_WIDTH)
@@ -7572,12 +7590,22 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..de68430962102d72e6fbbdf08e9d75c6
          hud_sprites[KF_HUD_ATTACK_GAUGE].sprite.w = player_state.attack_charge_state.current / HUD_CHARGE_UNITS_PER_PIXEL;
          hud_sprites[KF_HUD_MAGIC_GAUGE].sprite.w = player_state.magic_charge / HUD_CHARGE_UNITS_PER_PIXEL;
          flags = player_state.status_effect_flags;
-@@ -140,6 +166,14 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
+@@ -133,6 +177,8 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
+     compass_sprite->state = kf_enum_decode<KfSpriteState>(kf_enum_encode<u8>(player_state.compass_enabled));
+     hud_models[KF_HUD_MODEL_COMPASS].state = kf_enum_decode<KfSpriteState>(kf_enum_encode<u8>(player_state.compass_enabled));
+     hud_models[KF_HUD_MODEL_COMPASS].rotation.vz = -game_graphics_runtime.render_state.view_rotation.vy & KF_ANGLE_WRAP_MASK;
++    // PC extension (HUD fade): the needle, the sprites and the other players' dots go together.
++    kf::render_model_keep = render_hud_keep();
+     render_hud_models(&render_light_matrices[KF_RENDER_LIGHT_HUD]);
+ 
+     game_graphics_runtime.active_render_material = game_graphics_runtime.hud_material;
+@@ -140,6 +186,15 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
      game_graphics_runtime.active_render_color.g = game_graphics_runtime.hud_brightness;
      game_graphics_runtime.active_render_color.r = game_graphics_runtime.hud_brightness;
      render_hud_sprites(compass_sprite - KF_HUD_COMPASS);
 +    // PC extension (coop): where the other players are, around the compass.
 +    render_online_compass_dots();
++    kf::render_model_keep = 255;
 +    // PC extension (quick slots): the cards.
 +    kf::hands_draw();
 +    // PC extension (coop): who in the party found, bought, sold or used what.
@@ -7587,7 +7615,7 @@ index 73c6900e478aa3769791136fbf65a88230b2c272..de68430962102d72e6fbbdf08e9d75c6
  
      notify_effect_update();
  
-@@ -153,24 +187,40 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
+@@ -153,24 +208,40 @@ void render_frame(const VECTOR *position_or_null, const SVECTOR *rotation_or_nul
      kf::matrix_set_rotation_xyz(spin, model);
  
      game_graphics_runtime.active_render_material = game_graphics_runtime.notification_text_material;

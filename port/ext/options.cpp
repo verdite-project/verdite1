@@ -256,6 +256,10 @@ OptionSection display_picture() {
                           "In a wide picture, the gauges move to the left edge and the compass to the right.",
                           s.hud_at_edges, apply_render_settings),
                    [] { return settings().aspect != "4:3"; }),
+        choice("display.hud_fade", "HUD fade",
+               "The gauges and compass fade after a few seconds, and come back when you attack, cast or your health "
+               "or magic changes. Quick slots fade with them.",
+               s.hud_fade, {{HudFade::Off, "Off"}, {HudFade::Dim, "Dim"}, {HudFade::Hide, "Hide"}}, apply_render_settings),
         choice("display.resolution", "Resolution",
                "How sharply the 3D world is drawn. 1x matches the PlayStation.",
                s.resolution,
