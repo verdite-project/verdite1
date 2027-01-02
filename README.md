@@ -44,7 +44,7 @@ Get the package for your system from the [latest release](https://github.com/Voi
 - **Linux:** make the `.AppImage` executable and run it. It adds itself to your desktop's menu.
 - **Android:** install the `.apk` (arm64, Android 10 or later), then choose your disc image in the game.
 
-**Portable:** make a folder named `portable` beside what you start (`verdite1-launcher.exe`, the `.AppImage` or `Verdite1.app`), and settings, saves and mods go in it instead of your user folder.
+**Portable:** put an empty file named `portable.txt` beside what you start (`verdite1-launcher.exe`, the `.AppImage` or `Verdite1.app`). Settings, saves, mods and the game files then go in a `data` folder next to it, and nothing goes in your user folder.
 
 ## Credits
 

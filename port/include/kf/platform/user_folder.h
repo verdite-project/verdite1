@@ -20,15 +20,15 @@ const verdite::RecompLauncher &recomplauncher();
 // has no such folder.
 // Started by RecompLauncher: the folder it gives the game instead, with nothing copied in, and the
 // game files in it too.
-// With a folder named "portable" beside what the player starts (verdite/portable_folder.h): that one,
-// with nothing copied in. RecompLauncher's comes before it. Desktops only.
+// With a portable.txt beside what the player starts: "data" there (verdite/portable_folder.h), the game
+// files in it too, with nothing copied in. RecompLauncher's comes before it. Desktops only.
 const std::filesystem::path &user_folder();
 
 // Whether that is the portable folder: nothing is then written outside it and the game's own.
 bool user_folder_portable();
 
 // What the first user_folder() call did besides naming the usual folder (copied the earlier one, found
-// a portable one) or could not do, for the log once it is open, as kf.log does not exist yet. Else empty.
+// a portable.txt) or could not do, for the log once it is open, as kf.log does not exist yet. Else empty.
 const std::string &user_folder_note();
 
 // Run from an AppImage on Linux: puts the game in the desktop's menu, with its icon, in the player's

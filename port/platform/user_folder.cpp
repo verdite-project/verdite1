@@ -31,7 +31,7 @@ std::filesystem::path launcher_folder() {
     return folder;
 }
 
-// The portable folder beside the game, which the note names; empty when there is none to use.
+// "data" beside the game when a portable.txt is there, which the note names; else empty.
 std::filesystem::path find_portable_folder() {
 #if defined(__ANDROID__) || defined(KF_IOS) || defined(__EMSCRIPTEN__)
     return {};

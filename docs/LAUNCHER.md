@@ -124,17 +124,18 @@ RecompLauncher's folder, which a link opened by the system would miss.
 
 ## Portable mode
 
-A folder named `portable` beside what the player starts (`verdite1-launcher.exe`, the AppImage, `Verdite1.app`) is the
-user folder: settings, saves, mods, the log and crash reports, after holyland's. The game finds it itself
-(`user_folder()`, by `verdite/portable_folder.h`, tested in `libverdite/tests/portable_folder.cpp`), since the Mac app
-has no launcher, and the launcher learns it from `--data-status`. The player makes the folder; nothing is copied in.
+A file named `portable.txt` beside what the player starts (`verdite1-launcher.exe`, the AppImage, `Verdite1.app`) puts
+the user folder in `data` beside it: settings, saves, mods, the log and crash reports. Only its name matters. These are
+Verdite2's and Verdite3's rules. The game finds it itself (`user_folder()`, by `verdite/portable_folder.h`, tested in
+`libverdite/tests/portable_folder.cpp`), since the Mac app has no launcher, and the launcher learns the folder from
+`--data-status`. Nothing is copied in.
 
-- **Game files**: an AppImage's and the Mac app's go in `portable/data`. On Windows they stay in `data` beside the
-  game, where they already were. Updates replace neither.
+- **Game files**: in the same `data`, as `ja` and `en`; on Windows they were there already. Or in `data/data`, when the
+  player copied an AppImage's usual folder in whole. Updates leave `data` and `portable.txt` alone.
 - **Nothing outside**: no menu entry (`desktop_entry_install`) and no install links (`register_install_links`), so a
   mod's Install button on verdite.org does not reach a portable copy.
-- RecompLauncher's folder comes before it. A `portable` folder that cannot be written is not used, and the log says so.
-- macOS runs a downloaded app from a read-only copy elsewhere until it has been moved in Finder; the folder is not
+- RecompLauncher's folder comes before it. A `data` that cannot be written is not used, and the log says so.
+- macOS runs a downloaded app from a read-only copy elsewhere until it has been moved in Finder; `portable.txt` is not
   beside that copy.
 
 ## Updates
