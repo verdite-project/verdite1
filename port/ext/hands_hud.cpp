@@ -14,6 +14,7 @@
 #include <kf/lib/tmd.h>
 #include <kf/platform/coop.h>
 #include <kf/platform/host.h>
+#include <kf/platform/hud_fade.h>
 #include <kf/platform/language_runtime.h>
 
 #include <algorithm>
@@ -357,7 +358,11 @@ void hands_draw() {
         const auto shift = static_cast<float>(render_hud_edge_shift(static_cast<s32>(card.left)));
         card.left += shift;
         card.right += shift;
-        const CardLook look = ext::hands_card_look(ext::hands_moments(kind), ext::hands_touched_ns(), now_ns, options.fade);
+        // With the HUD's own fade on, the cards go and come with it.
+        const bool with_hud = hud_fade() != HudFade::Off;
+        CardLook look = ext::hands_card_look(ext::hands_moments(kind), ext::hands_touched_ns(), now_ns, options.fade && !with_hud);
+        if (with_hud)
+            look.opacity = hud_fade_opacity();
         const Hand &hand = hands_hand(kind);
         const HandValue value = hand.slots[hand.in_use];
         // The last submitted is drawn first, so what is on top goes first.

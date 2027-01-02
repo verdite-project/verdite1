@@ -115,12 +115,13 @@ void write_analog(cJSON *analog, const AnalogOptions &o) {
     write_value(analog, "acceleration_time_s", cJSON_CreateNumber(o.acceleration_time_s));
 }
 
-// The quick slots, as the "hands" object. An enum past its last value keeps the default.
+// An enum past its last value keeps the default.
 template <typename Enum> Enum read_enum(const cJSON *object, const char *key, Enum fallback) {
     const double value = read_number(object, key, static_cast<double>(fallback));
     return value >= 0 && value < static_cast<double>(Enum::count) ? static_cast<Enum>(static_cast<int>(value)) : fallback;
 }
 
+// The quick slots, as the "hands" object.
 HandsOptions read_hands(const cJSON *hands, HandsOptions o) {
     o.enabled = read_bool(hands, "enabled", o.enabled);
     o.fade = read_bool(hands, "fade", o.fade);
@@ -327,6 +328,7 @@ void settings_load() {
     current.show_fps = read_bool(display, "show_fps", current.show_fps);
     current.aspect = read_string(display, "aspect", current.aspect);
     current.hud_at_edges = read_bool(display, "hud_at_edges", current.hud_at_edges);
+    current.hud_fade = read_enum(display, "hud_fade", current.hud_fade);
     current.resolution = static_cast<int>(read_number(display, "resolution", current.resolution));
     current.subpixel = read_bool(display, "subpixel", current.subpixel);
     current.perspective = read_bool(display, "perspective", current.perspective);
@@ -442,6 +444,7 @@ void settings_save() {
     write_value(display, "show_fps", cJSON_CreateBool(current.show_fps));
     write_value(display, "aspect", cJSON_CreateString(current.aspect.c_str()));
     write_value(display, "hud_at_edges", cJSON_CreateBool(current.hud_at_edges));
+    write_value(display, "hud_fade", cJSON_CreateNumber(static_cast<int>(current.hud_fade)));
     write_value(display, "resolution", cJSON_CreateNumber(current.resolution));
     write_value(display, "subpixel", cJSON_CreateBool(current.subpixel));
     write_value(display, "perspective", cJSON_CreateBool(current.perspective));
@@ -539,6 +542,7 @@ const Settings &effective_settings() {
     classic = current;
     classic.aspect = "4:3";
     classic.hud_at_edges = false;
+    classic.hud_fade = HudFade::Off;
     classic.resolution = 1;           // 320x240, scaled up to the window
     classic.subpixel = false;         // polygon wiggle
     classic.perspective = false;      // affine texture warping
@@ -634,6 +638,7 @@ void apply_render_settings() {
     render_draw_distance = e.draw_distance;
     map_occlusion_strength = static_cast<float>(e.vertex_occlusion) / 100.0f;
     render_hud_at_edges = e.hud_at_edges;
+    hud_fade_set(e.hud_fade);
     render_dynamic_lights = e.dynamic_lights;
     render_light_occlusion = true;
     render_supersample = e.antialiasing == 2 ? 2 : e.antialiasing == 3 ? 3 : 1;
@@ -726,6 +731,7 @@ void crash_write_settings(verdite::CrashWriter &out) {
     out.line("reload on death", s.reload_on_death);
     out.line("quick slots", s.hands.enabled);
     out.line("aspect", s.aspect);
+    out.line("hud fade", static_cast<std::int64_t>(s.hud_fade));
     out.line("resolution", s.resolution);
     out.line("antialiasing", s.antialiasing);
     out.line("screen shader", s.screen_shader);

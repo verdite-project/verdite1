@@ -3,6 +3,7 @@
 #include <kf/platform/analog.h>
 #include <kf/platform/bindings.h>
 #include <kf/platform/hands.h>
+#include <kf/platform/hud_fade.h>
 #include <kf/platform/touch.h>
 #include <string>
 
@@ -63,6 +64,7 @@ struct Settings {
     bool show_fps = false;
     bool crt_curvature = false; // Hyllian's curved tube
     bool hud_at_edges = true;   // in widescreen, the HUD at the picture's edges, not in its 4:3 box
+    HudFade hud_fade = HudFade::Off;   // the HUD's fade when nothing it shows happens
     bool subpixel = true;       // smooth vertex positions (less polygon jitter)
     bool perspective = true;    // perspective-correct textures (no warping)
     bool depth_buffer = false;  // experimental: fixes polygons showing through walls

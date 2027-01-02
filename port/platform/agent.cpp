@@ -2,6 +2,7 @@
 #include <kf/platform/coop.h>
 #include <kf/ext/ext.h>
 #include <kf/platform/hands.h>
+#include <kf/platform/hud_fade.h>
 #include <kf/platform/host.h>
 #include <kf/platform/fuzz.h>
 #include <kf/platform/input.h>
@@ -74,10 +75,11 @@ std::string snapshot() {
         const auto &rotation = player_state.camera_rotation;
         n += std::snprintf(text + n, sizeof text - n,
             ",\"hp\":%u,\"maxHp\":%u,\"mp\":%u,\"maxMp\":%u,\"area\":%d,\"level\":%u,\"gold\":%u,"
-            "\"experience\":%d,\"pos\":[%d,%d,%d],\"pitch\":%d,\"yaw\":%d",
+            "\"experience\":%d,\"pos\":[%d,%d,%d],\"pitch\":%d,\"yaw\":%d,\"hudOpacity\":%.2f",
             vitals.current_hp, vitals.maximum_hp, vitals.current_mp, vitals.maximum_mp,
             static_cast<int>(player_state.progress_state.current_floor), player_state.progress_state.level,
-            player_state.gold, player_state.experience, position.vx, position.vy, position.vz, rotation.vx, rotation.vy);
+            player_state.gold, player_state.experience, position.vx, position.vy, position.vz, rotation.vx, rotation.vy,
+            static_cast<double>(hud_fade_opacity()));
     }
     return std::string(text, n) + "}";
 }
